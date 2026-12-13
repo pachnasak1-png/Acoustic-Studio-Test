@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522">
+<title>Acoustic Studio — iPad Audio Test</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151e30;--line:#2b3b55;--text:#edf4ff;--muted:#9aabc3;--accent:#55c7f7;--ok:#45d6a2;--warn:#ffc66d}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101a2d,var(--bg) 60%);color:var(--text);font:16px system-ui,-apple-system,sans-serif;min-height:100vh}
+main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22px}h1{font-size:clamp(26px,6vw,38px);margin:0 0 8px}p{line-height:1.55}.sub,.muted{color:var(--muted)}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.status{display:inline-flex;gap:8px;align-items:center;padding:7px 11px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:14px}.dot{width:9px;height:9px;border-radius:50%;background:#74839b}.dot.ok{background:var(--ok)}button,select{font:inherit;border-radius:12px;padding:13px 14px;border:1px solid var(--line);background:#202d43;color:var(--text);width:100%}button{font-weight:650;cursor:pointer}button.primary{background:#176b87;border-color:#238db0}button:disabled{opacity:.45;cursor:not-allowed}label{display:block;font-size:14px;color:var(--muted);margin:14px 0 7px}.meter{height:18px;background:#0b1220;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin-top:12px}.meter>div{height:100%;width:0;background:linear-gradient(90deg,#21c7a8,#55c7f7);transition:width .08s}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#10192a;border-radius:12px;padding:12px;min-width:0}.stat b{display:block;font-size:18px;overflow-wrap:anywhere}.stat small{color:var(--muted)}.notice{border-left:3px solid var(--warn);padding:10px 12px;background:#282315;border-radius:8px;color:#ffe2aa;line-height:1.5}.good{border-left-color:var(--ok);background:#10271f;color:#baf5dc}ol{padding-left:22px;line-height:1.7}.foot{font-size:13px;color:var(--muted);margin-top:22px}@media(max-width:520px){.grid{grid-template-columns:1fr 1fr}.card{padding:15px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="status"><span class="dot" id="stateDot"></span><span id="stateText">ยังไม่ได้เริ่มทดสอบ</span></div>
+  <h1>Acoustic Studio</h1>
+  <p class="sub">iPad Audio Input / Output Check</p>
+  <p>หน้านี้ใช้ตรวจว่า Safari รับสัญญาณเสียงจาก XSONIC XTone ได้หรือไม่ และตรวจเส้นทางเสียงออก โดยยังไม่เปิดเอฟเฟกต์ DSP</p>
+</header>
+
+<section class="card">
+  <h2>1. ทดสอบสัญญาณขาเข้า</h2>
+  <p class="muted">เชื่อมต่อ XSONIC XTone กับ iPad ก่อน แล้วเลือกอุปกรณ์รับเสียง หาก Safari ขออนุญาตใช้ไมโครโฟน ให้กดอนุญาต</p>
+  <label for="inputSelect">อุปกรณ์รับเสียง (Input)</label>
+  <select id="inputSelect"><option value="">กดเริ่มทดสอบเพื่อค้นหาอุปกรณ์</option></select>
+  <div class="row" style="margin-top:14px">
+    <button class="primary" id="startBtn">เริ่มทดสอบเสียง</button>
+    <button id="stopBtn" disabled>หยุด</button>
+  </div>
+  <div class="meter"><div id="meterBar"></div></div>
+  <p class="muted" id="levelText">ระดับสัญญาณ: —</p>
+  <div class="grid">
+    <div class="stat"><small>สถานะ Audio</small><b id="audioState">—</b></div>
+    <div class="stat"><small>Sample Rate</small><b id="sampleRate">—</b></div>
+    <div class="stat"><small>Input ที่เลือก</small><b id="inputName">—</b></div>
+    <div class="stat"><small>สัญญาณสูงสุด</small><b id="peakValue">—</b></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>2. ทดสอบเสียงขาออก</h2>
+  <p class="muted">กดเล่นเสียงทดสอบสั้น ๆ แล้วฟังจากช่องหูฟังของ XTone หาก iPad เลือก XTone เป็นอุปกรณ์เสียงออก เสียงควรออกทางนั้น</p>
+  <button id="toneBtn" disabled>เล่นเสียงทดสอบ 440 Hz</button>
+  <p id="outputNote" class="notice" style="margin-top:12px">ยังไม่ได้เริ่ม Audio Session</p>
+</section>
+
+<section class="card">
+  <h2>วิธีทดสอบ</h2>
+  <ol>
+    <li>ต่อ XTone เข้ากับ iPad ด้วยสาย USB ที่รองรับการส่งข้อมูล</li>
+    <li>ต่อกีตาร์เข้ากับช่อง Input ของ XTone และหูฟังเข้ากับ XTone</li>
+    <li>กด “เริ่มทดสอบเสียง” และอนุญาต Microphone</li>
+    <li>ดีดสายกีตาร์ ดูแถบระดับสัญญาณว่าขยับหรือไม่</li>
+    <li>กดเล่นเสียง 440 Hz เพื่อทดสอบเสียงออกทางหูฟัง</li>
+  </ol>
+  <div class="notice">หมายเหตุ: Safari/iPadOS อาจไม่แสดงชื่ออุปกรณ์ USB หรือไม่อนุญาตให้เลือก Output โดยตรง หน้านี้จึงตรวจการรับเสียงและทดลองส่งเสียงผ่านเส้นทางเสียงเริ่มต้นของ iPad ก่อน</div>
+</section>
+<p class="foot">Acoustic Studio DSP Core v3 · Audio routing diagnostic · No audio is recorded or uploaded.</p>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let ctx=null, stream=null, source=null, analyser=null, raf=0, peak=0;
+  const setState=(text,ok=false)=>{$('stateText').textContent=text;$('stateDot').className=ok?'dot ok':'dot'};
+  async function listInputs(){
+    const devices=await navigator.mediaDevices.enumerateDevices();
+    const inputs=devices.filter(d=>d.kind==='audioinput');
+    const select=$('inputSelect'), previous=select.value;
+    select.innerHTML='';
+    inputs.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Audio Input '+(i+1);select.appendChild(o)});
+    if(previous&&inputs.some(d=>d.deviceId===previous))select.value=previous;
+    if(!inputs.length){const o=document.createElement('option');o.textContent='ไม่พบอุปกรณ์รับเสียง';select.appendChild(o)}
+  }
+  async function start(){
+    if(!navigator.mediaDevices?.getUserMedia){setState('เบราว์เซอร์ไม่รองรับการรับเสียง');$('outputNote').textContent='กรุณาเปิดผ่าน Safari บน iPad หรือ Chrome บนคอมพิวเตอร์';return}
+    $('startBtn').disabled=true;
+    try{
+      const chosen=$('inputSelect').value;
+      const audio=chosen?{deviceId:{exact:chosen}}:true;
+      stream=await navigator.mediaDevices.getUserMedia({audio,video:false});
+      ctx=new (window.AudioContext||window.webkitAudioContext)();
+      if(ctx.state==='suspended')await ctx.resume();
+      source=ctx.createMediaStreamSource(stream);
+      analyser=ctx.createAnalyser();analyser.fftSize=2048;source.connect(analyser);
+      $('audioState').textContent=ctx.state;
+      $('sampleRate').textContent=ctx.sampleRate+' Hz';
+      $('inputName').textContent=stream.getAudioTracks()[0]?.label||'Default input';
+      $('outputNote').textContent='Audio Session เริ่มแล้ว กดเล่นเสียง 440 Hz เพื่อทดสอบ Output';
+      $('toneBtn').disabled=false;$('stopBtn').disabled=false;
+      await listInputs();setState('กำลังรับสัญญาณเสียง',true);measure();
+    }catch(e){
+      setState('เริ่มรับเสียงไม่สำเร็จ');
+      $('outputNote').textContent='ข้อผิดพลาด: '+(e.name||'Error')+' — '+(e.message||'ไม่สามารถเข้าถึงอุปกรณ์เสียงได้');
+      $('startBtn').disabled=false;
+    }
+  }
+  function measure(){
+    if(!analyser)return;
+    const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);
+    let sum=0;for(let i=0;i<data.length;i++){const v=(data[i]-128)/128;sum+=v*v}
+    const rms=Math.sqrt(sum/data.length), db=rms>0?20*Math.log10(rms):-90;
+    const pct=Math.max(0,Math.min(100,(db+60)*1.65));
+    peak=Math.max(peak,pct);
+    $('meterBar').style.width=pct+'%';
+    $('levelText').textContent='ระดับสัญญาณ: '+db.toFixed(1)+' dBFS';
+    $('peakValue').textContent=peak.toFixed(0)+'%';
+    $('audioState').textContent=ctx?.state||'—';
+    raf=requestAnimationFrame(measure);
+  }
+  function stop(){
+    cancelAnimationFrame(raf);
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    if(ctx)ctx.close();
+    stream=null;ctx=null;source=null;analyser=null;peak=0;
+    $('meterBar').style.width='0%';$('levelText').textContent='ระดับสัญญาณ: —';
+    $('audioState').textContent='หยุดแล้ว';$('sampleRate').textContent='—';$('inputName').textContent='—';$('peakValue').textContent='—';
+    $('startBtn').disabled=false;$('stopBtn').disabled=true;$('toneBtn').disabled=true;
+    $('outputNote').textContent='หยุด Audio Session แล้ว';setState('หยุดการทดสอบแล้ว');
+  }
+  async function playTone(){
+    if(!ctx)return;
+    try{
+      if(ctx.state==='suspended')await ctx.resume();
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type='sine';osc.frequency.value=440;gain.gain.setValueAtTime(0.0001,ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.12,ctx.currentTime+0.04);
+      gain.gain.setValueAtTime(0.12,ctx.currentTime+0.65);
+      gain.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+0.9);
+      osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.95);
+    }catch(e){$('outputNote').textContent='เล่นเสียงไม่สำเร็จ: '+e.message}
+  }
+  $('startBtn').addEventListener('click',start);
+  $('stopBtn').addEventListener('click',stop);
+  $('toneBtn').addEventListener('click',playTone);
+  $('inputSelect').addEventListener('change',async()=>{if(stream){stop();await start()}});
+  if(!window.isSecureContext)$('outputNote').textContent='หน้านี้ต้องเปิดผ่าน HTTPS (GitHub Pages) จึงจะใช้ Microphone ได้';
+  if(!navigator.mediaDevices?.enumerateDevices)$('inputSelect').innerHTML='<option>เบราว์เซอร์ไม่รองรับการค้นหาอุปกรณ์</option>';
+})();
+</script>
+</body>
+</html>
