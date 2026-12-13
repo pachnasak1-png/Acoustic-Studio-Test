@@ -1,0 +1,42 @@
+name: WASM toolchain smoke test
+
+on:
+  push:
+    paths:
+      - "wasm/**"
+      - ".github/workflows/wasm-toolchain-smoke.yml"
+  pull_request:
+    paths:
+      - "wasm/**"
+      - ".github/workflows/wasm-toolchain-smoke.yml"
+  workflow_dispatch:
+
+jobs:
+  emscripten-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.10
+
+      - name: Configure smoke fixture
+        run: emcmake cmake -S wasm/smoke -B build-wasm
+
+      - name: Compile WebAssembly smoke fixture
+        run: cmake --build build-wasm --config Release
+
+      - name: Verify WebAssembly output
+        run: |
+          test -s build-wasm/acoustic_wasm_smoke.wasm
+          wasm-opt --version
+          file build-wasm/acoustic_wasm_smoke.wasm
+
+      - name: Upload smoke artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: acoustic-wasm-toolchain-smoke
+          path: build-wasm/acoustic_wasm_smoke.wasm
