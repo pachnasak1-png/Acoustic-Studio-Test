@@ -64,16 +64,29 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  let ctx=null, stream=null, source=null, analyser=null, raf=0, peak=0;
+  let ctx=null, stream=null, source=null, analyser=null, raf=0, peak=0, inputsLoaded=false;
   const setState=(text,ok=false)=>{$('stateText').textContent=text;$('stateDot').className=ok?'dot ok':'dot'};
-  async function listInputs(){
+  async function listInputs(preferredDeviceId=''){
     const devices=await navigator.mediaDevices.enumerateDevices();
     const inputs=devices.filter(d=>d.kind==='audioinput');
-    const select=$('inputSelect'), previous=select.value;
+    const select=$('inputSelect');
     select.innerHTML='';
-    inputs.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Audio Input '+(i+1);select.appendChild(o)});
-    if(previous&&inputs.some(d=>d.deviceId===previous))select.value=previous;
-    if(!inputs.length){const o=document.createElement('option');o.textContent='ไม่พบอุปกรณ์รับเสียง';select.appendChild(o)}
+    inputs.forEach((d,i)=>{
+      const o=document.createElement('option');
+      o.value=d.deviceId;
+      o.textContent=d.label||'อุปกรณ์รับเสียง '+(i+1);
+      select.appendChild(o);
+    });
+    if(preferredDeviceId && inputs.some(d=>d.deviceId===preferredDeviceId)){
+      select.value=preferredDeviceId;
+    }
+    if(!inputs.length){
+      const o=document.createElement('option');
+      o.value='';
+      o.textContent='ไม่พบอุปกรณ์รับเสียง';
+      select.appendChild(o);
+    }
+    inputsLoaded=true;
   }
   async function start(){
     if(!navigator.mediaDevices?.getUserMedia){setState('เบราว์เซอร์ไม่รองรับการรับเสียง');$('outputNote').textContent='กรุณาเปิดผ่าน Safari บน iPad หรือ Chrome บนคอมพิวเตอร์';return}
@@ -81,7 +94,7 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
     try{
       const chosen=$('inputSelect').value;
       const chosenOption=$('inputSelect').selectedOptions[0];
-      $('requestedInput').textContent=chosenOption?.textContent||'อุปกรณ์เริ่มต้น';
+      $('requestedInput').textContent=chosenOption?.textContent||'อุปกรณ์เริ่มต้น (ยังไม่ได้เลือก)';
       $('actualDeviceId').textContent='กำลังตรวจสอบ…';
       const audio=chosen?{deviceId:{exact:chosen}}:true;
       stream=await navigator.mediaDevices.getUserMedia({audio,video:false});
@@ -97,12 +110,18 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
       $('actualDeviceId').textContent=activeSettings.deviceId
         ? activeSettings.deviceId.slice(0,16)+'…'
         : 'เบราว์เซอร์ไม่เปิดเผยรหัส';
-      $('outputNote').textContent='Audio Session เริ่มแล้ว กดเล่นเสียง 440 Hz เพื่อทดสอบ Output';
+      if(!inputsLoaded){
+        await listInputs(activeSettings.deviceId||'');
+      }
+      const requestedMatches = !chosen || !activeSettings.deviceId || chosen===activeSettings.deviceId;
+      $('outputNote').textContent=requestedMatches
+        ? 'เปิดใช้อุปกรณ์รับเสียงแล้ว: '+(activeTrack?.label||'อุปกรณ์ที่เลือก')
+        : 'คำเตือน: อุปกรณ์ที่เปิดจริงไม่ตรงกับอุปกรณ์ที่เลือก กรุณาส่งข้อมูล 3 ช่องด้านบนให้ผู้พัฒนา';
       $('toneBtn').disabled=false;$('stopBtn').disabled=false;
-      await listInputs();setState('กำลังรับสัญญาณเสียง',true);measure();
+      setState(requestedMatches?'กำลังรับสัญญาณเสียง':'อุปกรณ์รับเสียงไม่ตรงกับที่เลือก',requestedMatches);measure();
     }catch(e){
       setState('เริ่มรับเสียงไม่สำเร็จ');
-      $('outputNote').textContent='ข้อผิดพลาด: '+(e.name||'Error')+' — '+(e.message||'ไม่สามารถเข้าถึงอุปกรณ์เสียงได้');
+      $('outputNote').textContent='เปิดอุปกรณ์ที่เลือกไม่สำเร็จ: '+(e.name||'Error')+' — '+(e.message||'ไม่สามารถเข้าถึงอุปกรณ์เสียงได้')+'. กรุณาตรวจว่ารายการยังแสดงอุปกรณ์ที่ต้องการหรือไม่';
       $('startBtn').disabled=false;
     }
   }
@@ -144,7 +163,12 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
   $('startBtn').addEventListener('click',start);
   $('stopBtn').addEventListener('click',stop);
   $('toneBtn').addEventListener('click',playTone);
-  $('inputSelect').addEventListener('change',async()=>{if(stream){stop();await start()}});
+  $('inputSelect').addEventListener('change',async()=>{
+    if(stream){
+      stop();
+      await start();
+    }
+  });
   if(!window.isSecureContext)$('outputNote').textContent='หน้านี้ต้องเปิดผ่าน HTTPS (GitHub Pages) จึงจะใช้ Microphone ได้';
   if(!navigator.mediaDevices?.enumerateDevices)$('inputSelect').innerHTML='<option>เบราว์เซอร์ไม่รองรับการค้นหาอุปกรณ์</option>';
 })();
