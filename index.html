@@ -36,6 +36,7 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
     <div class="stat"><small>Sample Rate</small><b id="sampleRate">—</b></div>
     <div class="stat"><small>Input ที่เลือก</small><b id="inputName">—</b></div>
     <div class="stat"><small>อุปกรณ์ที่ร้องขอ</small><b id="requestedInput">—</b></div>
+    <div class="stat"><small>รหัสอุปกรณ์ที่ร้องขอ</small><b id="requestedDeviceId">—</b></div>
     <div class="stat"><small>รหัสอุปกรณ์ที่ใช้งานจริง</small><b id="actualDeviceId">—</b></div>
     <div class="stat"><small>สัญญาณสูงสุด</small><b id="peakValue">—</b></div>
   </div>
@@ -96,6 +97,7 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
       selectedDeviceId=chosen;
       const chosenOption=$('inputSelect').selectedOptions[0];
       $('requestedInput').textContent=chosenOption?.textContent||'อุปกรณ์เริ่มต้น (ยังไม่ได้เลือก)';
+      $('requestedDeviceId').textContent=chosen?chosen.slice(0,16)+'…':'ไม่ได้ระบุ';
       $('actualDeviceId').textContent='กำลังตรวจสอบ…';
       const audio=chosen?{deviceId:{exact:chosen}}:true;
       stream=await navigator.mediaDevices.getUserMedia({audio,video:false});
