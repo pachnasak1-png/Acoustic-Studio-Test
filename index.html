@@ -64,7 +64,7 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  let ctx=null, stream=null, source=null, analyser=null, raf=0, peak=0, inputsLoaded=false;
+  let ctx=null, stream=null, source=null, analyser=null, raf=0, peak=0, inputsLoaded=false, selectedDeviceId='';
   const setState=(text,ok=false)=>{$('stateText').textContent=text;$('stateDot').className=ok?'dot ok':'dot'};
   async function listInputs(preferredDeviceId=''){
     const devices=await navigator.mediaDevices.enumerateDevices();
@@ -93,6 +93,7 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
     $('startBtn').disabled=true;
     try{
       const chosen=$('inputSelect').value;
+      selectedDeviceId=chosen;
       const chosenOption=$('inputSelect').selectedOptions[0];
       $('requestedInput').textContent=chosenOption?.textContent||'อุปกรณ์เริ่มต้น (ยังไม่ได้เลือก)';
       $('actualDeviceId').textContent='กำลังตรวจสอบ…';
@@ -113,12 +114,24 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
       if(!inputsLoaded){
         await listInputs(activeSettings.deviceId||'');
       }
-      const requestedMatches = !chosen || !activeSettings.deviceId || chosen===activeSettings.deviceId;
+      const requestedMatches = !!chosen && !!activeSettings.deviceId && chosen===activeSettings.deviceId;
       $('outputNote').textContent=requestedMatches
-        ? 'เปิดใช้อุปกรณ์รับเสียงแล้ว: '+(activeTrack?.label||'อุปกรณ์ที่เลือก')
-        : 'คำเตือน: อุปกรณ์ที่เปิดจริงไม่ตรงกับอุปกรณ์ที่เลือก กรุณาส่งข้อมูล 3 ช่องด้านบนให้ผู้พัฒนา';
+        ? 'ยืนยัน Device ID ตรงกัน: '+(activeTrack?.label||'อุปกรณ์ที่เลือก')
+        : (!chosen
+          ? 'ยังไม่ได้เลือกอุปกรณ์เฉพาะ จึงยืนยันแหล่งเสียงไม่ได้'
+          : (!activeSettings.deviceId
+            ? 'Safari ไม่เปิดเผย Device ID ของอุปกรณ์ที่เปิดจริง จึงยังยืนยัน XTone ไม่ได้'
+            : 'คำเตือน: Device ID ของอุปกรณ์ที่เปิดจริงไม่ตรงกับที่เลือก'));
       $('toneBtn').disabled=false;$('stopBtn').disabled=false;
-      setState(requestedMatches?'กำลังรับสัญญาณเสียง':'อุปกรณ์รับเสียงไม่ตรงกับที่เลือก',requestedMatches);measure();
+      setState(requestedMatches?'ยืนยันอุปกรณ์รับเสียงแล้ว':'ยังยืนยันอุปกรณ์รับเสียงไม่ได้',requestedMatches);
+      activeTrack?.addEventListener('ended',()=>{
+        if(stream && stream.getAudioTracks().includes(activeTrack)){
+          setState('อุปกรณ์รับเสียงหยุดทำงานหรือถูกถอดออก');
+          $('outputNote').textContent='Audio Track สิ้นสุดแล้ว กรุณาหยุดการทดสอบก่อนเลือกอุปกรณ์ใหม่';
+          $('toneBtn').disabled=true;
+        }
+      });
+      measure();
     }catch(e){
       setState('เริ่มรับเสียงไม่สำเร็จ');
       $('outputNote').textContent='เปิดอุปกรณ์ที่เลือกไม่สำเร็จ: '+(e.name||'Error')+' — '+(e.message||'ไม่สามารถเข้าถึงอุปกรณ์เสียงได้')+'. กรุณาตรวจว่ารายการยังแสดงอุปกรณ์ที่ต้องการหรือไม่';
@@ -142,7 +155,7 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
     cancelAnimationFrame(raf);
     if(stream)stream.getTracks().forEach(t=>t.stop());
     if(ctx)ctx.close();
-    stream=null;ctx=null;source=null;analyser=null;peak=0;
+    stream=null;ctx=null;source=null;analyser=null;peak=0;selectedDeviceId='';
     $('meterBar').style.width='0%';$('levelText').textContent='ระดับสัญญาณ: —';
     $('audioState').textContent='หยุดแล้ว';$('sampleRate').textContent='—';$('inputName').textContent='—';$('requestedInput').textContent='—';$('actualDeviceId').textContent='—';$('peakValue').textContent='—';
     $('startBtn').disabled=false;$('stopBtn').disabled=true;$('toneBtn').disabled=true;
@@ -169,6 +182,23 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
       await start();
     }
   });
+  if(navigator.mediaDevices?.addEventListener){
+    navigator.mediaDevices.addEventListener('devicechange',async()=>{
+      if(!stream || !selectedDeviceId)return;
+      try{
+        const devices=await navigator.mediaDevices.enumerateDevices();
+        const stillPresent=devices.some(d=>d.kind==='audioinput' && d.deviceId===selectedDeviceId);
+        if(!stillPresent){
+          setState('ไม่พบอุปกรณ์ที่เลือก');
+          $('outputNote').textContent='ตรวจพบว่าอุปกรณ์ที่เลือกถูกถอดออกหรือไม่พร้อมใช้งาน กรุณากด Stop ก่อนเชื่อมต่อใหม่';
+          $('toneBtn').disabled=true;
+        }
+      }catch(e){
+        setState('ตรวจสอบการเชื่อมต่ออุปกรณ์ไม่ได้');
+        $('outputNote').textContent='Safari ไม่อนุญาตให้ตรวจสอบรายการอุปกรณ์ระหว่างใช้งาน';
+      }
+    });
+  }
   if(!window.isSecureContext)$('outputNote').textContent='หน้านี้ต้องเปิดผ่าน HTTPS (GitHub Pages) จึงจะใช้ Microphone ได้';
   if(!navigator.mediaDevices?.enumerateDevices)$('inputSelect').innerHTML='<option>เบราว์เซอร์ไม่รองรับการค้นหาอุปกรณ์</option>';
 })();
