@@ -89,6 +89,18 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
     }
     inputsLoaded=true;
   }
+  async function releaseAudio(){
+    cancelAnimationFrame(raf);
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    if(ctx){try{await ctx.close()}catch(e){}}
+    stream=null;ctx=null;source=null;analyser=null;peak=0;
+    $('meterBar').style.width='0%';
+    $('levelText').textContent='ระดับสัญญาณ: —';
+    $('audioState').textContent='หยุดแล้ว';
+    $('toneBtn').disabled=true;
+    $('stopBtn').disabled=true;
+    $('startBtn').disabled=false;
+  }
   async function start(){
     if(!navigator.mediaDevices?.getUserMedia){setState('เบราว์เซอร์ไม่รองรับการรับเสียง');$('outputNote').textContent='กรุณาเปิดผ่าน Safari บน iPad หรือ Chrome บนคอมพิวเตอร์';return}
     $('startBtn').disabled=true;
@@ -117,15 +129,21 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
         await listInputs(activeSettings.deviceId||'');
       }
       const requestedMatches = !!chosen && !!activeSettings.deviceId && chosen===activeSettings.deviceId;
-      $('outputNote').textContent=requestedMatches
-        ? 'ยืนยัน Device ID ตรงกัน: '+(activeTrack?.label||'อุปกรณ์ที่เลือก')
-        : (!chosen
-          ? 'ยังไม่ได้เลือกอุปกรณ์เฉพาะ จึงยืนยันแหล่งเสียงไม่ได้'
+      if(!requestedMatches){
+        const actualLabel=activeTrack?.label||'ไม่ทราบชื่ออุปกรณ์';
+        await releaseAudio();
+        $('audioState').textContent='ปฏิเสธ Input ที่ไม่ตรง';
+        $('outputNote').textContent=!chosen
+          ? 'ยังไม่ได้เลือกอุปกรณ์เฉพาะ กรุณาเลือก XTone แล้วกดเริ่มทดสอบอีกครั้ง'
           : (!activeSettings.deviceId
-            ? 'Safari ไม่เปิดเผย Device ID ของอุปกรณ์ที่เปิดจริง จึงยังยืนยัน XTone ไม่ได้'
-            : 'คำเตือน: Device ID ของอุปกรณ์ที่เปิดจริงไม่ตรงกับที่เลือก'));
+            ? 'Safari ไม่เปิดเผยรหัสอุปกรณ์จริง จึงตรวจสอบ XTone ไม่ได้ เว็บจึงหยุดรับเสียงเพื่อป้องกันการใช้ไมค์ผิดตัว'
+            : 'หยุดรับเสียงแล้ว: เลือก XTone แต่ Safari เปิด '+actualLabel+' แทน (Device ID ไม่ตรงกัน)');
+        setState('ไม่ผ่าน: Input จริงไม่ตรงกับที่เลือก');
+        return;
+      }
+      $('outputNote').textContent='ยืนยัน Device ID ตรงกัน: '+(activeTrack?.label||'อุปกรณ์ที่เลือก');
       $('toneBtn').disabled=false;$('stopBtn').disabled=false;
-      setState(requestedMatches?'ยืนยันอุปกรณ์รับเสียงแล้ว':'ยังยืนยันอุปกรณ์รับเสียงไม่ได้',requestedMatches);
+      setState('ยืนยันอุปกรณ์รับเสียงแล้ว',true);
       activeTrack?.addEventListener('ended',()=>{
         if(stream && stream.getAudioTracks().includes(activeTrack)){
           setState('อุปกรณ์รับเสียงหยุดทำงานหรือถูกถอดออก');
@@ -180,8 +198,9 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
   $('toneBtn').addEventListener('click',playTone);
   $('inputSelect').addEventListener('change',async()=>{
     if(stream){
-      stop();
-      await start();
+      await releaseAudio();
+      setState('เปลี่ยนอุปกรณ์แล้ว — กดเริ่มทดสอบ');
+      $('outputNote').textContent='เลือกอุปกรณ์แล้ว กรุณากด “เริ่มทดสอบเสียง” เพื่อร้องขออุปกรณ์นี้โดยตรง';
     }
   });
   if(navigator.mediaDevices?.addEventListener){
