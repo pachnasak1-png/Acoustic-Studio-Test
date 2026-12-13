@@ -35,6 +35,8 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
     <div class="stat"><small>สถานะ Audio</small><b id="audioState">—</b></div>
     <div class="stat"><small>Sample Rate</small><b id="sampleRate">—</b></div>
     <div class="stat"><small>Input ที่เลือก</small><b id="inputName">—</b></div>
+    <div class="stat"><small>อุปกรณ์ที่ร้องขอ</small><b id="requestedInput">—</b></div>
+    <div class="stat"><small>รหัสอุปกรณ์ที่ใช้งานจริง</small><b id="actualDeviceId">—</b></div>
     <div class="stat"><small>สัญญาณสูงสุด</small><b id="peakValue">—</b></div>
   </div>
 </section>
@@ -78,6 +80,9 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
     $('startBtn').disabled=true;
     try{
       const chosen=$('inputSelect').value;
+      const chosenOption=$('inputSelect').selectedOptions[0];
+      $('requestedInput').textContent=chosenOption?.textContent||'อุปกรณ์เริ่มต้น';
+      $('actualDeviceId').textContent='กำลังตรวจสอบ…';
       const audio=chosen?{deviceId:{exact:chosen}}:true;
       stream=await navigator.mediaDevices.getUserMedia({audio,video:false});
       ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -86,7 +91,12 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
       analyser=ctx.createAnalyser();analyser.fftSize=2048;source.connect(analyser);
       $('audioState').textContent=ctx.state;
       $('sampleRate').textContent=ctx.sampleRate+' Hz';
-      $('inputName').textContent=stream.getAudioTracks()[0]?.label||'Default input';
+      const activeTrack=stream.getAudioTracks()[0];
+      const activeSettings=activeTrack?.getSettings?.()||{};
+      $('inputName').textContent=activeTrack?.label||'Default input';
+      $('actualDeviceId').textContent=activeSettings.deviceId
+        ? activeSettings.deviceId.slice(0,16)+'…'
+        : 'เบราว์เซอร์ไม่เปิดเผยรหัส';
       $('outputNote').textContent='Audio Session เริ่มแล้ว กดเล่นเสียง 440 Hz เพื่อทดสอบ Output';
       $('toneBtn').disabled=false;$('stopBtn').disabled=false;
       await listInputs();setState('กำลังรับสัญญาณเสียง',true);measure();
@@ -115,7 +125,7 @@ main{max-width:760px;margin:auto;padding:24px 16px 48px}header{margin-bottom:22p
     if(ctx)ctx.close();
     stream=null;ctx=null;source=null;analyser=null;peak=0;
     $('meterBar').style.width='0%';$('levelText').textContent='ระดับสัญญาณ: —';
-    $('audioState').textContent='หยุดแล้ว';$('sampleRate').textContent='—';$('inputName').textContent='—';$('peakValue').textContent='—';
+    $('audioState').textContent='หยุดแล้ว';$('sampleRate').textContent='—';$('inputName').textContent='—';$('requestedInput').textContent='—';$('actualDeviceId').textContent='—';$('peakValue').textContent='—';
     $('startBtn').disabled=false;$('stopBtn').disabled=true;$('toneBtn').disabled=true;
     $('outputNote').textContent='หยุด Audio Session แล้ว';setState('หยุดการทดสอบแล้ว');
   }
