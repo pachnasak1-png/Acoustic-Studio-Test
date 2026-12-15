@@ -1,0 +1,12 @@
+{
+  "name": "Acoustic Studio",
+  "short_name": "Acoustic Studio",
+  "description": "Experimental electric-to-acoustic guitar modeling · iPadOS system input routing",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b111b",
+  "theme_color": "#0b111b",
+  "orientation": "any",
+  "icons": []
+}
