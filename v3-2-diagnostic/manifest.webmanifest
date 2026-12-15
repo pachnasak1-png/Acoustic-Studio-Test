@@ -1,0 +1,10 @@
+{
+  "name": "Acoustic Studio XTONE Diagnostic",
+  "short_name": "XTONE Check",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b111b",
+  "theme_color": "#0b111b",
+  "icons": []
+}
