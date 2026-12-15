@@ -192,13 +192,19 @@ async function enumerateInputs(){
  return inputs;
 }
 async function detectInputs(){
- if(!navigator.mediaDevices?.enumerateDevices)throw new Error('Safari ไม่รองรับการค้นหา Audio Input');
- $('detectInputs').disabled=true;status('กำลังค้นหารายการ Audio Input โดยไม่เปิดไมโครโฟนชั่วคราว…');
+ if(!navigator.mediaDevices?.getUserMedia||!navigator.mediaDevices?.enumerateDevices)throw new Error('Safari ไม่รองรับการค้นหา Audio Input');
+ $('detectInputs').disabled=true;status('กำลังขอสิทธิ์เสียงเพื่อให้ Safari เปิดเผยรายการอุปกรณ์…');
+ let permissionStream=null;
  try{
+  permissionStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
   const inputs=await enumerateInputs();
-  if(!inputs.length)throw new Error('Safari ยังไม่แสดงรายการ Audio Input');
-  status('พบรายการ Input แล้ว · เลือก XTONE ก่อนเริ่มรับเสียง',true);
- }finally{$('detectInputs').disabled=false;}
+  const usable=inputs.filter(device=>!!device.deviceId);
+  if(!usable.length)throw new Error('Safari ยังไม่เปิดเผย Device ID แม้ได้รับสิทธิ์เสียงแล้ว');
+  status('ได้รับสิทธิ์แล้ว · พบ '+usable.length+' Audio Input · เลือกอุปกรณ์ก่อนเริ่มรับเสียง',true);
+ }finally{
+  if(permissionStream)permissionStream.getTracks().forEach(track=>track.stop());
+  $('detectInputs').disabled=false;
+ }
 }
 async function acquireStream(deviceId){
  if(!deviceId)throw new Error('กรุณาเลือก XTONE ในรายการ Input ก่อน');
