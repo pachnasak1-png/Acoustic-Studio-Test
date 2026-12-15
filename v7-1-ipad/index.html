@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08111f">
+<title>Acoustic Studio — Electric to Acoustic v7.1 iPad</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#111f32;--panel2:#0b1728;--line:#2a3d58;--text:#edf5ff;--muted:#9aadc6;--mint:#66e0bb;--blue:#8dbbff;--gold:#f2ce86;--red:#ff8c91;--green:#a9f2d7}
+*{box-sizing:border-box}body{margin:0;padding:20px;background:radial-gradient(1000px 480px at 48% -22%,#254462 0%,var(--bg) 68%);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1180px;margin:auto}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin:2px 0 18px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--mint)}h1{font-size:clamp(28px,4vw,42px);line-height:1.08;margin:6px 0}.subtitle{color:var(--muted);margin:0;max-width:780px}.version{border:1px solid #397c6b;background:#12362f;color:#caffed;border-radius:99px;padding:7px 12px;font-size:12px;white-space:nowrap}.panel{margin:14px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#17273df2,#101a2bfa);box-shadow:0 14px 35px #0003}.panel h2{font-size:16px;margin:0 0 14px}.panel h3{font-size:14px;margin:14px 0 9px;color:#dce8fa}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.field{display:flex;flex-direction:column;gap:7px;min-width:0}.field label,.control label{font-size:13px;color:#d2def1;font-weight:700}.field select,.field input[type=file],.field input[type=text],.field input[type=number]{width:100%;min-height:42px;padding:9px 10px;border-radius:9px;border:1px solid #405371;background:#0a1425;color:var(--text);font:inherit}.field input[type=file]{font-size:12px}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:10px;padding:11px 16px;background:var(--mint);color:#06241b;font-weight:800;font-size:14px;cursor:pointer}button.alt{background:#263954;color:var(--text);border:1px solid #405573}button.warn{background:#4b3822;color:#ffe5b1;border:1px solid #8a6b3c}button.danger{background:#512b35;color:#ffd9dd;border:1px solid #8e4b58}button:disabled{opacity:.45;cursor:not-allowed}.status{white-space:pre-wrap;margin-top:13px;padding:11px 13px;border-radius:10px;background:#0a1425;border:1px solid var(--line);color:#d5e1f3}.status.good{border-color:#347e69;color:#bff7e5}.status.bad{border-color:#8c4b4b;color:#ffc4bf}.status.warn{border-color:#826b3d;color:#ffe5b1}.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.presets button{background:#263954;color:#e1ebfa;border:1px solid #405573;padding:9px 13px}.presets button.active{background:#16483d;border-color:#3c9f88;color:#c8ffed}.control{padding:12px;background:var(--panel2);border:1px solid #2c3c57;border-radius:12px;min-width:0}.val{float:right;color:var(--mint);font-weight:800;font-variant-numeric:tabular-nums}.control input[type=range]{width:100%;display:block;margin:13px 0 2px;accent-color:var(--mint)}.unit,.small,.hint{font-size:12px;color:var(--muted)}.hint{margin:11px 0 0}.metergrid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:14px}.meterlabel{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#c8d5e9;margin-bottom:6px}.meter{height:10px;background:#2b3951;border-radius:99px;overflow:hidden}.meter>div{height:100%;width:0;background:linear-gradient(90deg,#63dfbd,#f2cb7d,#ff8d86);transition:width .06s}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:13px}.stat{padding:10px;border-radius:10px;background:#0a1425;border:1px solid var(--line)}.stat span{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:16px;font-variant-numeric:tabular-nums}.note{padding:11px 13px;border-left:3px solid var(--gold);background:#3a301d66;border-radius:0 9px 9px 0;color:#eadab7;font-size:13px;margin-top:13px}.checkrow{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--panel2);border:1px solid #2c3c57;padding:12px;border-radius:11px;margin-top:12px}.checkrow input{width:19px;height:19px;accent-color:var(--mint)}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}.footer{color:#8293ad;font-size:11px;text-align:center;padding:15px 4px 5px}.hidden{display:none!important}.tag{display:inline-block;padding:3px 8px;border-radius:30px;background:#233650;color:#cfe0f8;font-size:11px;margin-left:5px}.sectionline{height:1px;background:#2b3b55;margin:15px 0}#spectrumCanvas{display:block;width:100%;height:190px;background:#081322;border:1px solid #2a3d58;border-radius:10px;margin-top:8px}.meterhint{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px;margin-top:4px}
+@media(max-width:850px){body{padding:13px}.top{display:block}.version{display:inline-block;margin-top:10px}.grid4,.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.metergrid,.twocol{grid-template-columns:1fr}.panel{padding:14px}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:460px){.grid4,.grid3,.stats{grid-template-columns:1fr}.actions button{flex:1 1 auto}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div><div class="eyebrow">ACOUSTIC STUDIO · ELECTRIC GUITAR TRANSFORMATION</div><h1>Electric → Acoustic</h1><p class="subtitle">ประมวลผลสัญญาณกีตาร์ไฟฟ้า Aguda ให้มีคาแรกเตอร์ใกล้กีตาร์โปร่ง ด้วย Pickup Compensation, Body Resonance, String Detail, Acoustic IR และ Room Modeling</p></div><div class="version">v7.1 · iPad / XTONE Audio Route</div></header>
+
+<section class="panel">
+<h2>1. Audio I/O · เชื่อมต่อ XTONE</h2>
+<div class="grid2">
+ <div class="field"><label for="inputDevice">Input device</label><select id="inputDevice"><option value="">System default input</option></select></div>
+ <div class="field"><label for="outputDevice">Output device</label><select id="outputDevice"><option value="">System default output</option></select></div>
+</div>
+<div class="actions"><button id="prepareInputBtn" class="alt">อนุญาตไมค์และค้นหา Input</button><button id="startBtn">เริ่มประมวลผล</button><button id="stopBtn" class="alt" disabled>หยุดเสียง</button><button id="refreshBtn" class="alt">รีเฟรชอุปกรณ์</button><button id="calibrateBtn" class="alt" disabled>วัดระดับ Input อัตโนมัติ</button><button id="bypassBtn" class="warn" disabled>ฟังเสียงต้นฉบับ (A/B)</button><button id="muteBtn" class="danger" disabled>Mute Output</button><button id="copyDiagBtn" class="alt">คัดลอกข้อมูลระบบ</button></div>
+<div id="status" class="status">พร้อมใช้งาน · ต่อกีตาร์ Aguda เข้า XTONE แล้วเริ่มด้วยระดับ Output ต่ำ</div>
+<div class="metergrid">
+ <div><div class="meterlabel"><span>INPUT · สัญญาณจากกีตาร์</span><strong id="inputDb">—</strong></div><div class="meter"><div id="inputMeter"></div></div><div class="meterhint"><span>Peak / RMS</span><span id="inputRms">—</span></div></div>
+ <div><div class="meterlabel"><span>OUTPUT · หลัง Acoustic Model</span><strong id="outputDb">—</strong></div><div class="meter"><div id="outputMeter"></div></div><div class="meterhint"><span>Peak / RMS</span><span id="outputRms">—</span></div></div>
+</div>
+<div class="stats">
+ <div class="stat"><span>Sample rate</span><strong id="sampleRate">—</strong></div><div class="stat"><span>Base latency</span><strong id="baseLatency">—</strong></div><div class="stat"><span>Output latency</span><strong id="outputLatency">—</strong></div><div class="stat"><span>Input channel</span><strong id="inputChannels">—</strong></div>
+</div>
+<p class="hint" id="routeHelp">ขั้นแรกกด “อนุญาตไมค์และค้นหา Input” แล้วเลือก XSONIC XTONE ก่อนเริ่มประมวลผล · Output จะเลือกได้เฉพาะเมื่อ Safari/เบราว์เซอร์เปิด API ให้ หากไม่มีตัวเลือก เว็บจะใช้ Audio Route ที่ iPadOS กำหนด</p>
+</section>
+
+<section class="panel">
+<h2>2. Acoustic Character · เลือกคาแรกเตอร์</h2>
+<div class="presets" id="presets">
+ <button data-preset="balanced" class="active">BALANCED STEEL</button><button data-preset="dread">DREADNOUGHT</button><button data-preset="om">OM FINGERSTYLE</button><button data-preset="jumbo">JUMBO</button><button data-preset="warm">WARM STUDIO</button><button data-preset="nylon">NYLON-INSPIRED</button>
+</div>
+<div class="grid3">
+ <div class="field"><label for="bodySize">Body profile</label><select id="bodySize"><option value="dread">Dreadnought · หนาและเต็ม</option><option value="om">OM · สมดุลและชัด</option><option value="jumbo">Jumbo · ใหญ่และอิ่ม</option><option value="parlor">Parlor · กระชับ</option></select></div>
+ <div class="field"><label for="pickupType">Pickup type</label><select id="pickupType"><option value="unknown">ไม่ระบุ / เริ่มแบบกลาง</option><option value="humbucker">Humbucker</option><option value="single">Single-coil</option><option value="p90">P-90 / Other</option></select></div>
+ <div class="field"><label for="pickupPosition">Pickup position</label><select id="pickupPosition"><option value="neck">Neck · อุ่น</option><option value="middle" selected>Middle · สมดุล</option><option value="bridge">Bridge · สว่าง</option></select></div>
+</div>
+<p class="hint">ค่า Pickup เป็นการชดเชยโทนเบื้องต้น ไม่ได้ตรวจชนิดปิ๊กอัพของ Aguda อัตโนมัติ หากยังไม่ทราบให้เริ่มที่ “ไม่ระบุ / กลาง”</p>
+</section>
+
+<section class="panel">
+<h2>3. Pickup & Input Conditioning · เตรียมสัญญาณต้นทาง</h2>
+<div class="grid4">
+ <div class="control"><label for="inputGain">Input Trim <span class="val" id="inputGainVal">0 dB</span></label><input id="inputGain" type="range" min="-18" max="12" step="1" value="0"><div class="unit">ปรับระดับก่อนเข้าโมเดล</div></div>
+ <div class="control"><label for="modelMix">Model Blend <span class="val" id="modelMixVal">100%</span></label><input id="modelMix" type="range" min="0" max="100" value="100"><div class="unit">ผสมเสียงต้นฉบับกับเสียง Acoustic Model</div></div>
+ <div class="control"><label for="pickupMatch">Pickup Compensation <span class="val" id="pickupMatchVal">45%</span></label><input id="pickupMatch" type="range" min="0" max="100" value="45"><div class="unit">ลดลักษณะปิ๊กอัพแม่เหล็ก</div></div>
+ <div class="control"><label for="lowCut">Low Cut <span class="val" id="lowCutVal">55 Hz</span></label><input id="lowCut" type="range" min="30" max="140" value="55"><div class="unit">ตัดเสียงสั่นและความถี่ต่ำเกิน</div></div>
+ <div class="control"><label for="humCut">Mains Hum Cut <span class="val" id="humCutVal">Off</span></label><input id="humCut" type="range" min="0" max="2" step="1" value="0"><div class="unit">0 Off · 1 = 50 Hz · 2 = 60 Hz</div></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>4. Acoustic Body Modeling · รูปร่างและการตอบสนองของบอดี้</h2>
+<div class="grid4">
+ <div class="control"><label for="body">Body Amount <span class="val" id="bodyVal">58%</span></label><input id="body" type="range" min="0" max="100" value="58"><div class="unit">ความรู้สึกอิ่มและขนาดบอดี้</div></div>
+ <div class="control"><label for="resonance">Body Resonance <span class="val" id="resonanceVal">52%</span></label><input id="resonance" type="range" min="0" max="100" value="52"><div class="unit">ความกังวานในย่านต่ำ/กลางต่ำ</div></div>
+ <div class="control"><label for="topWood">Top / Wood <span class="val" id="topWoodVal">50%</span></label><input id="topWood" type="range" min="0" max="100" value="50"><div class="unit">โทนไม้และความเปิดของเสียง</div></div>
+ <div class="control"><label for="bodyDamping">Body Damping <span class="val" id="bodyDampingVal">45%</span></label><input id="bodyDamping" type="range" min="0" max="100" value="45"><div class="unit">ควบคุมความยาว/ความเด่นของเรโซแนนซ์</div></div>
+ <div class="control"><label for="bodyTune">Body Tune <span class="val" id="bodyTuneVal">0%</span></label><input id="bodyTune" type="range" min="-10" max="10" step="1" value="0"><div class="unit">เลื่อนความถี่เรโซแนนซ์ของบอดี้ ±10%</div></div>
+</div>
+<div class="note">Body modes ในรุ่นนี้ใช้ทั้ง broad resonant EQ และ parallel band-pass modal branches ที่มี Q ปรับตาม Damping เพื่อเพิ่มการเน้น/หางกังวานในย่านบอดี้ แต่ยังไม่ใช่ physical modeling ของไม้และโครงสร้างกีตาร์จริง การใช้ Acoustic Body IR ที่บันทึกมาอย่างเหมาะสมจะช่วยเพิ่มความเฉพาะตัวได้</div>
+</section>
+
+<section class="panel">
+<h2>5. String Character · รายละเอียดการดีดและสาย</h2>
+<div class="grid4">
+ <div class="control"><label for="attack">Pick / Finger Attack <span class="val" id="attackVal">48%</span></label><input id="attack" type="range" min="0" max="100" value="48"><div class="unit">ความชัดของหัวเสียง</div></div>
+ <div class="control"><label for="stringAir">String Air <span class="val" id="stringAirVal">42%</span></label><input id="stringAir" type="range" min="0" max="100" value="42"><div class="unit">รายละเอียดปลายเสียงและฮาร์มอนิก</div></div>
+ <div class="control"><label for="warmth">Warmth <span class="val" id="warmthVal">54%</span></label><input id="warmth" type="range" min="0" max="100" value="54"><div class="unit">ความอุ่น ลดเสียงแข็ง</div></div>
+ <div class="control"><label for="saturation">Harmonic Color <span class="val" id="saturationVal">8%</span></label><input id="saturation" type="range" min="0" max="35" value="8"><div class="unit">เพิ่มฮาร์มอนิกอย่างอ่อน</div></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>6. Tone Shaping · EQ และการควบคุมย่านเสียง</h2>
+<div class="grid4">
+ <div class="control"><label for="bass">Bass <span class="val" id="bassVal">0 dB</span></label><input id="bass" type="range" min="-9" max="9" step="0.5" value="0"><div class="unit">ย่านต่ำ</div></div>
+ <div class="control"><label for="lowMid">Low Mid <span class="val" id="lowMidVal">-1.5 dB</span></label><input id="lowMid" type="range" min="-9" max="9" step="0.5" value="-1.5"><div class="unit">ลดความขุ่น/ขุ่นอู้</div></div>
+ <div class="control"><label for="mid">Mid <span class="val" id="midVal">0 dB</span></label><input id="mid" type="range" min="-9" max="9" step="0.5" value="0"><div class="unit">ความชัดและเนื้อเสียง</div></div>
+ <div class="control"><label for="presence">Presence <span class="val" id="presenceVal">0 dB</span></label><input id="presence" type="range" min="-9" max="9" step="0.5" value="0"><div class="unit">ความเด่นและการพุ่ง</div></div>
+</div>
+<div class="grid4" style="margin-top:11px">
+ <div class="control"><label for="air">Air <span class="val" id="airVal">0 dB</span></label><input id="air" type="range" min="-9" max="9" step="0.5" value="0"><div class="unit">ปลายแหลมและความโปร่ง</div></div>
+ <div class="control"><label for="notchFreq">Manual Notch Freq <span class="val" id="notchFreqVal">1,800 Hz</span></label><input id="notchFreq" type="range" min="80" max="8000" step="10" value="1800"><div class="unit">เลือกความถี่ที่ต้องการกด</div></div>
+ <div class="control"><label for="notchDepth">Notch Depth <span class="val" id="notchDepthVal">0 dB</span></label><input id="notchDepth" type="range" min="-18" max="0" step="0.5" value="0"><div class="unit">ลดเสียงแหลม/เสียงหอนเฉพาะจุด</div></div>
+ <div class="control"><label for="outputGain">Output Level <span class="val" id="outputGainVal">-12 dB</span></label><input id="outputGain" type="range" min="-30" max="6" step="1" value="-12"><div class="unit">เริ่มต่ำเพื่อป้องกันเสียงดังพุ่ง</div></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>7. Dynamics & Space · Compressor และมิติห้อง</h2>
+<div class="grid4">
+ <div class="control"><label for="compression">Compression <span class="val" id="compressionVal">28%</span></label><input id="compression" type="range" min="0" max="100" value="28"><div class="unit">ควบคุมไดนามิกการดีด</div></div>
+ <div class="control"><label for="room">Room Ambience <span class="val" id="roomVal">12%</span></label><input id="room" type="range" min="0" max="60" value="12"><div class="unit">เสียงสะท้อนห้องสั้น ๆ</div></div>
+ <div class="control"><label for="roomSize">Room Size <span class="val" id="roomSizeVal">35%</span></label><input id="roomSize" type="range" min="0" max="100" value="35"><div class="unit">เวลาหางเสียงของห้องจำลอง</div></div>
+ <div class="control"><label for="stereoWidth">Stereo Width <span class="val" id="stereoWidthVal">35%</span></label><input id="stereoWidth" type="range" min="0" max="100" value="35"><div class="unit">ความกว้างของ ambience เท่านั้น</div></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>8. Acoustic Body IR · โหลดไฟล์ Impulse Response</h2>
+<div class="grid2">
+ <div class="field"><label for="irFile">เลือกไฟล์ Acoustic Body IR (.wav)</label><input id="irFile" type="file" accept="audio/wav,.wav"></div>
+ <div class="control"><label for="irMix">IR Mix <span class="val" id="irMixVal">0%</span></label><input id="irMix" type="range" min="0" max="100" value="0"><div class="unit">ผสม Body IR กับโมเดลหลัก</div></div>
+</div>
+<div class="actions"><button id="clearIrBtn" class="alt" disabled>ถอด IR</button></div>
+<div id="irStatus" class="status">ยังไม่ได้โหลด IR · ใช้ Resonant Body Model ในตัว</div>
+<p class="hint">ใช้ไฟล์ WAV ของ Acoustic Body IR ที่มีสิทธิ์ใช้งานและออกแบบมาสำหรับการแปลงสัญญาณกีตาร์ไฟฟ้าโดยเฉพาะ ไฟล์ IR ตู้กีตาร์ทั่วไปไม่จำเป็นต้องเหมาะกับงานนี้</p>
+</section>
+
+<section class="panel">
+<h2>9. Reference Match · เทียบโทนจากเสียงกีตาร์โปร่งจริง</h2>
+<p class="hint">เครื่องมือนี้วิเคราะห์สเปกตรัมเฉลี่ยจากคลิปกีตาร์ไฟฟ้า Aguda แบบ DI และคลิปกีตาร์อะคูสติกอ้างอิงที่เล่นวลีเดียวกัน แล้วเสนอ EQ กว้าง ๆ เป็นจุดเริ่มต้น ควรใช้คลิปที่เล่นโน้ต/จังหวะ/แรงดีดใกล้เคียงกัน และบันทึกเสียงอ้างอิงโดยไม่ใส่เอฟเฟกต์หนัก</p>
+<div class="grid2">
+ <div class="field"><label for="sourceRefFile">ไฟล์ต้นทาง · Aguda DI (จากปุ่ม DI Capture หรือ WAV/MP3)</label><input id="sourceRefFile" type="file" accept="audio/*,.wav,.webm,.mp3,.m4a,.ogg"></div>
+ <div class="field"><label for="targetRefFile">ไฟล์เป้าหมาย · กีตาร์โปร่งจริง (WAV / MP3)</label><input id="targetRefFile" type="file" accept="audio/*,.wav,.webm,.mp3,.m4a,.ogg"></div>
+</div>
+<div class="actions"><button id="analyzeMatchBtn" class="alt" disabled>วิเคราะห์และคำนวณ EQ Match</button><button id="applyMatchBtn" disabled>ใช้ค่า Match กับโมเดล</button><button id="clearMatchBtn" class="alt">ล้าง Reference Match</button></div>
+<div id="matchStatus" class="status">ยังไม่มี Reference Match · ต้องเลือกไฟล์ต้นทางและไฟล์อะคูสติกก่อน</div>
+<div class="control" style="margin-top:12px"><label for="matchAmount">Reference Match Amount <span class="val" id="matchAmountVal">0%</span></label><input id="matchAmount" type="range" min="0" max="100" value="0"><div class="unit">ผสม EQ correction ที่คำนวณจากคลิปอ้างอิง จำกัดการชดเชยแต่ละย่านไว้ไม่เกิน ±4.5 dB เพื่อเริ่มอย่างปลอดภัย</div></div>
+<div id="matchBandList" class="grid4" style="margin-top:12px"><div class="stat"><span>Reference profile</span><strong>ยังไม่มี</strong></div></div>
+<p class="hint">ข้อจำกัด: การเทียบสเปกตรัมไม่สามารถสร้างการตอบสนองของไม้ การสั่นของบอดี้ หรือไดนามิกของกีตาร์จริงได้ทั้งหมด และผลจะคลาดเคลื่อนได้หากสองคลิปเล่นคนละวลี/คนละวิธี ค่า Match เป็นเพียงจุดเริ่มต้นของ EQ ไม่ใช่การจำลองทางกายภาพ</p>
+</section>
+
+<section class="panel">
+<h2>10. Monitor & Recording · ดูสเปกตรัมและบันทึกเสียงที่ประมวลผล</h2>
+<div class="field"><label>Output Spectrum · วิเคราะห์ย่านความถี่หลังโมเดล</label><canvas id="spectrumCanvas" width="1100" height="190" aria-label="Live output spectrum"></canvas><div class="meterhint"><span>Low</span><span>Mid</span><span>High</span></div></div>
+<div class="actions"><button id="recordBtn" class="alt" disabled>เริ่มบันทึกเสียง Output</button><button id="stopRecordBtn" class="danger" disabled>หยุดและบันทึกไฟล์</button></div>
+<div class="actions"><button id="recordInputBtn" class="alt" disabled>บันทึกสัญญาณ DI จาก Aguda</button><button id="stopInputRecordBtn" class="danger" disabled>หยุดและบันทึก DI</button></div>
+<div id="inputRecordStatus" class="status">DI Capture จะบันทึกสัญญาณดิบจาก Input ก่อนผ่านโมเดล เป็นไฟล์เสียงตามความสามารถของ Browser เพื่อนำไปใช้กับ Reference Match ภายหลัง</div>
+<div id="recordStatus" class="status">การบันทึกจะเก็บเสียงหลัง Acoustic Model และ Safety Limiter เป็นไฟล์ WebM/Opus (ตามที่ Browser รองรับ)</div>
+<p class="hint">Output Recording ใช้ฟังเปรียบเทียบเสียงหลังโมเดล ส่วน DI Capture ใช้เก็บสัญญาณต้นทางสำหรับการวิเคราะห์ Reference Match ทั้งสองรายการอาจบันทึกเป็น WebM/Opus ตาม Browser ไม่ใช่ WAV แบบ lossless และไม่ได้ลด Latency</p>
+</section>
+
+<section class="panel">
+<h2>11. Preset Management · จัดการโทนเสียง</h2>
+<div class="grid2">
+ <div class="field"><label for="toneName">ชื่อโทน</label><input id="toneName" type="text" maxlength="48" value="Aguda Acoustic Natural"></div>
+ <div class="field"><label for="presetFile">นำเข้า Preset (.json)</label><input id="presetFile" type="file" accept="application/json,.json"></div>
+</div>
+<div class="actions"><button id="saveBtn">บันทึกในเครื่อง</button><button id="loadBtn" class="alt">เรียกคืนที่บันทึก</button><button id="exportBtn" class="alt">Export Preset JSON</button><button id="importBtn" class="alt">Import Preset</button><button id="resetBtn" class="warn">คืนค่าเริ่มต้น</button></div>
+<div id="presetStatus" class="hint">Preset v7 เก็บค่า EQ Match ด้วย · รองรับการโหลด Preset รุ่น v3–v6 และ Export JSON เพื่อสำรอง/ย้ายเครื่อง</div>
+</section>
+
+<section class="panel">
+<h2>12. สิ่งที่รุ่นนี้ทำได้และข้อจำกัด</h2>
+<div class="twocol">
+ <div><h3>มีในรุ่นนี้</h3><p class="small">Pickup compensation, four-stage body resonance EQ, four parallel modal resonators, attack/air shaping, EQ, reference-spectrum matching, compressor, harmonic color, room ambience, Acoustic IR convolution, A/B bypass, input/output meters, live spectrum monitor, DI/Output recording และ preset backup</p></div>
+ <div><h3>ยังต้องพัฒนาต่อ</h3><p class="small">โมเดลนี้เป็น signal-processing approximation ไม่ใช่ neural/physical guitar modeling และยังไม่ได้ calibrate ด้วยเสียงจริงจาก Aguda ของคุณ; Reference Match ใช้เพียงการเทียบ spectral balance ของคลิปสองชุด ความเหมือนจริงขึ้นอยู่กับปิ๊กอัพ ตำแหน่งสวิตช์ สาย วิธีเล่น ระดับ Input และ Acoustic Body IR ที่เหมาะสม</p></div>
+</div>
+<div class="note">ความปลอดภัย: เริ่ม Output Level ที่ -12 dB หรือต่ำกว่า และลดระดับหูฟังก่อนเริ่มทุกครั้ง ห้ามเร่งเสียงดังเพื่อชดเชยสัญญาณเบา เพราะอาจเกิดเสียงพุ่งหรือ feedback ได้</div>
+</section>
+<footer class="footer">Acoustic Studio Electric → Acoustic v7.1 · iPad / XTONE routing candidate · Web Audio API</footer>
+</main>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const ids=['inputGain','modelMix','pickupMatch','lowCut','humCut','body','resonance','topWood','bodyDamping','bodyTune','attack','stringAir','warmth','saturation','bass','lowMid','mid','presence','air','notchFreq','notchDepth','outputGain','compression','room','roomSize','stereoWidth','irMix','matchAmount'];
+const selectIds=['bodySize','pickupType','pickupPosition'];
+const presetDefaults={
+ balanced:{modelMix:100,bodySize:'dread',pickupType:'unknown',pickupPosition:'middle',inputGain:0,pickupMatch:45,lowCut:55,humCut:0,body:58,resonance:52,topWood:50,bodyDamping:45,bodyTune:0,attack:48,stringAir:42,warmth:54,saturation:8,bass:0,lowMid:-1.5,mid:0,presence:0,air:0,notchFreq:1800,notchDepth:0,outputGain:-12,compression:28,room:12,roomSize:35,stereoWidth:35,irMix:0,matchAmount:0},
+ dread:{modelMix:100,bodySize:'dread',pickupType:'unknown',pickupPosition:'neck',inputGain:0,pickupMatch:48,lowCut:48,humCut:0,body:72,resonance:66,topWood:58,bodyDamping:38,bodyTune:0,attack:46,stringAir:35,warmth:66,saturation:7,bass:1.5,lowMid:-2,mid:0,presence:-1,air:-1,notchFreq:1800,notchDepth:0,outputGain:-13,compression:32,room:14,roomSize:42,stereoWidth:32,irMix:0,matchAmount:0},
+ om:{modelMix:100,bodySize:'om',pickupType:'unknown',pickupPosition:'middle',inputGain:0,pickupMatch:42,lowCut:62,humCut:0,body:48,resonance:46,topWood:62,bodyDamping:48,bodyTune:0,attack:62,stringAir:58,warmth:44,saturation:6,bass:-.5,lowMid:-1,mid:1,presence:1,air:1.5,notchFreq:1800,notchDepth:0,outputGain:-12,compression:22,room:10,roomSize:28,stereoWidth:38,irMix:0,matchAmount:0},
+ jumbo:{modelMix:100,bodySize:'jumbo',pickupType:'unknown',pickupPosition:'neck',inputGain:0,pickupMatch:48,lowCut:48,humCut:0,body:78,resonance:72,topWood:48,bodyDamping:35,bodyTune:0,attack:42,stringAir:38,warmth:62,saturation:8,bass:2,lowMid:-2.5,mid:-.5,presence:-.5,air:0,notchFreq:1800,notchDepth:0,outputGain:-14,compression:36,room:16,roomSize:48,stereoWidth:40,irMix:0,matchAmount:0},
+ warm:{modelMix:100,bodySize:'parlor',pickupType:'unknown',pickupPosition:'neck',inputGain:0,pickupMatch:58,lowCut:58,humCut:0,body:55,resonance:50,topWood:42,bodyDamping:58,bodyTune:0,attack:34,stringAir:28,warmth:78,saturation:5,bass:0,lowMid:-1,mid:1,presence:-2,air:-2,notchFreq:1800,notchDepth:0,outputGain:-13,compression:35,room:18,roomSize:45,stereoWidth:30,irMix:0,matchAmount:0},
+ nylon:{modelMix:100,bodySize:'om',pickupType:'unknown',pickupPosition:'neck',inputGain:0,pickupMatch:52,lowCut:65,humCut:0,body:43,resonance:38,topWood:55,bodyDamping:62,bodyTune:0,attack:25,stringAir:24,warmth:74,saturation:4,bass:0,lowMid:-1,mid:1.5,presence:-2,air:-1,notchFreq:1800,notchDepth:0,outputGain:-13,compression:30,room:15,roomSize:40,stereoWidth:28,irMix:0,matchAmount:0}
+};
+const bodyProfiles={dread:[98,190,315,520],om:[112,210,340,560],jumbo:[88,172,285,470],parlor:[128,238,370,610]};
+let ctx=null,stream=null,source=null,nodes={},meterFrame=0,isBypassed=false,isMuted=false,irBytes=null,irBuffer=null,activePreset='balanced',lastRoomSize=-1,mediaRecorder=null,recordChunks=[],inputRecorder=null,inputRecordChunks=[],sourceRefBuffer=null,targetRefBuffer=null,matchGains=new Array(12).fill(0),matchProfileReady=false;
+const matchBands=[{lo:70,hi:120,center:92,label:'92 Hz'},{lo:120,hi:180,center:147,label:'147 Hz'},{lo:180,hi:270,center:220,label:'220 Hz'},{lo:270,hi:400,center:329,label:'329 Hz'},{lo:400,hi:600,center:490,label:'490 Hz'},{lo:600,hi:900,center:735,label:'735 Hz'},{lo:900,hi:1350,center:1102,label:'1.1 kHz'},{lo:1350,hi:2000,center:1643,label:'1.6 kHz'},{lo:2000,hi:3000,center:2449,label:'2.4 kHz'},{lo:3000,hi:4500,center:3674,label:'3.7 kHz'},{lo:4500,hi:6500,center:5408,label:'5.4 kHz'},{lo:6500,hi:10000,center:8062,label:'8.1 kHz'}];
+const inputSelect=$('inputDevice'),outputSelect=$('outputDevice');
+function setStatus(t,k=''){const el=$('status');el.textContent=t;el.className='status'+(k?' '+k:'')}
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+function dbGain(db){return Math.pow(10,Number(db)/20)}
+function setParam(param,value,time=.035){if(!param||!ctx)return;const now=ctx.currentTime;try{param.cancelScheduledValues(now);param.setTargetAtTime(value,now,time)}catch(e){param.value=value}}
+function updateLabels(){
+ const fmt={inputGain:v=>`${v} dB`,modelMix:v=>`${v}%`,pickupMatch:v=>`${v}%`,lowCut:v=>`${v} Hz`,humCut:v=>['Off','50 Hz','60 Hz'][v],body:v=>`${v}%`,resonance:v=>`${v}%`,topWood:v=>`${v}%`,bodyDamping:v=>`${v}%`,bodyTune:v=>`${v>0?'+':''}${v}%`,attack:v=>`${v}%`,stringAir:v=>`${v}%`,warmth:v=>`${v}%`,saturation:v=>`${v}%`,bass:v=>`${Number(v).toFixed(1)} dB`,lowMid:v=>`${Number(v).toFixed(1)} dB`,mid:v=>`${Number(v).toFixed(1)} dB`,presence:v=>`${Number(v).toFixed(1)} dB`,air:v=>`${Number(v).toFixed(1)} dB`,notchFreq:v=>`${Number(v).toLocaleString()} Hz`,notchDepth:v=>`${Number(v).toFixed(1)} dB`,outputGain:v=>`${v} dB`,compression:v=>`${v}%`,room:v=>`${v}%`,roomSize:v=>`${v}%`,stereoWidth:v=>`${v}%`,irMix:v=>`${v}%`,matchAmount:v=>`${v}%`};
+ ids.forEach(id=>{const out=$(id+'Val');if(out)out.textContent=fmt[id]($(id).value)});
+}
+function createImpulse(audioContext,seconds,decay,seedBase){const len=Math.max(1,Math.floor(audioContext.sampleRate*seconds)),b=audioContext.createBuffer(2,len,audioContext.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);let seed=(seedBase+ch*997)>>>0;for(let i=0;i<len;i++){seed=(1664525*seed+1013904223)>>>0;const n=(seed/4294967296)*2-1;const t=i/audioContext.sampleRate;const early=i===0?.52:0;const predelay=(i===Math.floor(audioContext.sampleRate*.012)? .12:0);d[i]=early+predelay+n*Math.exp(-t*decay)*.028;}}return b}
+function prepareImpulseResponse(decoded){
+ if(!ctx||!decoded||!decoded.length||decoded.duration>2)throw new Error('IR ต้องมีความยาวมากกว่า 0 และไม่เกิน 2 วินาที');
+ const channels=Math.min(2,Math.max(1,decoded.numberOfChannels));
+ const out=ctx.createBuffer(channels,decoded.length,decoded.sampleRate);
+ const means=[];let peak=0;
+ for(let c=0;c<channels;c++){const src=decoded.getChannelData(c);let mean=0;for(let i=0;i<src.length;i++)mean+=src[i];mean/=src.length;means.push(mean);const dst=out.getChannelData(c);for(let i=0;i<src.length;i++){const v=src[i]-mean;dst[i]=v;if(Math.abs(v)>peak)peak=Math.abs(v);}}
+ if(!Number.isFinite(peak)||peak<1e-8)throw new Error('ไฟล์ IR ไม่มีสัญญาณที่ใช้งานได้');
+ const gain=Math.min(8,.38/peak),fadeStart=Math.floor(decoded.length*.92);
+ for(let c=0;c<channels;c++){const dst=out.getChannelData(c);for(let i=0;i<dst.length;i++){const fade=i<fadeStart?1:Math.max(0,(dst.length-1-i)/Math.max(1,dst.length-1-fadeStart));dst[i]*=gain*fade;}}
+ return {buffer:out,peak,gain,channels};
+}
+function makeSaturationCurve(amount){const n=1024,curve=new Float32Array(n),k=amount/100*2.2;for(let i=0;i<n;i++){const x=i*2/(n-1)-1;curve[i]=k===0?x:((1+k)*x)/(1+k*Math.abs(x));}return curve}
+function makeBandpass(freq,q){const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;f.Q.value=q;return f}
+function buildGraph(){
+ source=ctx.createMediaStreamSource(stream);
+ nodes.inputMeter=ctx.createAnalyser();nodes.inputMeter.fftSize=2048;nodes.inputMeter.smoothingTimeConstant=.12;
+ nodes.preGain=ctx.createGain();
+ nodes.lowCut=ctx.createBiquadFilter();nodes.lowCut.type='highpass';nodes.lowCut.frequency.value=55;nodes.lowCut.Q.value=.707;
+ nodes.hum1=ctx.createBiquadFilter();nodes.hum1.type='notch';nodes.hum1.frequency.value=50;nodes.hum1.Q.value=14;
+ nodes.hum2=ctx.createBiquadFilter();nodes.hum2.type='notch';nodes.hum2.frequency.value=100;nodes.hum2.Q.value=12;
+ nodes.pickupComp=ctx.createBiquadFilter();nodes.pickupComp.type='peaking';nodes.pickupComp.frequency.value=3400;nodes.pickupComp.Q.value=1.1;
+ nodes.pickupShelf=ctx.createBiquadFilter();nodes.pickupShelf.type='highshelf';nodes.pickupShelf.frequency.value=5600;
+ nodes.eqBass=ctx.createBiquadFilter();nodes.eqBass.type='lowshelf';nodes.eqBass.frequency.value=140;
+ nodes.eqLowMid=ctx.createBiquadFilter();nodes.eqLowMid.type='peaking';nodes.eqLowMid.frequency.value=390;nodes.eqLowMid.Q.value=1.05;
+ nodes.eqMid=ctx.createBiquadFilter();nodes.eqMid.type='peaking';nodes.eqMid.frequency.value=1150;nodes.eqMid.Q.value=.85;
+ nodes.eqPresence=ctx.createBiquadFilter();nodes.eqPresence.type='peaking';nodes.eqPresence.frequency.value=2800;nodes.eqPresence.Q.value=.9;
+ nodes.eqAir=ctx.createBiquadFilter();nodes.eqAir.type='highshelf';nodes.eqAir.frequency.value=7600;
+ nodes.notch=ctx.createBiquadFilter();nodes.notch.type='peaking';nodes.notch.frequency.value=1800;nodes.notch.Q.value=5;
+ nodes.matchFilters=matchBands.map(b=>{const f=ctx.createBiquadFilter();f.type='peaking';f.frequency.value=b.center;f.Q.value=.9;f.gain.value=0;return f;});
+ nodes.comp=ctx.createDynamicsCompressor();nodes.comp.knee.value=18;nodes.comp.attack.value=.012;nodes.comp.release.value=.15;
+ nodes.sat=ctx.createWaveShaper();nodes.sat.oversample='2x';
+ nodes.modelInput=ctx.createGain();
+ // Series resonant EQ gives a more controlled body coloration than adding very quiet parallel band-pass branches.
+ nodes.bodyFilters=[];let bodyChain=nodes.modelInput;
+ for(let i=0;i<4;i++){
+   const f=ctx.createBiquadFilter();f.type='peaking';f.frequency.value=bodyProfiles.dread[i];f.Q.value=[1.0,1.15,1.25,1.0][i];f.gain.value=0;
+   bodyChain.connect(f);nodes.bodyFilters.push(f);bodyChain=f;
+ }
+ nodes.bodyOut=bodyChain;
+ // Parallel band-pass resonators add controlled low/mid body-mode energy and decay.
+ nodes.bodyModeFilters=[];nodes.bodyModeGains=[];
+ for(let i=0;i<4;i++){const f=makeBandpass(bodyProfiles.dread[i],[3.4,4.2,4.8,3.6][i]);const g=ctx.createGain();g.gain.value=0;nodes.bodyModeFilters.push(f);nodes.bodyModeGains.push(g);}
+ nodes.bodyDirect=ctx.createGain();nodes.bodyDirect.gain.value=1;
+ nodes.attackHP=ctx.createBiquadFilter();nodes.attackHP.type='highpass';nodes.attackHP.frequency.value=2100;nodes.attackHP.Q.value=.7;
+ nodes.attackLP=ctx.createBiquadFilter();nodes.attackLP.type='lowpass';nodes.attackLP.frequency.value=7800;nodes.attackLP.Q.value=.7;
+ nodes.attackGain=ctx.createGain();nodes.attackGain.gain.value=0;
+ nodes.acousticSum=ctx.createGain();
+ nodes.bodyOut.connect(nodes.bodyDirect);nodes.bodyDirect.connect(nodes.acousticSum);
+ nodes.bodyOut.connect(nodes.attackHP);nodes.attackHP.connect(nodes.attackLP);nodes.attackLP.connect(nodes.attackGain);nodes.attackGain.connect(nodes.acousticSum);
+ nodes.bodyModeFilters.forEach((f,i)=>{nodes.modelInput.connect(f);f.connect(nodes.bodyModeGains[i]);nodes.bodyModeGains[i].connect(nodes.acousticSum);});
+ nodes.irConvolver=ctx.createConvolver();nodes.irConvolver.normalize=false;nodes.irDry=ctx.createGain();nodes.irWet=ctx.createGain();nodes.irSum=ctx.createGain();
+ nodes.roomConvolver=ctx.createConvolver();nodes.roomConvolver.buffer=createImpulse(ctx,.28,19,0x1234abcd);nodes.roomDry=ctx.createGain();nodes.roomWet=ctx.createGain();nodes.roomSum=ctx.createGain();
+ nodes.roomPanL=ctx.createStereoPanner();nodes.roomPanR=ctx.createStereoPanner();nodes.roomGainL=ctx.createGain();nodes.roomGainR=ctx.createGain();
+ nodes.modelGain=ctx.createGain();nodes.modelGain.gain.value=1;nodes.bypassGain=ctx.createGain();nodes.bypassGain.gain.value=0;
+ nodes.outputBus=ctx.createGain();nodes.masterMute=ctx.createGain();nodes.masterMute.gain.value=1;
+ nodes.limiter=ctx.createDynamicsCompressor();nodes.limiter.threshold.value=-1.5;nodes.limiter.knee.value=0;nodes.limiter.ratio.value=20;nodes.limiter.attack.value=.0015;nodes.limiter.release.value=.08;
+ nodes.outputMeter=ctx.createAnalyser();nodes.outputMeter.fftSize=2048;nodes.outputMeter.smoothingTimeConstant=.12;
+ nodes.spectrum=ctx.createAnalyser();nodes.spectrum.fftSize=4096;nodes.spectrum.smoothingTimeConstant=.72;
+ nodes.recordDest=ctx.createMediaStreamDestination();
+ // Input meter is a tap. Output meter also feeds the spectrum and recorder taps.
+ source.connect(nodes.inputMeter);nodes.inputMeter.connect(nodes.preGain);
+ nodes.preGain.connect(nodes.lowCut);nodes.lowCut.connect(nodes.hum1);nodes.hum1.connect(nodes.hum2);nodes.hum2.connect(nodes.pickupComp);nodes.pickupComp.connect(nodes.pickupShelf);
+ nodes.pickupShelf.connect(nodes.eqBass);nodes.eqBass.connect(nodes.eqLowMid);nodes.eqLowMid.connect(nodes.eqMid);nodes.eqMid.connect(nodes.eqPresence);nodes.eqPresence.connect(nodes.eqAir);let matchChain=nodes.eqAir;nodes.matchFilters.forEach(f=>{matchChain.connect(f);matchChain=f;});matchChain.connect(nodes.notch);nodes.notch.connect(nodes.comp);nodes.comp.connect(nodes.sat);nodes.sat.connect(nodes.modelInput);
+ nodes.acousticSum.connect(nodes.irDry);nodes.irDry.connect(nodes.irSum);nodes.acousticSum.connect(nodes.irConvolver);nodes.irConvolver.connect(nodes.irWet);nodes.irWet.connect(nodes.irSum);
+ nodes.irSum.connect(nodes.roomDry);nodes.roomDry.connect(nodes.roomSum);nodes.irSum.connect(nodes.roomConvolver);nodes.roomConvolver.connect(nodes.roomWet);nodes.roomWet.connect(nodes.roomPanL);nodes.roomWet.connect(nodes.roomPanR);nodes.roomPanL.connect(nodes.roomGainL);nodes.roomPanR.connect(nodes.roomGainR);nodes.roomGainL.connect(nodes.roomSum);nodes.roomGainR.connect(nodes.roomSum);
+ nodes.roomSum.connect(nodes.modelGain);nodes.modelGain.connect(nodes.outputBus);
+ nodes.preGain.connect(nodes.bypassGain);nodes.bypassGain.connect(nodes.outputBus);
+ nodes.outputBus.connect(nodes.masterMute);nodes.masterMute.connect(nodes.limiter);nodes.limiter.connect(nodes.outputMeter);
+ nodes.outputMeter.connect(ctx.destination);nodes.outputMeter.connect(nodes.spectrum);nodes.outputMeter.connect(nodes.recordDest);
+ applyModel();
+}
+function applyModel(){
+ updateLabels();if(!ctx||!nodes.preGain)return;
+ const val=id=>Number($(id).value),profile=bodyProfiles[$('bodySize').value]||bodyProfiles.dread;
+ setParam(nodes.preGain.gain,dbGain(val('inputGain')));
+ setParam(nodes.lowCut.frequency,val('lowCut'));
+ const hum=val('humCut');nodes.hum1.type=hum===0?'allpass':'notch';nodes.hum2.type=hum===0?'allpass':'notch';setParam(nodes.hum1.frequency,hum===2?60:50);setParam(nodes.hum1.Q,14);setParam(nodes.hum2.frequency,hum===2?120:100);setParam(nodes.hum2.Q,12);
+ const type=$('pickupType').value,pos=$('pickupPosition').value,match=val('pickupMatch')/100;
+ const typeCut=type==='humbucker'?3.0:type==='single'?1.0:type==='p90'?2.0:1.8;const posCut=pos==='bridge'?1.2:pos==='neck'?-.4:0;
+ setParam(nodes.pickupComp.gain,-match*(typeCut+posCut));setParam(nodes.pickupShelf.gain,-match*(type==='humbucker'?2.6:1.2));
+ setParam(nodes.eqBass.gain,val('bass'));setParam(nodes.eqLowMid.gain,val('lowMid'));setParam(nodes.eqMid.gain,val('mid'));setParam(nodes.eqPresence.gain,val('presence'));setParam(nodes.eqAir.gain,val('air'));
+ setParam(nodes.notch.frequency,val('notchFreq'));setParam(nodes.notch.gain,val('notchDepth'));
+ const matchAmount=val('matchAmount')/100;nodes.matchFilters.forEach((f,i)=>setParam(f.gain,(matchGains[i]||0)*matchAmount));
+ const comp=val('compression')/100;setParam(nodes.comp.threshold,-38+comp*22);setParam(nodes.comp.ratio,1.15+comp*3.3);setParam(nodes.comp.attack,.022-comp*.012);setParam(nodes.comp.release,.20-comp*.10);
+ nodes.sat.curve=makeSaturationCurve(val('saturation'));
+ const body=val('body')/100,res=val('resonance')/100,wood=val('topWood')/100,damp=val('bodyDamping')/100,tune=1+val('bodyTune')/100;
+ const modeBase=[2.5,3.0,2.0,1.2],qBase=[.95,1.15,1.25,.95];
+ profile.forEach((freq,i)=>{const f=nodes.bodyFilters[i];setParam(f.frequency,clamp(freq*tune,65,1800));setParam(f.Q,qBase[i]+(1-damp)*.65);const lift=modeBase[i]*body*(.35+res*.65)*(.72+wood*.38);setParam(f.gain,lift);
+  const modal=nodes.bodyModeFilters[i],modalGain=nodes.bodyModeGains[i];setParam(modal.frequency,clamp(freq*tune,65,1800));setParam(modal.Q,[3.4,4.2,4.8,3.6][i]+(1-damp)*2.5);setParam(modalGain.gain,[.12,.18,.14,.08][i]*body*res*(.65+wood*.35));
+ });
+ setParam(nodes.bodyDirect.gain,1);
+ const attack=val('attack')/100;setParam(nodes.attackGain.gain,attack*.045);
+ // Air and warmth are broad tonal adjustments, not claims of physically generated string harmonics.
+ setParam(nodes.eqAir.gain,val('air')+(val('stringAir')/100*2.0)+(val('warmth')/100*-1.2));
+ const ir=irBuffer?val('irMix')/100:0;setParam(nodes.irWet.gain,ir);setParam(nodes.irDry.gain,Math.sqrt(Math.max(0,1-ir*ir)));
+ const room=val('room')/100;setParam(nodes.roomWet.gain,room);setParam(nodes.roomDry.gain,Math.sqrt(Math.max(0,1-room*room)));
+ const sizeValue=val('roomSize');if(sizeValue!==lastRoomSize){const size=sizeValue/100;nodes.roomConvolver.buffer=createImpulse(ctx,.12+size*.42,25-size*12,0x2345abcd);lastRoomSize=sizeValue;}const width=val('stereoWidth')/100;setParam(nodes.roomPanL.pan,-.2-width*.7);setParam(nodes.roomPanR.pan,.2+width*.7);setParam(nodes.roomGainL.gain,.5);setParam(nodes.roomGainR.gain,.5);
+ const mix=isBypassed?0:val('modelMix')/100;setParam(nodes.modelGain.gain,Math.sin(mix*Math.PI/2));setParam(nodes.bypassGain.gain,Math.cos(mix*Math.PI/2));setParam(nodes.outputBus.gain,dbGain(val('outputGain')));
+}
+function readMeter(analyser,barId,peakId,rmsId,data){analyser.getFloatTimeDomainData(data);let peak=0,sum=0;for(let i=0;i<data.length;i++){const x=data[i],a=Math.abs(x);if(a>peak)peak=a;sum+=x*x}const rms=Math.sqrt(sum/data.length),pdb=peak>0?20*Math.log10(peak):-90,rdb=rms>0?20*Math.log10(rms):-90;$(barId).style.width=clamp((pdb+60)/60*100,0,100)+'%';$(peakId).textContent=`Peak ${pdb.toFixed(1)} dBFS`;$(rmsId).textContent=`RMS ${rdb.toFixed(1)} dBFS`;return pdb}
+function drawSpectrum(){
+ const canvas=$('spectrumCanvas');if(!canvas||!nodes.spectrum)return;
+ const g=canvas.getContext('2d');if(!g)return;
+ const w=canvas.width,h=canvas.height,data=new Uint8Array(nodes.spectrum.frequencyBinCount);nodes.spectrum.getByteFrequencyData(data);
+ g.clearRect(0,0,w,h);g.fillStyle='#081322';g.fillRect(0,0,w,h);
+ g.strokeStyle='#263951';g.lineWidth=1;for(let i=1;i<4;i++){const y=h*i/4;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}
+ const bars=88,step=Math.max(1,Math.floor(data.length/bars)),bw=w/bars;
+ for(let i=0;i<bars;i++){let sum=0;for(let j=0;j<step;j++)sum+=data[i*step+j]||0;const v=sum/step/255,barH=v*(h-12);g.fillStyle=i<24?'#55c8a8':i<58?'#79a9e8':'#d7b36e';g.fillRect(i*bw+1,h-barH,Math.max(1,bw-2),barH);}
+}
+function startMeters(){cancelAnimationFrame(meterFrame);const a=new Float32Array(nodes.inputMeter.fftSize),b=new Float32Array(nodes.outputMeter.fftSize);const tick=()=>{if(!nodes.inputMeter||!nodes.outputMeter)return;readMeter(nodes.inputMeter,'inputMeter','inputDb','inputRms',a);readMeter(nodes.outputMeter,'outputMeter','outputDb','outputRms',b);drawSpectrum();meterFrame=requestAnimationFrame(tick)};tick()}
+function preferredRecorderMime(){
+ if(!window.MediaRecorder)return '';
+ const types=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm'];
+ return types.find(t=>MediaRecorder.isTypeSupported(t))||'';
+}
+function extensionForMime(type){
+ const t=(type||'').toLowerCase();
+ if(t.includes('mp4'))return 'm4a';
+ if(t.includes('ogg'))return 'ogg';
+ return 'webm';
+}
+function saveRecorderResult(blob,baseName,statusId){
+ if(!blob||!blob.size){$(statusId).textContent='ไม่มีข้อมูลเสียงในไฟล์บันทึก';return;}
+ const ext=extensionForMime(blob.type),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=baseName+'_'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1800);
+ $(statusId).textContent=`บันทึกเสร็จแล้ว · ${(blob.size/1024/1024).toFixed(2)} MB · ${ext.toUpperCase()} · ดาวน์โหลดไฟล์แล้ว`;
+}
+function startRecording(){
+ if(!nodes.recordDest||!window.MediaRecorder){$('recordStatus').textContent='Browser นี้ไม่รองรับ MediaRecorder';return;}
+ if(mediaRecorder&&mediaRecorder.state==='recording')return;
+ try{
+  recordChunks=[];const mime=preferredRecorderMime();
+  mediaRecorder=new MediaRecorder(nodes.recordDest.stream,mime?{mimeType:mime}:undefined);
+  mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)recordChunks.push(e.data)};
+  mediaRecorder.onerror=e=>{$('recordStatus').textContent='Recording error: '+(e.error?.message||'ไม่สามารถบันทึกเสียงได้')};
+  mediaRecorder.onstop=()=>{const type=mediaRecorder?.mimeType||mime||'audio/webm';saveRecorderResult(new Blob(recordChunks,{type}),'AcousticStudio_Aguda_Output','recordStatus');recordChunks=[];$('recordBtn').disabled=!ctx;$('stopRecordBtn').disabled=true;};
+  mediaRecorder.start(300);$('recordBtn').disabled=true;$('stopRecordBtn').disabled=false;$('recordStatus').textContent=`กำลังบันทึกเสียงหลัง Acoustic Model และ Safety Limiter… (${mime||'Browser default'})`;
+ }catch(e){$('recordStatus').textContent='เริ่มบันทึกไม่สำเร็จ: '+e.message;}
+}
+function stopRecording(){if(mediaRecorder&&mediaRecorder.state==='recording'){mediaRecorder.stop();$('recordStatus').textContent='กำลังปิดไฟล์บันทึก…';$('stopRecordBtn').disabled=true;}}
+function updateLatency(){ $('sampleRate').textContent=ctx.sampleRate.toLocaleString()+' Hz';$('baseLatency').textContent=Number.isFinite(ctx.baseLatency)?(ctx.baseLatency*1000).toFixed(1)+' ms':'n/a';$('outputLatency').textContent=Number.isFinite(ctx.outputLatency)?(ctx.outputLatency*1000).toFixed(1)+' ms':'n/a';const t=stream?.getAudioTracks?.()[0],s=t?.getSettings?.()||{};$('inputChannels').textContent=(s.channelCount||'auto')+' ch';}
+function supportsOutputSelection(){
+ const AC=window.AudioContext||window.webkitAudioContext;
+ return !!(AC&&AC.prototype&&typeof AC.prototype.setSinkId==='function');
+}
+async function refreshDevices(){
+ try{
+  if(!navigator.mediaDevices?.enumerateDevices)throw new Error('Browser ไม่รองรับการอ่านรายการอุปกรณ์เสียง');
+  const list=await navigator.mediaDevices.enumerateDevices(),keepIn=inputSelect.value,keepOut=outputSelect.value;
+  inputSelect.innerHTML='<option value="">— เลือก Audio Input (ต้องเลือก XTONE) —</option>';
+  list.filter(d=>d.kind==='audioinput').forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||`Audio Input ${i+1} · ${d.deviceId?d.deviceId.slice(0,8):'ไม่มี Device ID'}`;if(!d.deviceId)o.disabled=true;inputSelect.append(o)});
+  const canSelectOutput=supportsOutputSelection();
+  outputSelect.innerHTML='<option value="">System default output</option>';
+  if(canSelectOutput){
+   list.filter(d=>d.kind==='audiooutput').forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||`Audio Output ${i+1}`;outputSelect.append(o)});
+   outputSelect.disabled=false;
+   $('routeHelp').textContent='เลือก XTONE ใน Input ก่อนเริ่ม · เบราว์เซอร์นี้รองรับการเลือก Output ผ่าน Web Audio หาก XTONE แสดงในรายการ';
+  }else{
+   outputSelect.disabled=true;
+   $('routeHelp').textContent='เลือก XTONE ใน Input ก่อนเริ่ม · เบราว์เซอร์นี้ไม่เปิด API สำหรับเลือก Output แยก เว็บจึงใช้ Audio Route ที่ iPadOS กำหนด (เชื่อม XTONE ก่อนเริ่มเสียง)';
+  }
+  if([...inputSelect.options].some(o=>o.value===keepIn))inputSelect.value=keepIn;else inputSelect.value='';
+  if([...outputSelect.options].some(o=>o.value===keepOut))outputSelect.value=keepOut;
+ }catch(e){if(!ctx)setStatus('ยังอ่านรายการอุปกรณ์ไม่ได้: '+e.message+' · กด “อนุญาตไมค์และค้นหา Input” ก่อน','warn');}
+}
+async function prepareInputDevices(){
+ const btn=$('prepareInputBtn');btn.disabled=true;setStatus('กำลังขอสิทธิ์ไมโครโฟนเพื่อแสดงชื่ออุปกรณ์…','warn');
+ let permissionStream=null;
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Safari ไม่รองรับ getUserMedia หรือไม่ได้เปิดผ่าน HTTPS');
+  permissionStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+  await refreshDevices();
+  const count=[...inputSelect.options].filter(o=>o.value&&!o.disabled).length;
+  setStatus(count?`อนุญาตแล้ว · พบ Audio Input ${count} รายการ · เลือก XSONIC XTONE ในช่อง Input แล้วจึงกดเริ่มประมวลผล`:'อนุญาตแล้ว แต่ Safari ยังไม่แสดง Device ID ที่เลือกได้ · ยังไม่เริ่มเสียงเพื่อป้องกันการใช้ไมค์ผิดตัว','good');
+ }catch(e){setStatus('ขอสิทธิ์/ค้นหา Input ไม่สำเร็จ: '+explainAudioError(e),'bad');}
+ finally{if(permissionStream)permissionStream.getTracks().forEach(t=>t.stop());btn.disabled=false;}
+}
+function explainAudioError(error){
+ const name=error?.name||'',msg=error?.message||String(error);
+ if(name==='NotAllowedError'||name==='PermissionDeniedError')return 'Chrome ยังไม่ได้รับอนุญาตใช้ไมโครโฟน · กดอนุญาตให้ localhost แล้วลองใหม่';
+ if(name==='NotFoundError'||name==='DevicesNotFoundError')return 'ไม่พบอุปกรณ์ Input ที่เลือก · ตรวจว่า XTONE เชื่อมต่อและเปิดอยู่';
+ if(name==='NotReadableError'||name==='TrackStartError')return 'Windows เปิด XTONE Input ไม่สำเร็จ · ปิดแอปเสียงอื่นที่อาจล็อกอุปกรณ์ แล้วลองใหม่';
+ if(name==='OverconstrainedError'||name==='ConstraintNotSatisfiedError')return 'XTONE ไม่รองรับค่ารูปแบบ Input ที่ร้องขอ · กดอนุญาตไมค์และค้นหา Input ใหม่ แล้วเลือก XTONE';
+ if(name==='SecurityError')return 'ต้องเปิดผ่าน http://localhost ไม่ใช่ file://';
+ return msg;
+}
+async function requestGuitarInput(){
+ const base={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:1},sampleRate:{ideal:48000}};
+ if(inputSelect.value)base.deviceId={exact:inputSelect.value};
+ try{return await navigator.mediaDevices.getUserMedia({audio:base});}
+ catch(first){
+  // Retry without optional format preferences, but never silently switch away from a chosen device.
+  const retry={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+  if(inputSelect.value)retry.deviceId={exact:inputSelect.value};
+  if(['OverconstrainedError','ConstraintNotSatisfiedError','NotReadableError','TrackStartError'].includes(first?.name)){
+   try{return await navigator.mediaDevices.getUserMedia({audio:retry});}catch(second){throw second;}
+  }
+  throw first;
+ }
+}
+function createProcessingContext(){
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)throw new Error('Browser นี้ไม่รองรับ Web Audio API');
+ try{return new AC({sampleRate:48000,latencyHint:'interactive'});}
+ catch(e){return new AC({latencyHint:'interactive'});}
+}
+async function startAudio(){
+ if(ctx)return;
+ $('startBtn').disabled=true;setStatus('กำลังเปิด XTONE Input และเตรียม Acoustic Model…');
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('ไม่พบ getUserMedia · ต้องเปิดผ่าน HTTPS');
+  if(!inputSelect.value)throw new Error('กรุณากด “อนุญาตไมค์และค้นหา Input” แล้วเลือก XSONIC XTONE ก่อนเริ่ม เพื่อไม่ให้เว็บเลือกไมค์ iPad โดยไม่ตั้งใจ');
+  stream=await requestGuitarInput();
+  const track=stream.getAudioTracks()[0];if(!track)throw new Error('ไม่พบ audio track จาก XTONE');
+  await refreshDevices();
+  const actualInputId=track.getSettings?.().deviceId;
+  if(actualInputId&&actualInputId!==inputSelect.value){stream.getTracks().forEach(t=>t.stop());stream=null;throw new Error('Input ที่ Safari เปิดจริงไม่ตรงกับอุปกรณ์ที่เลือก · หยุดเพื่อป้องกันการใช้ไมค์ผิดตัว');}
+  ctx=createProcessingContext();
+  let outNote='\nOutput: Audio Route ของ iPadOS / ระบบ',outputWarning='';
+  if(outputSelect.value){
+   if(typeof ctx.setSinkId==='function'){
+    try{await ctx.setSinkId(outputSelect.value);outNote='\nOutput: '+(outputSelect.selectedOptions[0]?.textContent||'อุปกรณ์ที่เลือก');}
+    catch(e){outputWarning='เลือก Output ในหน้าเว็บไม่สำเร็จ ('+e.message+') · ใช้ Audio Route ของระบบ';outNote='\nOutput: System default';}
+   }else{outputWarning='เบราว์เซอร์นี้ไม่รองรับการเลือก Output จากหน้าเว็บ · ใช้ Audio Route ของ iPadOS';outNote='\nOutput: Audio Route ของ iPadOS';}
+  }
+  await ctx.resume();buildGraph();
+  if(irBytes){
+   try{
+    const decoded=await ctx.decodeAudioData(irBytes.slice(0));
+    const prepared=prepareImpulseResponse(decoded);irBuffer=prepared.buffer;nodes.irConvolver.buffer=irBuffer;
+    $('irStatus').textContent=`IR พร้อมใช้งาน · ${decoded.duration.toFixed(3)} s · ${prepared.channels} ch · ปรับระดับเพื่อความปลอดภัยแล้ว`;
+    applyModel();
+   }catch(e){irBuffer=null;nodes.irConvolver.buffer=null;$('irMix').value=0;$('irStatus').textContent='โหลด IR ไม่สำเร็จ: '+e.message+' · ใช้ Body Resonance Model ในตัว';applyModel();}
+  }
+  updateLatency();startMeters();
+  $('inputSelect').disabled=true;$('prepareInputBtn').disabled=true;$('stopBtn').disabled=false;$('bypassBtn').disabled=false;$('muteBtn').disabled=false;$('calibrateBtn').disabled=false;$('recordBtn').disabled=false;$('recordInputBtn').disabled=false;
+  const settings=track.getSettings?.()||{},trackRate=settings.sampleRate||null;
+  const rateText=trackRate?`${trackRate} Hz`:'auto';
+  const note=trackRate&&trackRate!==ctx.sampleRate?'\nหมายเหตุ: Browser จะ resample Input ให้เข้ากับ Audio Engine อัตโนมัติ':'';
+  setStatus(`INPUT CONNECTED: ${track.label||'Audio device'}\nAcoustic Model: ${activePreset.toUpperCase()}\nInput rate: ${rateText} · Engine: ${ctx.sampleRate} Hz${outNote}${note}${outputWarning?'\nคำเตือน: '+outputWarning:''}`,'good');
+ }catch(e){stopAudio('เปิดเสียงไม่สำเร็จ: '+explainAudioError(e),'bad');}
+}
+function stopAudio(message='หยุดเสียงแล้ว',kind=''){
+ cancelAnimationFrame(meterFrame);
+ if(mediaRecorder&&mediaRecorder.state==='recording'){try{mediaRecorder.stop();}catch(e){}}
+ if(inputRecorder&&inputRecorder.state==='recording'){try{inputRecorder.stop();}catch(e){}}
+ try{source?.disconnect()}catch(e){}
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ if(ctx)ctx.close().catch(()=>{});
+ stream=null;source=null;ctx=null;nodes={};lastRoomSize=-1;isBypassed=false;isMuted=false;
+ $('stopBtn').disabled=true;$('bypassBtn').disabled=true;$('muteBtn').disabled=true;$('calibrateBtn').disabled=true;$('recordBtn').disabled=true;$('stopRecordBtn').disabled=true;$('recordInputBtn').disabled=true;$('stopInputRecordBtn').disabled=true;
+ $('muteBtn').textContent='Mute Output';$('bypassBtn').textContent='ฟังเสียงต้นฉบับ (A/B)';$('startBtn').disabled=false;$('inputSelect').disabled=false;$('prepareInputBtn').disabled=false;
+ ['inputMeter','outputMeter'].forEach(id=>$(id).style.width='0%');
+ ['inputDb','outputDb','inputRms','outputRms','sampleRate','baseLatency','outputLatency','inputChannels'].forEach(id=>$(id).textContent='—');
+ setStatus(message,kind);
+}
+function toggleBypass(){if(!ctx)return;isBypassed=!isBypassed;const mix=isBypassed?0:Number($('modelMix').value)/100;setParam(nodes.modelGain.gain,Math.sin(mix*Math.PI/2),.02);setParam(nodes.bypassGain.gain,Math.cos(mix*Math.PI/2),.02);$('bypassBtn').textContent=isBypassed?'กลับไปเสียง Acoustic Model':'ฟังเสียงต้นฉบับ (A/B)';setStatus(isBypassed?'กำลังฟังสัญญาณกีตาร์ต้นฉบับ · Bypass':'กำลังฟังเสียงผ่าน Acoustic Model','good')}
+function toggleMute(){if(!ctx)return;isMuted=!isMuted;setParam(nodes.masterMute.gain,isMuted?0:1,.01);$('muteBtn').textContent=isMuted?'เปิดเสียง Output':'Mute Output';}
+function calibrateInput(){if(!ctx||!nodes.inputMeter)return;const btn=$('calibrateBtn'),data=new Float32Array(nodes.inputMeter.fftSize);btn.disabled=true;setStatus('กำลังวัดระดับ Input 3 วินาที · ดีดสายแรงที่สุดในระดับที่ใช้เล่นจริง','warn');let peak=0;const until=performance.now()+3000;const sample=()=>{if(!ctx){btn.disabled=true;return}nodes.inputMeter.getFloatTimeDomainData(data);for(let i=0;i<data.length;i++){const a=Math.abs(data[i]);if(a>peak)peak=a}if(performance.now()<until){requestAnimationFrame(sample);return}btn.disabled=false;if(peak<0.00001){setStatus('ไม่พบสัญญาณกีตาร์ · ตรวจสายและ Input ของ XTONE แล้วลองใหม่','bad');return}const peakDb=20*Math.log10(peak),trim=clamp(-12-peakDb,-18,12);$('inputGain').value=Math.round(trim);applyModel();setStatus(`วัด Input เสร็จ · Raw peak ${peakDb.toFixed(1)} dBFS\nตั้ง Input Trim เป็น ${Math.round(trim)} dB เพื่อเล็ง Peak ประมาณ -12 dBFS เมื่อเล่นแรงตามที่ทดสอบ`,'good')};sample()}
+function setValues(data){if(!data||typeof data!=='object')throw new Error('Preset format ไม่ถูกต้อง');for(const id of ids){if(data[id]!==undefined&&$(id)){const n=Number(data[id]);if(Number.isFinite(n))$(id).value=clamp(n,Number($(id).min),Number($(id).max));}}for(const id of selectIds){if(data[id]!==undefined&&$(id)&&[...$(id).options].some(o=>o.value===data[id]))$(id).value=data[id]}updateLabels();applyModel()}
+function getPreset(){const values={};[...ids,...selectIds].forEach(id=>values[id]=$(id).value);return{format:'AcousticStudioTone',version:7,referenceMatchGains:matchGains.slice(),name:$('toneName').value.trim()||'Aguda Acoustic Tone',preset:activePreset,values}}
+function saveTone(){try{localStorage.setItem('acousticStudioElectricToAcousticV7',JSON.stringify(getPreset()));$('presetStatus').textContent='บันทึก Preset ใน Browser เครื่องนี้แล้ว';}catch(e){$('presetStatus').textContent='บันทึกไม่สำเร็จ: '+e.message}}
+function loadTone(){try{const raw=localStorage.getItem('acousticStudioElectricToAcousticV7')||localStorage.getItem('acousticStudioElectricToAcousticV6')||localStorage.getItem('acousticStudioElectricToAcousticV5')||localStorage.getItem('acousticStudioElectricToAcousticV4')||localStorage.getItem('acousticStudioElectricToAcousticV3');if(!raw)throw new Error('ยังไม่มี Preset ที่บันทึกไว้');const p=JSON.parse(raw);setValues(p.values||p);if(Array.isArray(p.referenceMatchGains)&&p.referenceMatchGains.length===12){matchGains=p.referenceMatchGains.map(v=>clamp(Number(v)||0,-4.5,4.5));matchProfileReady=true;}else{matchGains=new Array(12).fill(0);matchProfileReady=false;$('matchAmount').value=0;}renderMatchBands();updateMatchButtons();applyModel();$('toneName').value=p.name||'Aguda Acoustic Tone';activePreset=p.preset||'balanced';$('presetStatus').textContent='เรียก Preset กลับมาแล้ว';markPreset()}catch(e){$('presetStatus').textContent=e.message}}
+function markPreset(){document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('active',b.dataset.preset===activePreset))}
+function choosePreset(name){const p=presetDefaults[name];if(!p)return;activePreset=name;setValues(p);markPreset();$('toneName').value=`Aguda ${name.toUpperCase()}`}
+function downloadJson(obj,filename){const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function exportPreset(){downloadJson(getPreset(),'AcousticStudio_Aguda_Preset_v7.json');$('presetStatus').textContent='Export Preset JSON แล้ว'}
+function importPresetFile(file){if(!file)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);setValues(p.values||p);if(Array.isArray(p.referenceMatchGains)&&p.referenceMatchGains.length===12){matchGains=p.referenceMatchGains.map(v=>clamp(Number(v)||0,-4.5,4.5));matchProfileReady=true;}else{matchGains=new Array(12).fill(0);matchProfileReady=false;$('matchAmount').value=0;}renderMatchBands();updateMatchButtons();applyModel();$('toneName').value=p.name||'Imported Acoustic Tone';activePreset=p.preset||'balanced';markPreset();$('presetStatus').textContent='Import Preset สำเร็จ'}catch(e){$('presetStatus').textContent='Import ไม่สำเร็จ: '+e.message}};r.readAsText(file)}
+async function loadIR(file){
+ if(!file)return;
+ if(!/\.wav$/i.test(file.name)){$('irStatus').textContent='กรุณาเลือกไฟล์ WAV';return;}
+ try{
+  const bytes=await file.arrayBuffer();if(bytes.byteLength>80*1024*1024)throw new Error('ไฟล์ใหญ่เกิน 80 MB');
+  let prepared=null;
+  if(ctx){const decoded=await ctx.decodeAudioData(bytes.slice(0));prepared=prepareImpulseResponse(decoded);irBuffer=prepared.buffer;if(nodes.irConvolver)nodes.irConvolver.buffer=irBuffer;}
+  else irBuffer=null;
+  irBytes=bytes;$('irStatus').textContent=prepared?`เตรียม IR แล้ว: ${file.name} · ${prepared.buffer.duration.toFixed(3)} s · ${prepared.channels} ch · ปรับระดับเพื่อความปลอดภัยแล้ว`:`รับไฟล์ IR แล้ว: ${file.name} · จะตรวจและเตรียมไฟล์เมื่อเริ่มประมวลผล`;
+  $('clearIrBtn').disabled=false;if(Number($('irMix').value)===0)$('irMix').value=25;updateLabels();applyModel();
+ }catch(e){irBytes=null;irBuffer=null;if(nodes.irConvolver)nodes.irConvolver.buffer=null;$('irMix').value=0;$('irStatus').textContent='โหลด IR ไม่สำเร็จ: '+e.message;updateLabels();applyModel();}
+}
+
+function renderMatchBands(){
+ const box=$('matchBandList');if(!box)return;box.innerHTML='';
+ matchBands.forEach((b,i)=>{const d=document.createElement('div');d.className='stat';const v=Number(matchGains[i]||0);const sign=v>0?'+':'';d.innerHTML=`<span>${b.label}</span><strong>${sign}${v.toFixed(1)} dB</strong>`;box.append(d);});
+}
+function updateMatchButtons(){
+ $('analyzeMatchBtn').disabled=!(sourceRefBuffer&&targetRefBuffer);
+ $('applyMatchBtn').disabled=!matchProfileReady;
+}
+function fftInPlace(re,im){
+ const n=re.length;let j=0;
+ for(let i=1;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+ for(let len=2;len<=n;len<<=1){const angle=-2*Math.PI/len,wlenR=Math.cos(angle),wlenI=Math.sin(angle);for(let i=0;i<n;i+=len){let wr=1,wi=0;for(let k=0;k<len/2;k++){const uR=re[i+k],uI=im[i+k],vR=re[i+k+len/2]*wr-im[i+k+len/2]*wi,vI=re[i+k+len/2]*wi+im[i+k+len/2]*wr;re[i+k]=uR+vR;im[i+k]=uI+vI;re[i+k+len/2]=uR-vR;im[i+k+len/2]=uI-vI;const nextR=wr*wlenR-wi*wlenI;wi=wr*wlenI+wi*wlenR;wr=nextR;}}}
+}
+function analyzeAudioBufferSpectrum(buffer){
+ const n=4096, sr=buffer.sampleRate, channels=buffer.numberOfChannels, total=buffer.length;
+ if(total<n)throw new Error('คลิปสั้นเกินไป ต้องยาวอย่างน้อยประมาณ 0.1 วินาที');
+ const maxSamples=Math.min(total,Math.floor(sr*30));
+ const channelData=Array.from({length:channels},(_,c)=>buffer.getChannelData(c));
+ const window=new Float32Array(n);for(let i=0;i<n;i++)window[i]=.5-.5*Math.cos(2*Math.PI*i/(n-1));
+ const re=new Float64Array(n),im=new Float64Array(n),sum=new Float64Array(matchBands.length),counts=new Uint32Array(matchBands.length);
+ const bandBins=matchBands.map(b=>[Math.max(1,Math.ceil(b.lo*n/sr)),Math.min(n/2-1,Math.floor(b.hi*n/sr))]);
+ const hop=n;let frames=0;
+ // Analyze channels independently in power domain to avoid phase cancellation in stereo reference files.
+ for(let c=0;c<channels;c++){
+  const data=channelData[c];
+  for(let start=0;start+n<=maxSamples;start+=hop){
+   for(let i=0;i<n;i++){re[i]=data[start+i]*window[i];im[i]=0;}
+   fftInPlace(re,im);const powers=new Float64Array(matchBands.length);let totalPower=0;
+   for(let b=0;b<bandBins.length;b++){const [lo,hi]=bandBins[b];let p=0;for(let k=lo;k<=hi;k++){const rr=re[k],ii=im[k];p+=rr*rr+ii*ii;}powers[b]=p;totalPower+=p;}
+   if(totalPower>1e-15){for(let b=0;b<powers.length;b++){sum[b]+=powers[b]/totalPower;counts[b]++;}frames++;}
+  }
+ }
+ if(frames<2)throw new Error('คลิปมีสัญญาณที่วิเคราะห์ได้ไม่พอ ลองใช้คลิปที่มีเสียงชัดและยาวอย่างน้อย 1 วินาที');
+ return {bands:sum.map((v,i)=>counts[i]?v/counts[i]:0),frames,sampleRate:sr,duration:buffer.duration,channels};
+}
+async function decodeAudioFile(file,decoder){
+ const bytes=await file.arrayBuffer();return await decoder.decodeAudioData(bytes.slice(0));
+}
+async function analyzeReferenceMatch(){
+ const sourceFile=$('sourceRefFile').files[0],targetFile=$('targetRefFile').files[0];if(!sourceFile||!targetFile)return;
+ const button=$('analyzeMatchBtn');button.disabled=true;$('matchStatus').textContent='กำลังอ่านไฟล์และวิเคราะห์สเปกตรัม…';
+ let decoder=ctx,ownDecoder=false;
+ try{
+  if(!decoder){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('Browser ไม่รองรับ Web Audio API');decoder=new AC();ownDecoder=true;}
+  const [srcBuf,tgtBuf]=await Promise.all([decodeAudioFile(sourceFile,decoder),decodeAudioFile(targetFile,decoder)]);sourceRefBuffer=srcBuf;targetRefBuffer=tgtBuf;
+  if(srcBuf.duration<1||tgtBuf.duration<1)throw new Error('ควรใช้คลิปยาวอย่างน้อย 1 วินาที');
+  const [srcSpec,tgtSpec]=[analyzeAudioBufferSpectrum(srcBuf),analyzeAudioBufferSpectrum(tgtBuf)];
+  const raw=srcSpec.bands.map((v,i)=>10*Math.log10((tgtSpec.bands[i]+1e-10)/(v+1e-10)));
+  // Smooth neighboring bands to avoid narrow, unstable EQ recommendations.
+  matchGains=raw.map((v,i)=>{const a=raw[Math.max(0,i-1)],b=v,c=raw[Math.min(raw.length-1,i+1)];return clamp((a+2*b+c)/4,-4.5,4.5);});
+  matchProfileReady=true;renderMatchBands();updateMatchButtons();$('matchAmount').value=0;updateLabels();applyModel();
+  $('matchStatus').textContent=`วิเคราะห์เสร็จแล้ว · ต้นทาง ${sourceFile.name} (${srcBuf.duration.toFixed(1)} s) · เป้าหมาย ${targetFile.name} (${tgtBuf.duration.toFixed(1)} s)\nคำนวณจาก ${Math.min(srcSpec.frames,tgtSpec.frames)} เฟรมโดยประมาณ · ค่า Match ยังปิดอยู่ กด “ใช้ค่า Match กับโมเดล” เพื่อเปิดที่ 35%`;
+ }catch(e){$('matchStatus').textContent='วิเคราะห์ไม่สำเร็จ: '+(e?.message||String(e));}
+ finally{if(ownDecoder&&decoder){try{await decoder.close()}catch(e){}}updateMatchButtons();}
+}
+function applyReferenceMatch(){if(!matchProfileReady)return;$('matchAmount').value=35;updateLabels();applyModel();$('matchStatus').textContent+='\nเปิดใช้ EQ Match ที่ 35% แล้ว · ปรับ Amount เพิ่ม/ลดตามการฟังจริง';}
+function clearReferenceMatch(){sourceRefBuffer=targetRefBuffer=null;matchGains=new Array(12).fill(0);matchProfileReady=false;$('sourceRefFile').value='';$('targetRefFile').value='';$('matchAmount').value=0;updateLabels();renderMatchBands();updateMatchButtons();applyModel();$('matchStatus').textContent='ล้าง Reference Match แล้ว · โมเดลกลับมาใช้ค่าพื้นฐาน';}
+function saveRecordedBlob(blob,baseName,recordStatusId){
+ if(!blob||!blob.size){$(recordStatusId).textContent='ไม่มีข้อมูลเสียงในไฟล์บันทึก';return;}
+ const ext=blob.type.includes('mp4')?'m4a':(blob.type.includes('ogg')?'ogg':'webm');const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=baseName+'_'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1800);$(recordStatusId).textContent=`บันทึกเสร็จแล้ว · ${(blob.size/1024/1024).toFixed(2)} MB · ดาวน์โหลดไฟล์แล้ว`;
+}
+function startInputRecording(){
+ if(!stream||!window.MediaRecorder){$('inputRecordStatus').textContent='Browser นี้ไม่รองรับการบันทึก DI';return;}
+ if(inputRecorder&&inputRecorder.state==='recording')return;
+ try{
+  inputRecordChunks=[];const mime=preferredRecorderMime();
+  inputRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+  inputRecorder.ondataavailable=e=>{if(e.data&&e.data.size)inputRecordChunks.push(e.data)};
+  inputRecorder.onerror=e=>{$('inputRecordStatus').textContent='DI Recording error: '+(e.error?.message||'บันทึกไม่ได้')};
+  inputRecorder.onstop=()=>{const type=inputRecorder?.mimeType||mime||'audio/webm';saveRecorderResult(new Blob(inputRecordChunks,{type}),'Aguda_DI_Source','inputRecordStatus');inputRecordChunks=[];$('recordInputBtn').disabled=!ctx;$('stopInputRecordBtn').disabled=true;};
+  inputRecorder.start(300);$('recordInputBtn').disabled=true;$('stopInputRecordBtn').disabled=false;
+  $('inputRecordStatus').textContent=`กำลังบันทึก DI ตรงจาก XTONE Input ก่อนผ่าน Acoustic Model… (${mime||'Browser default'})`;
+ }catch(e){$('inputRecordStatus').textContent='เริ่ม DI Recording ไม่สำเร็จ: '+e.message;}
+}
+function stopInputRecording(){if(inputRecorder&&inputRecorder.state==='recording'){inputRecorder.stop();$('inputRecordStatus').textContent='กำลังปิดไฟล์ DI…';$('stopInputRecordBtn').disabled=true;}}
+function collectDiagnostics(){
+ const track=stream?.getAudioTracks?.()[0],settings=track?.getSettings?.()||{};
+ const values={};[...ids,...selectIds].forEach(id=>{const el=$(id);if(el)values[id]=el.value;});
+ return {app:'Acoustic Studio Electric to Acoustic',version:7,createdAt:new Date().toISOString(),browser:navigator.userAgent,platform:navigator.platform||'unknown',secureContext:window.isSecureContext,
+  inputDevice:inputSelect.selectedOptions?.[0]?.textContent||'System default',outputDevice:outputSelect.selectedOptions?.[0]?.textContent||'System default',inputTrackLabel:track?.label||null,inputTrackSettings:settings,
+  audioContext:ctx?{state:ctx.state,sampleRate:ctx.sampleRate,baseLatencyMs:Number.isFinite(ctx.baseLatency)?ctx.baseLatency*1000:null,outputLatencyMs:Number.isFinite(ctx.outputLatency)?ctx.outputLatency*1000:null}:null,
+  activePreset,values,irLoaded:!!irBytes,referenceMatchReady:matchProfileReady,referenceMatchGains:matchGains.slice()};
+}
+async function copyDiagnostics(){
+ const payload=JSON.stringify(collectDiagnostics(),null,2);
+ try{if(navigator.clipboard?.writeText&&window.isSecureContext){await navigator.clipboard.writeText(payload);$('presetStatus').textContent='คัดลอกข้อมูลระบบแล้ว · ข้อมูลนี้ไม่มีเสียงกีตาร์หรือไฟล์ส่วนตัว';}
+  else{downloadJson(collectDiagnostics(),'AcousticStudio_v7_Diagnostics.json');$('presetStatus').textContent='ดาวน์โหลดไฟล์ข้อมูลระบบแล้ว';}}
+ catch(e){downloadJson(collectDiagnostics(),'AcousticStudio_v7_Diagnostics.json');$('presetStatus').textContent='คัดลอกไม่ได้ · ดาวน์โหลดไฟล์ข้อมูลระบบแทนแล้ว';}
+}
+
+$('copyDiagBtn').addEventListener('click',copyDiagnostics);$('prepareInputBtn').addEventListener('click',prepareInputDevices);$('startBtn').addEventListener('click',startAudio);$('recordBtn').addEventListener('click',startRecording);$('stopRecordBtn').addEventListener('click',stopRecording);$('recordInputBtn').addEventListener('click',startInputRecording);$('stopInputRecordBtn').addEventListener('click',stopInputRecording);$('sourceRefFile').addEventListener('change',e=>{sourceRefBuffer=e.target.files[0]||null;matchProfileReady=false;matchGains=new Array(12).fill(0);$('matchAmount').value=0;renderMatchBands();updateLabels();applyModel();updateMatchButtons();$('matchStatus').textContent='ไฟล์ต้นทางเปลี่ยนแล้ว · กรุณาวิเคราะห์ Reference ใหม่';});$('targetRefFile').addEventListener('change',e=>{targetRefBuffer=e.target.files[0]||null;matchProfileReady=false;matchGains=new Array(12).fill(0);$('matchAmount').value=0;renderMatchBands();updateLabels();applyModel();updateMatchButtons();$('matchStatus').textContent='ไฟล์เป้าหมายเปลี่ยนแล้ว · กรุณาวิเคราะห์ Reference ใหม่';});$('analyzeMatchBtn').addEventListener('click',analyzeReferenceMatch);$('applyMatchBtn').addEventListener('click',applyReferenceMatch);$('clearMatchBtn').addEventListener('click',clearReferenceMatch);$('calibrateBtn').addEventListener('click',calibrateInput);$('stopBtn').addEventListener('click',()=>stopAudio());$('refreshBtn').addEventListener('click',refreshDevices);$('bypassBtn').addEventListener('click',toggleBypass);$('muteBtn').addEventListener('click',toggleMute);
+document.querySelectorAll('#presets button').forEach(b=>b.addEventListener('click',()=>choosePreset(b.dataset.preset)));ids.forEach(id=>$(id).addEventListener('input',applyModel));selectIds.forEach(id=>$(id).addEventListener('change',applyModel));
+$('resetBtn').addEventListener('click',()=>choosePreset('balanced'));$('saveBtn').addEventListener('click',saveTone);$('loadBtn').addEventListener('click',loadTone);$('exportBtn').addEventListener('click',exportPreset);$('importBtn').addEventListener('click',()=>$('presetFile').click());$('presetFile').addEventListener('change',e=>importPresetFile(e.target.files[0]));$('irFile').addEventListener('change',e=>loadIR(e.target.files[0]));$('clearIrBtn').addEventListener('click',()=>{irBytes=null;irBuffer=null;if(nodes.irConvolver)nodes.irConvolver.buffer=null;$('irFile').value='';$('irMix').value=0;$('irStatus').textContent='ถอด IR แล้ว · ใช้ Body Resonance Model ในตัว';$('clearIrBtn').disabled=true;updateLabels();applyModel()});
+outputSelect.addEventListener('change',async()=>{if(!ctx||!outputSelect.value)return;if(typeof ctx.setSinkId!=='function'){setStatus('Browser นี้ไม่รองรับการเลือก Output ในหน้าเว็บ · ใช้ Audio Route ที่ iPadOS กำหนด','warn');return;}try{await ctx.setSinkId(outputSelect.value);setStatus('เปลี่ยน Output เป็น '+(outputSelect.selectedOptions[0]?.textContent||'อุปกรณ์ที่เลือก'),'good');}catch(e){setStatus('เปลี่ยน Output ไม่สำเร็จ แต่ระบบ Input/DSP ยังทำงานอยู่ · ใช้ Audio Route ของระบบ ('+e.message+')','warn');}});
+if(navigator.mediaDevices?.addEventListener)navigator.mediaDevices.addEventListener('devicechange',refreshDevices);
+updateLabels();renderMatchBands();updateMatchButtons();refreshDevices();window.addEventListener('pagehide',()=>{if(ctx)stopAudio('ปิดหน้าเว็บแล้ว')});
+})();
+</script>
+</body>
+</html>
