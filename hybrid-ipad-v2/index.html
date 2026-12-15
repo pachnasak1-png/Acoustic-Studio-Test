@@ -372,12 +372,26 @@ function explainAudioError(error){
  return msg;
 }
 async function requestGuitarInput(){
- // Keep the proven iPad prototype's capture constraints: do not force channelCount
- // or sampleRate, because Safari/iPadOS chooses the available USB audio route.
- // Only apply an exact deviceId when the user explicitly selected one.
- const audio={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
- if(inputSelect.value) audio.deviceId={exact:inputSelect.value};
- return await navigator.mediaDevices.getUserMedia({audio});
+ // Never fall back to the iPad microphone: XTONE must be explicitly selected.
+ const selectedId=inputSelect.value;
+ const selectedLabel=inputSelect.selectedOptions?.[0]?.textContent?.trim()||'';
+ if(!selectedId)throw new Error('ยังไม่ได้เลือก XTONE ในช่อง Input device · หยุดเพื่อป้องกันการใช้ไมค์ iPad');
+ if(!/xtone|xsonic/i.test(selectedLabel))throw new Error('Input ที่เลือกไม่ใช่ XTONE: '+selectedLabel+' · กรุณาเลือก XTONE');
+ const audio={deviceId:{exact:selectedId},echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+ const opened=await navigator.mediaDevices.getUserMedia({audio});
+ const track=opened.getAudioTracks()[0];
+ const actualId=track?.getSettings?.().deviceId||'';
+ const actualLabel=track?.label?.trim()||'';
+ const sameLabel=actualLabel&&selectedLabel&&(
+  actualLabel.toLowerCase()===selectedLabel.toLowerCase()||
+  actualLabel.toLowerCase().includes(selectedLabel.toLowerCase())||
+  selectedLabel.toLowerCase().includes(actualLabel.toLowerCase())
+ );
+ if(!track||((actualId&&actualId!==selectedId)||(!actualId&&!sameLabel)||(/ipad|built.?in|internal/i.test(actualLabel)&&!/xtone|xsonic/i.test(actualLabel)))){
+  opened.getTracks().forEach(t=>t.stop());
+  throw new Error('Safari เปิด Input ไม่ตรงกับที่เลือก · เลือกไว้: '+selectedLabel+' · stream ที่ได้: '+(actualLabel||'ไม่รายงานชื่ออุปกรณ์')+' · ไม่เริ่มประมวลผลเพื่อป้องกันเสียงจากไมค์ iPad');
+ }
+ return opened;
 }
 function createProcessingContext(){
  const AC=window.AudioContext||window.webkitAudioContext;
@@ -391,10 +405,8 @@ async function startAudio(){
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('ไม่พบ getUserMedia · เปิดผ่าน http://localhost เท่านั้น');
   stream=await requestGuitarInput();
-  const track=stream.getAudioTracks()[0];if(!track)throw new Error('ไม่พบ audio track จาก XTONE');
+  const track=stream.getAudioTracks()[0];
   await refreshDevices();
-  const actualInputId=track.getSettings?.().deviceId;
-  if(actualInputId&&[...inputSelect.options].some(o=>o.value===actualInputId))inputSelect.value=actualInputId;
   ctx=createProcessingContext();
   let outNote='\nOutput: System default',outputWarning='';
   if(outputSelect.value){
