@@ -1,0 +1,12 @@
+{
+  "name": "Acoustic Studio v3.5",
+  "short_name": "Acoustic Studio",
+  "description": "Acoustic guitar modeling with explicit audio input selection",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b111b",
+  "theme_color": "#0b111b",
+  "orientation": "any",
+  "icons": []
+}
