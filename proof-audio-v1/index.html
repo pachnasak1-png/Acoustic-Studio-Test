@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Acoustic Studio · Proof of Audio</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d30;--line:#293650;--text:#edf3ff;--muted:#9aabc5;--blue:#3187d8;--green:#20b58b;--red:#d95768}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,sans-serif;padding:22px}
+main{max-width:720px;margin:auto}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+h1{font-size:23px;margin:0 0 8px}h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:14px;line-height:1.55}
+button{border:0;border-radius:9px;padding:13px 16px;font-weight:650;color:white;background:var(--blue);font-size:15px;margin:5px 5px 5px 0}
+button.secondary{background:#34435e}button.test{background:#167c68}button:disabled{opacity:.4}
+.meter{height:17px;background:#080d18;border-radius:20px;overflow:hidden;margin:10px 0}.fill{height:100%;width:0;background:var(--green);transition:width .06s}
+.status{white-space:pre-wrap;background:#0b1323;padding:12px;border-radius:9px;font:13px ui-monospace,monospace;line-height:1.5;overflow-wrap:anywhere}
+.note{border-left:3px solid #d5a64c;padding:9px 12px;background:#201c16;border-radius:5px;color:#f3dfb9;font-size:14px;line-height:1.5}
+strong{color:#fff}
+</style>
+</head>
+<body><main>
+<h1>Acoustic Studio — Proof of Audio</h1>
+<p class="muted">หน้านี้ทดสอบเส้นทางเสียงอย่างเดียว ไม่โหลด Acoustic Model, IR หรือเอฟเฟกต์ และไม่เปลี่ยนไฟล์ Hybrid V2</p>
+<div class="card">
+<h2>1. ตรวจ Input จาก System Default</h2>
+<p class="muted">เสียบ XTONE 3 เข้ากับ iPad ตามปกติ ต่อกีตาร์เข้าช่อง Input ของ XTONE แล้วกดเริ่ม ระบบจะไม่เลือกไมค์หรือ deviceId เอง และจะไม่ขอสิทธิ์เลือกอุปกรณ์เฉพาะ</p>
+<button id="start">เริ่มทดสอบเสียง</button><button id="stop" class="secondary" disabled>หยุด</button>
+<div class="muted">ระดับสัญญาณ Input (วัดจาก Audio Graph)</div>
+<div class="meter"><div id="inputBar" class="fill"></div></div>
+<div id="inputText" class="muted">ยังไม่ได้เริ่ม</div>
+</div>
+<div class="card">
+<h2>2. ตรวจ Output</h2>
+<p class="muted">กดปุ่มเพื่อส่งเสียงทดสอบ 440 Hz เบามากและสั้น ๆ ผ่าน AudioContext.destination หาก iPadOS เลือก XTONE เป็น Output ควรได้ยินจากช่องหูฟัง XTONE</p>
+<button id="tone" class="test" disabled>ทดสอบ Output 440 Hz</button>
+<div id="outputText" class="muted">เริ่มทดสอบเสียงก่อน</div>
+</div>
+<div class="card">
+<h2>สถานะการทดสอบ</h2>
+<div id="status" class="status">พร้อม · ยังไม่มีการเปิดไมโครโฟน</div>
+</div>
+<div class="note"><strong>ข้อสำคัญ:</strong> ชื่ออุปกรณ์และ Device ID ไม่ได้พิสูจน์ว่าเสียงมาจากช่องกีตาร์จริง หน้านี้จะแสดงระดับสัญญาณที่เข้ามาเท่านั้น ให้ดีดสายกีตาร์และหยุดดีดสลับกันเพื่อดูการเปลี่ยนแปลงของมิเตอร์ เริ่มเสียง Output ด้วยระดับเสียง iPad/XTONE ต่ำก่อน</div>
+<p class="muted">หมายเหตุ: หน้าเว็บไม่สามารถอ่านเส้นทาง Output จริงของ iPadOS ได้โดยตรง ข้อความ Output จึงไม่แสดงว่าเลือก XTONE สำเร็จโดยอัตโนมัติ</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let ctx=null,stream=null,source=null,analyser=null,passGain=null,raf=0,osc=null,oscGain=null;
+function status(s){$('status').textContent=s}
+async function start(){
+ $('start').disabled=true;
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Safari ไม่รองรับ getUserMedia ในบริบทนี้');
+  // Deliberately request the system-default input; no deviceId is supplied.
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+  const AC=window.AudioContext||window.webkitAudioContext;
+  ctx=new AC({latencyHint:'interactive'});
+  await ctx.resume();
+  source=ctx.createMediaStreamSource(stream);
+  analyser=ctx.createAnalyser();analyser.fftSize=2048;
+  passGain=ctx.createGain();passGain.gain.value=0.25;
+  source.connect(analyser);
+  // Direct low-level monitor path: input -> gain -> system output.
+  source.connect(passGain);passGain.connect(ctx.destination);
+  const track=stream.getAudioTracks()[0],settings=track.getSettings?.()||{};
+  $('inputText').textContent='Stream เปิดแล้ว · '+(track.label||'ไม่รายงานชื่ออุปกรณ์')+' · '+(settings.sampleRate||'ไม่ทราบ')+' Hz';
+  $('tone').disabled=false;$('stop').disabled=false;
+  status('INPUT STREAM OPEN\nTrack label: '+(track.label||'not reported')+'\nReported sample rate: '+(settings.sampleRate||'unknown')+' Hz\nAudioContext: '+ctx.sampleRate+' Hz\nCapture request: system default (no deviceId)\nOutput: AudioContext.destination (actual hardware route not exposed)');
+  meter();
+ }catch(e){
+  status('เปิดเสียงไม่สำเร็จ\n'+(e.name||'Error')+': '+e.message);
+  stop();$('start').disabled=false;
+ }
+}
+function meter(){
+ if(!analyser||!ctx)return;
+ const a=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(a);
+ let sum=0,peak=0;for(const v of a){sum+=v*v;peak=Math.max(peak,Math.abs(v))}
+ const rms=Math.sqrt(sum/a.length),db=20*Math.log10(Math.max(rms,1e-8)),pdb=20*Math.log10(Math.max(peak,1e-8));
+ const pct=Math.max(0,Math.min(100,(db+60)*1.65));
+ $('inputBar').style.width=pct+'%';
+ $('inputText').textContent='RMS '+db.toFixed(1)+' dBFS · Peak '+pdb.toFixed(1)+' dBFS';
+ raf=requestAnimationFrame(meter);
+}
+function testTone(){
+ if(!ctx)return;
+ stopTone();
+ osc=ctx.createOscillator();osc.type='sine';osc.frequency.value=440;
+ oscGain=ctx.createGain();oscGain.gain.setValueAtTime(0.0001,ctx.currentTime);
+ oscGain.gain.linearRampToValueAtTime(0.025,ctx.currentTime+0.04);
+ oscGain.gain.setValueAtTime(0.025,ctx.currentTime+0.45);
+ oscGain.gain.linearRampToValueAtTime(0.0001,ctx.currentTime+0.6);
+ osc.connect(oscGain);oscGain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.62);
+ $('outputText').textContent='ส่งสัญญาณทดสอบ 440 Hz แล้ว · ปลายทางคือ System Output ของ iPad';
+ osc.onended=()=>{osc=null;oscGain=null};
+}
+function stopTone(){try{osc?.stop()}catch(e){}osc=null;oscGain=null}
+function stop(){
+ cancelAnimationFrame(raf);stopTone();
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ try{source?.disconnect();passGain?.disconnect();analyser?.disconnect()}catch(e){}
+ if(ctx)ctx.close().catch(()=>{});
+ stream=null;ctx=null;source=null;passGain=null;analyser=null;
+ $('inputBar').style.width='0%';$('inputText').textContent='หยุดแล้ว';
+ $('tone').disabled=true;$('stop').disabled=true;$('start').disabled=false;
+ if($('status').textContent.startsWith('INPUT STREAM OPEN'))status('หยุดแล้ว');
+}
+$('start').addEventListener('click',start);
+$('stop').addEventListener('click',stop);
+$('tone').addEventListener('click',testTone);
+</script></body></html>
