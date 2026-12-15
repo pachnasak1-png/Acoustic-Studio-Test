@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b111b">
+<link rel="manifest" href="manifest-v3-1.webmanifest">
+<title>Acoustic Studio · XTONE Input Select v3.5</title>
+<style>
+:root{color-scheme:dark;--bg:#0b111b;--panel:#151f2d;--panel2:#1b2939;--line:#2b3b4f;--text:#eef5fb;--muted:#9aabba;--teal:#43d6bd;--blue:#5ca8ff;--orange:#ffbd69;--red:#ff7373}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#1b3447 0,var(--bg) 55%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent}
+main{max-width:1050px;margin:auto;padding:12px 0 30px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 2px 16px}.brand{font-weight:800;letter-spacing:.12em;font-size:13px;color:var(--teal)}h1{font-size:26px;margin:4px 0 2px}.sub{font-size:12px;color:var(--muted)}.pill{border:1px solid var(--line);border-radius:999px;padding:7px 10px;color:var(--muted);font-size:11px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}.card{background:linear-gradient(145deg,rgba(28,43,60,.96),rgba(17,27,40,.98));border:1px solid var(--line);border-radius:17px;padding:15px;min-width:0;box-shadow:0 8px 24px #0002}.span12{grid-column:span 12}.span8{grid-column:span 8}.span6{grid-column:span 6}.span4{grid-column:span 4}.card h2{font-size:15px;margin:0 0 12px}.muted{color:var(--muted);font-size:12px;line-height:1.55}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.row.between{justify-content:space-between}.btn{border:1px solid var(--line);border-radius:12px;background:#24364a;color:var(--text);padding:12px 14px;font-size:13px;font-weight:650;min-height:44px;cursor:pointer}.btn.primary{background:linear-gradient(135deg,#1d927f,#176b78);border-color:#39bda9}.btn.warn{background:#49352a;border-color:#78543b}.btn:disabled{opacity:.45}.status{font-size:12px;color:var(--orange);margin-top:10px;min-height:18px}.status.ok{color:var(--teal)}select,input[type=file]{background:#101a27;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;max-width:100%}
+.control{padding:10px 0;border-bottom:1px solid #ffffff10}.control:last-child{border:0}.control label{display:flex;justify-content:space-between;font-size:12px;color:#dbe6ef;margin-bottom:8px}.control output{color:var(--teal);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--teal);height:28px;margin:0}
+.presetgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.preset{padding:11px 5px;text-align:center;border:1px solid var(--line);border-radius:11px;background:#111c29;color:var(--text);font-size:12px}.preset.active{border-color:var(--teal);background:#123b3b}
+.meter{height:9px;background:#0a121c;border-radius:99px;overflow:hidden;margin:9px 0}.meter>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#43d6bd,#f5cf67,#ff7373);border-radius:99px}
+canvas{width:100%;height:105px;background:#0b1521;border:1px solid var(--line);border-radius:10px}
+.note{border-left:3px solid var(--orange);padding:9px 11px;background:#332b211c;color:#c6d1dc;font-size:11px;line-height:1.55;border-radius:5px}
+footer{text-align:center;color:#718397;font-size:11px;padding:18px 5px}
+@media(max-width:680px){.span8,.span6,.span4{grid-column:span 12}.presetgrid{grid-template-columns:repeat(2,1fr)}h1{font-size:23px}.top{align-items:flex-start}.card{padding:13px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div><div class="brand">ACOUSTIC STUDIO · IPAD EDITION</div><h1>Electric → Acoustic</h1><div class="sub">Aguda · XSONIC XTONE · Acoustic Modeling</div></div><div class="pill" id="engineBadge">ENGINE STOPPED</div></header>
+<div class="grid">
+<section class="card span12">
+ <div class="row between"><h2>Audio Engine</h2><div class="row"><button class="btn primary" id="start">เริ่มรับเสียง</button><button class="btn warn" id="stop" disabled>หยุด</button></div></div>
+ <div class="muted">เชื่อมต่อ Aguda → XTONE → iPad ก่อน แล้วกดเริ่มรับเสียงและอนุญาต Microphone เมื่อ Safari ถาม</div>
+ <div class="row" style="margin-top:10px;align-items:center"><button class="btn" id="detectInputs" type="button">ตรวจหาอุปกรณ์ Input</button><select id="inputSelect" aria-label="Audio input" style="flex:1;min-width:180px"><option value="">กดตรวจหาอุปกรณ์ก่อน</option></select></div>
+<div class="muted" id="inputInfo" style="margin-top:7px">ยังไม่ได้ตรวจรายการอุปกรณ์ · เลือก XTONE ก่อนเริ่มรับเสียง</div>
+<div class="row" style="margin-top:8px"><span class="muted" id="routeText">Output ใช้เส้นทางเสียงที่ iPadOS เลือก</span></div>
+ <div class="status" id="status">พร้อมเริ่มต้น · ต้องเปิดผ่าน HTTPS หรือ localhost เพื่ออนุญาตเสียง</div>
+ <div class="control"><label>Input Trim <output id="trimVal">0 dB</output></label><input id="trim" type="range" min="-24" max="12" value="0"></div>
+ <div class="row between" style="margin-top:8px"><span class="muted">Output sample peak</span><strong id="outputLevelText">— dBFS</strong></div><div class="meter"><i id="outputMeterBar"></i></div>
+ <div class="row between" style="margin-top:8px"><span class="muted">Input RMS level</span><strong id="levelText">— dBFS</strong></div><div class="meter"><i id="meterBar"></i></div>
+ <div class="note">ข้อจำกัด iPadOS: เว็บแอปไม่สามารถบังคับเลือก output device ได้ทั่วไป เสียงจะออกตาม audio route ของ iPadOS หากต้องการออกหูฟัง XTONE ให้เชื่อมต่อ XTONE ก่อนเริ่มเสียง และตรวจสอบ output route ของ iPad</div>
+</section>
+<section class="card span6"><h2>Acoustic Body Profile · Resonance Modes</h2><div class="presetgrid" id="profiles"><button class="preset active" data-profile="om">OM</button><button class="preset" data-profile="dread">Dreadnought</button><button class="preset" data-profile="jumbo">Jumbo</button><button class="preset" data-profile="parlor">Parlor</button></div>
+<div class="control"><label>Body Resonance <output id="bodyVal">45%</output></label><input id="body" type="range" min="0" max="100" value="45"></div>
+<div class="control"><label>Body Size <output id="sizeVal">50%</output></label><input id="size" type="range" min="0" max="100" value="50"></div>
+<div class="control"><label>Body Damping <output id="dampVal">35%</output></label><input id="damp" type="range" min="0" max="100" value="35"></div></section>
+<section class="card span6"><h2>Pickup & String Character</h2>
+<div class="control"><label>Pickup Compensation <output id="pickupVal">55%</output></label><input id="pickup" type="range" min="0" max="100" value="55"></div>
+<div class="control"><label>String Attack <output id="attackVal">35%</output></label><input id="attack" type="range" min="0" max="100" value="35"></div>
+<div class="control"><label>Harmonic Blend <output id="harmVal">25%</output></label><input id="harm" type="range" min="0" max="100" value="25"></div>
+<div class="control"><label>Warmth <output id="warmVal">50%</output></label><input id="warm" type="range" min="0" max="100" value="50"></div></section>
+<section class="card span6"><h2>Acoustic EQ</h2>
+<div class="control"><label>Low <output id="lowVal">0 dB</output></label><input id="low" type="range" min="-12" max="12" value="0"></div>
+<div class="control"><label>Low Mid <output id="lowmidVal">0 dB</output></label><input id="lowmid" type="range" min="-12" max="12" value="0"></div>
+<div class="control"><label>High Mid <output id="highmidVal">0 dB</output></label><input id="highmid" type="range" min="-12" max="12" value="0"></div>
+<div class="control"><label>High / Air <output id="highVal">0 dB</output></label><input id="high" type="range" min="-12" max="12" value="0"></div></section>
+<section class="card span6"><h2>Dynamics & Space</h2>
+<div class="control"><label>Compression <output id="compVal">20%</output></label><input id="comp" type="range" min="0" max="100" value="20"></div>
+<div class="control"><label>Room Reverb <output id="reverbVal">12%</output></label><input id="reverb" type="range" min="0" max="100" value="12"></div>
+<div class="control"><label>Output Level <output id="outVal">70%</output></label><input id="out" type="range" min="0" max="100" value="70"></div>
+<div class="control"><label>Dry / Model <output id="mixVal">100%</output></label><input id="mix" type="range" min="0" max="100" value="100"></div></section>
+<section class="card span8"><div class="row between"><h2>Live Spectrum</h2><span class="muted">Input signal</span></div><canvas id="spectrum" width="900" height="180"></canvas><div class="muted">Spectrum ใช้ดูการกระจายพลังงานความถี่ ไม่ใช่เครื่องวัดความเหมือนของกีตาร์โปร่งโดยตรง</div></section>
+<section class="card span4"><h2>Preset</h2><select id="presetSelect" style="width:100%"><option value="natural">Natural OM</option><option value="warm">Warm Body</option><option value="bright">Bright Steel</option><option value="nylon">Nylon Inspired</option></select><div class="row" style="margin-top:10px"><button class="btn" id="loadPreset">เรียก Preset</button><button class="btn" id="savePreset">บันทึกค่าบนเครื่อง</button></div><div class="muted" style="margin-top:9px">บันทึกใน Safari ของ iPad เครื่องนี้</div></section>
+<section class="card span12"><div class="row between"><h2>Acoustic IR Loader</h2><input id="irFile" type="file" accept=".wav,audio/wav"></div><div class="muted" id="irStatus">ยังไม่ได้โหลด IR · รองรับไฟล์ WAV ที่เบราว์เซอร์ถอดรหัสได้</div><div class="row" style="margin-top:10px"><button class="btn" id="irClear">ถอด IR</button><button class="btn" id="bypass">Bypass: OFF</button><button class="btn" id="reset">คืนค่าเริ่มต้น</button></div><div class="note" style="margin-top:12px">IR ที่ใช้ควรเป็น Acoustic Guitar Body / Pickup IR ไม่ใช่ Cabinet IR ของกีตาร์ไฟฟ้า ระบบจะปรับระดับ IR ให้เหมาะสมและจำกัดความยาวเพื่อควบคุมภาระเครื่อง หากไม่มี IR จะใช้ Resonance Modes และฟิลเตอร์เบื้องต้น ซึ่งยังไม่ใช่การจำลองกีตาร์โปร่งเต็มรูปแบบ</div></section>
+</div>
+<footer>Acoustic Studio · PWA Prototype v3.1 · Experimental DSP · ยังต้องทดสอบกับ iPad + XTONE จริง</footer>
+</main>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const defaults={trim:0,body:45,size:50,damp:35,pickup:55,attack:35,harm:25,warm:50,low:0,lowmid:0,highmid:0,high:0,comp:20,reverb:12,out:70,mix:100};
+const ids=Object.keys(defaults);
+const profiles={
+  om:{modes:[{f:105,q:2.2,g:1.5},{f:185,q:2.8,g:2.5},{f:315,q:2.3,g:1.1},{f:520,q:2.0,g:.8},{f:920,q:1.5,g:.4}],air:7200},
+  dread:{modes:[{f:88,q:2.0,g:2.0},{f:145,q:2.5,g:3.0},{f:265,q:2.2,g:1.4},{f:430,q:1.9,g:1.0},{f:780,q:1.5,g:.5}],air:6800},
+  jumbo:{modes:[{f:78,q:1.9,g:2.2},{f:130,q:2.3,g:3.2},{f:235,q:2.1,g:1.5},{f:390,q:1.8,g:1.1},{f:720,q:1.4,g:.6}],air:6500},
+  parlor:{modes:[{f:135,q:2.4,g:1.2},{f:225,q:2.9,g:2.3},{f:370,q:2.2,g:1.0},{f:610,q:1.9,g:.7},{f:1050,q:1.5,g:.35}],air:7800}
+};
+let ctx=null,stream=null,source=null,raf=0,bypass=false,irBuffer=null,nodes=null,starting=false;
+const now=()=>ctx?ctx.currentTime:0;
+function status(message,ok=false){$('status').textContent=message;$('status').className='status'+(ok?' ok':'');}
+function val(id){return Number($(id).value);}
+function setParam(param,value,time=.04){if(param&&Number.isFinite(value))param.setTargetAtTime(value,now(),time);}
+function makeImpulse(context,seconds=1.15,decay=3.4){
+  const length=Math.max(1,Math.floor(context.sampleRate*seconds));
+  const buffer=context.createBuffer(2,length,context.sampleRate);
+  for(let ch=0;ch<2;ch++){
+    const data=buffer.getChannelData(ch);
+    for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/length,decay)*.18;
+  }
+  return buffer;
+}
+function makeIdentityIR(context){const b=context.createBuffer(1,1,context.sampleRate);b.getChannelData(0)[0]=1;return b;}
+function makeSoftClipCurve(amount){
+  const n=2048,curve=new Float32Array(n),blend=Math.max(0,Math.min(1,amount/0.16)),drive=1+Math.max(0,amount)*6;
+  for(let i=0;i<n;i++){const x=i*2/(n-1)-1;const shaped=Math.tanh(x*drive)/Math.tanh(drive);curve[i]=x*(1-blend)+shaped*blend;}
+  return curve;
+}
+function normalizeIR(input,context){
+  const maxSeconds=2.5,frames=Math.min(input.length,Math.floor(context.sampleRate*maxSeconds));
+  const channels=Math.min(2,input.numberOfChannels);
+  const output=context.createBuffer(channels,frames,context.sampleRate);
+  let peak=0;
+  for(let ch=0;ch<channels;ch++){
+    const src=input.getChannelData(ch),dst=output.getChannelData(ch);let mean=0;
+    for(let i=0;i<frames;i++)mean+=src[i]||0;mean/=Math.max(1,frames);
+    for(let i=0;i<frames;i++){dst[i]=(src[i]||0)-mean;peak=Math.max(peak,Math.abs(dst[i]));}
+  }
+  // Attenuate hot IRs, but never amplify quiet/noisy IR files automatically.
+  if(peak>.72){const gain=.72/peak;for(let ch=0;ch<channels;ch++){const d=output.getChannelData(ch);for(let i=0;i<frames;i++)d[i]*=gain;}}
+  return output;
+}
+function createGraph(){
+  const c=ctx,n={};
+  n.trim=c.createGain();n.inputMeter=c.createAnalyser();n.inputMeter.fftSize=2048;
+  n.dry=c.createGain();
+  n.hp=c.createBiquadFilter();n.hp.type='highpass';n.hp.frequency.value=62;n.hp.Q.value=.707;
+  n.pickup=c.createBiquadFilter();n.pickup.type='peaking';n.pickup.frequency.value=2400;n.pickup.Q.value=1.05;
+  n.quack=c.createBiquadFilter();n.quack.type='peaking';n.quack.frequency.value=1450;n.quack.Q.value=1.25;
+  n.modeFilters=profiles.om.modes.map(()=>{const f=c.createBiquadFilter();f.type='peaking';return f;});
+  n.low=c.createBiquadFilter();n.low.type='lowshelf';n.low.frequency.value=140;
+  n.lowmid=c.createBiquadFilter();n.lowmid.type='peaking';n.lowmid.frequency.value=420;n.lowmid.Q.value=.85;
+  n.highmid=c.createBiquadFilter();n.highmid.type='peaking';n.highmid.frequency.value=2700;n.highmid.Q.value=1;
+  n.high=c.createBiquadFilter();n.high.type='highshelf';n.high.frequency.value=7200;
+  n.clip=c.createWaveShaper();n.clip.oversample='2x';n.clip.curve=makeSoftClipCurve(.035);
+  n.comp=c.createDynamicsCompressor();n.comp.knee.value=18;n.comp.attack.value=.009;n.comp.release.value=.15;
+  n.convolver=c.createConvolver();n.convolver.normalize=false;n.convolver.buffer=irBuffer||makeIdentityIR(c);
+  n.modelGain=c.createGain();n.dryGain=c.createGain();
+  n.revSend=c.createGain();n.reverb=c.createConvolver();n.reverb.buffer=makeImpulse(c);
+  n.revReturn=c.createGain();
+  n.sum=c.createGain();n.limiter=c.createDynamicsCompressor();
+  n.limiter.threshold.value=-3;n.limiter.knee.value=0;n.limiter.ratio.value=20;n.limiter.attack.value=.003;n.limiter.release.value=.12;
+  n.master=c.createGain();n.outputMeter=c.createAnalyser();n.outputMeter.fftSize=2048;
+
+  source.connect(n.trim);
+  n.trim.connect(n.inputMeter);
+  n.trim.connect(n.dry);n.dry.connect(n.dryGain);n.dryGain.connect(n.sum);
+
+  // Pickup correction and five profile-dependent body resonances.
+  n.trim.connect(n.hp);n.hp.connect(n.pickup);n.pickup.connect(n.quack);
+  let previous=n.quack;
+  n.modeFilters.forEach(filter=>{previous.connect(filter);previous=filter;});
+  previous.connect(n.low);n.low.connect(n.lowmid);n.lowmid.connect(n.highmid);n.highmid.connect(n.high);
+  n.high.connect(n.clip);n.clip.connect(n.comp);
+  n.comp.connect(n.convolver);n.convolver.connect(n.modelGain);n.modelGain.connect(n.sum);
+  n.comp.connect(n.revSend);n.revSend.connect(n.reverb);n.reverb.connect(n.revReturn);n.revReturn.connect(n.sum);
+
+  // Final safety limiter catches summed dry/model/reverb peaks.
+  n.sum.connect(n.limiter);n.limiter.connect(n.master);n.master.connect(n.outputMeter);n.outputMeter.connect(c.destination);
+  nodes=n;update();
+}
+function update(){
+  if(!ctx||!nodes)return;
+  const profile=profiles[document.querySelector('[data-profile].active')?.dataset.profile||'om'];
+  const body=val('body')/100,size=val('size')/100,damp=val('damp')/100;
+  setParam(nodes.trim.gain,Math.pow(10,Math.max(-24,Math.min(12,val('trim')))/20));
+  setParam(nodes.pickup.gain,(val('pickup')-50)*-.14);
+  setParam(nodes.quack.gain,-1.5-(val('pickup')/100)*3.5);
+  profile.modes.forEach((mode,i)=>{
+    const filter=nodes.modeFilters[i];
+    const sizeScale=.82+size*.38;
+    setParam(filter.frequency,mode.f*sizeScale);
+    setParam(filter.Q,mode.q*(1.15-damp*.45));
+    setParam(filter.gain,mode.g*body*(1-damp*.45));
+  });
+  setParam(nodes.low.gain,val('low')+(body-.45)*2.2);
+  setParam(nodes.lowmid.gain,val('lowmid')+(body-.45)*1.5);
+  setParam(nodes.highmid.gain,val('highmid')+(val('attack')-35)*.075);
+  setParam(nodes.high.gain,val('high')+(val('warm')-50)*-.045+(val('harm')-25)*.035);
+  setParam(nodes.high.frequency,profile.air);
+  nodes.clip.curve=makeSoftClipCurve(val('harm')/100*.16);
+  setParam(nodes.comp.threshold,-12-val('comp')*.25);
+  setParam(nodes.comp.ratio,1.2+val('comp')*.04);
+  setParam(nodes.modelGain.gain,bypass?0:val('mix')/100);
+  setParam(nodes.dryGain.gain,bypass?1:1-val('mix')/100);
+  setParam(nodes.revSend.gain,bypass?0:val('reverb')/100*.18);
+  setParam(nodes.revReturn.gain,bypass?0:.72);
+  setParam(nodes.master.gain,val('out')/100);
+}
+function refreshLabels(){ids.forEach(id=>{const o=$(id+'Val');if(o)o.textContent=id==='trim'?val(id)+' dB':(['low','lowmid','highmid','high'].includes(id)?val(id)+' dB':val(id)+'%');});}
+ids.forEach(id=>$(id).addEventListener('input',()=>{refreshLabels();update();}));
+document.querySelectorAll('[data-profile]').forEach(button=>button.addEventListener('click',()=>{
+  document.querySelectorAll('[data-profile]').forEach(x=>x.classList.remove('active'));button.classList.add('active');update();
+}));
+let inputDevices=[];
+async function enumerateInputs(){
+ const inputs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');inputDevices=inputs;
+ const select=$('inputSelect'),previous=select.value;select.innerHTML='';
+ inputs.forEach((device,index)=>{const option=document.createElement('option');option.value=device.deviceId;option.textContent=device.label||('Audio Input '+(index+1)+' · ชื่อถูกซ่อนโดย iPadOS');option.dataset.label=device.label||'';select.append(option);});
+ if(previous&&inputs.some(d=>d.deviceId===previous))select.value=previous;else if(inputs.length)select.selectedIndex=0;
+ if(!inputs.length){const option=document.createElement('option');option.value='';option.textContent='ไม่พบ Audio Input';select.append(option);}
+ $('inputInfo').textContent=inputs.length?'พบ Audio Input '+inputs.length+' รายการ · กรุณาเลือก XTONE จากชื่ออุปกรณ์ก่อนกดเริ่มรับเสียง':'ไม่พบ Audio Input ที่ Safari เปิดเผยหลังอนุญาตสิทธิ์';
+ return inputs;
+}
+async function detectInputs(){
+ if(!navigator.mediaDevices?.getUserMedia)throw new Error('ต้องเปิดผ่าน HTTPS และใช้ Safari ที่รองรับ getUserMedia');
+ $('detectInputs').disabled=true;status('กำลังขอสิทธิ์เสียงเพื่อเปิดเผยชื่ออุปกรณ์…');let permission=null;
+ try{
+  permission=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+  permission.getTracks().forEach(track=>track.stop());permission=null;
+  const inputs=await enumerateInputs();if(!inputs.length)throw new Error('Safari ไม่พบ Audio Input หลังอนุญาตสิทธิ์');
+  status('ตรวจพบรายการ Input แล้ว · เลือก XTONE ในช่องรายการ',true);
+ }finally{if(permission)permission.getTracks().forEach(track=>track.stop());$('detectInputs').disabled=false;}
+}
+async function acquireStream(deviceId){
+ if(!deviceId)throw new Error('กรุณากด “ตรวจหาอุปกรณ์ Input” แล้วเลือกอุปกรณ์ก่อน');
+ const base={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+ return navigator.mediaDevices.getUserMedia({audio:{...base,channelCount:{ideal:1},deviceId:{exact:deviceId}},video:false});
+}
+async function start(){
+ if(starting)return;starting=true;
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('ต้องเปิดผ่าน HTTPS และใช้เบราว์เซอร์ที่รองรับ Web Audio');
+  const selected=$('inputSelect').selectedOptions[0],selectedId=$('inputSelect').value,selectedLabel=selected?.dataset.label||selected?.textContent||'';
+  if(!selectedId)throw new Error('ยังไม่ได้เลือก Audio Input · กดตรวจหาอุปกรณ์ก่อน');
+  $('start').disabled=true;status('กำลังเปิด Input: '+selectedLabel+' …');
+  stream=await acquireStream(selectedId);
+  const track=stream.getAudioTracks()[0];if(!track||track.readyState!=='live')throw new Error('อุปกรณ์ที่เลือกไม่มี Audio Track ที่ทำงานอยู่');
+  const actualId=track.getSettings?.().deviceId||'',actualLabel=track.label||'';
+  if(actualId&&actualId!==selectedId){stream.getTracks().forEach(t=>t.stop());stream=null;throw new Error('Safari เปิดคนละอุปกรณ์กับที่เลือก · เลือก '+selectedLabel+' แต่ Track จริงคือ '+(actualLabel||'ไม่ทราบชื่อ'));}
+  if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  if(ctx.state!=='running')await ctx.resume();
+  source=ctx.createMediaStreamSource(stream);createGraph();
+  $('inputInfo').textContent='เลือก: '+selectedLabel+' · Track จริง: '+(actualLabel||'Safari ไม่รายงานชื่อ')+(actualId?' · Device ID ตรงกับที่เลือก':' · Safari ไม่เปิดเผย Device ID');
+  $('stop').disabled=false;$('engineBadge').textContent='ENGINE RUNNING';$('engineBadge').style.color='var(--teal)';$('routeText').textContent='Output ใช้ Audio Route ที่ iPadOS เลือก';
+  const base=Number.isFinite(ctx.baseLatency)?(ctx.baseLatency*1000).toFixed(1)+' ms':'ไม่รายงาน';
+  status('เปิด Input ที่เลือกแล้ว · '+ctx.sampleRate+' Hz · Base latency '+base+' · ไม่ใช่ Round-trip latency',true);draw();
+ }catch(error){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  if(source){try{source.disconnect();}catch(e){}source=null;}
+  if(nodes){Object.values(nodes).forEach(node=>{if(Array.isArray(node))node.forEach(x=>{try{x.disconnect();}catch(e){}});else try{node.disconnect();}catch(e){}});nodes=null;}
+  cancelAnimationFrame(raf);if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});
+  $('start').disabled=false;$('stop').disabled=true;$('engineBadge').textContent='ENGINE STOPPED';$('engineBadge').style.color='';status('เปิด Input ไม่สำเร็จ: '+(error.message||error));
+ }finally{starting=false;}
+}
+function stop(suspend=true){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  if(source){try{source.disconnect();}catch(e){}source=null;}
+  if(nodes){Object.values(nodes).forEach(node=>{if(Array.isArray(node))node.forEach(x=>{try{x.disconnect();}catch(e){}});else try{node.disconnect();}catch(e){}});nodes=null;}
+  cancelAnimationFrame(raf);if(suspend&&ctx&&ctx.state==='running')ctx.suspend();
+  $('start').disabled=false;$('stop').disabled=true;$('engineBadge').textContent='ENGINE STOPPED';$('engineBadge').style.color='';
+  $('meterBar').style.width='0%';$('outputMeterBar').style.width='0%';$('levelText').textContent='— dBFS';$('outputLevelText').textContent='— dBFS';status('ระบบเสียงหยุดแล้ว');
+}
+$('start').addEventListener('click',start);$('stop').addEventListener('click',()=>stop(true));
+$('detectInputs').addEventListener('click',async()=>{try{await detectInputs();}catch(error){status('ตรวจหา Input ไม่สำเร็จ: '+(error.message||error));}});
+$('inputSelect').addEventListener('change',()=>{if(stream){stop(false);status('เปลี่ยน Input แล้ว · กดเริ่มรับเสียงเพื่อเปิดอุปกรณ์ที่เลือก');}const option=$('inputSelect').selectedOptions[0];$('inputInfo').textContent=option?'เลือกไว้: '+option.textContent+' · จะตรวจ Track จริงเมื่อเริ่มรับเสียง':'ยังไม่ได้เลือกอุปกรณ์';});
+function meterDb(analyser){
+  const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);
+  let sum=0;for(let i=0;i<data.length;i++)sum+=data[i]*data[i];
+  return 20*Math.log10(Math.max(Math.sqrt(sum/data.length),1e-5));
+}
+function meterPeakDb(analyser){
+  const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);
+  let peak=0;for(let i=0;i<data.length;i++)peak=Math.max(peak,Math.abs(data[i]));
+  return 20*Math.log10(Math.max(peak,1e-5));
+}
+function draw(){
+  if(!ctx||!nodes||ctx.state!=='running')return;
+  const db=meterDb(nodes.inputMeter),outDb=meterPeakDb(nodes.outputMeter);
+  $('levelText').textContent=db.toFixed(1)+' dBFS';$('meterBar').style.width=Math.max(0,Math.min(100,(db+60)/60*100))+'%';
+  $('outputLevelText').textContent=outDb.toFixed(1)+' dBFS';$('outputMeterBar').style.width=Math.max(0,Math.min(100,(outDb+48)/48*100))+'%';
+  const canvas=$('spectrum'),g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  g.clearRect(0,0,w,h);g.strokeStyle='#203449';g.lineWidth=1;
+  for(let y=1;y<4;y++){g.beginPath();g.moveTo(0,h*y/4);g.lineTo(w,h*y/4);g.stroke();}
+  const bins=new Uint8Array(nodes.inputMeter.frequencyBinCount);nodes.inputMeter.getByteFrequencyData(bins);
+  g.beginPath();g.strokeStyle='#43d6bd';g.lineWidth=3;const count=Math.min(bins.length,220);
+  for(let i=0;i<count;i++){const x=i/count*w,y=h-(bins[i]/255)*h;if(i===0)g.moveTo(x,y);else g.lineTo(x,y);}g.stroke();
+  raf=requestAnimationFrame(draw);
+}
+const presetSets={
+  natural:{profile:'om',values:{body:45,size:50,damp:35,pickup:55,attack:35,harm:25,warm:50,low:0,lowmid:0,highmid:0,high:0,comp:20,reverb:12,out:65,mix:100,trim:0}},
+  warm:{profile:'dread',values:{body:68,size:68,damp:48,pickup:68,attack:22,harm:14,warm:76,low:1,lowmid:1,highmid:-2,high:-1,comp:34,reverb:16,out:62,mix:100,trim:0}},
+  bright:{profile:'jumbo',values:{body:43,size:48,damp:24,pickup:45,attack:65,harm:48,warm:35,low:-1,lowmid:-1,highmid:2,high:2,comp:16,reverb:9,out:62,mix:100,trim:0}},
+  nylon:{profile:'parlor',values:{body:58,size:35,damp:58,pickup:66,attack:12,harm:10,warm:82,low:1,lowmid:2,highmid:-3,high:-4,comp:28,reverb:18,out:62,mix:100,trim:0}}
+};
+function applyPreset(name,values,profileOverride){
+  Object.entries(values).forEach(([key,value])=>{if($(key))$(key).value=value;});
+  const profile=profiles[profileOverride]?profileOverride:(presetSets[name]?.profile||'om');
+  document.querySelectorAll('[data-profile]').forEach(x=>x.classList.toggle('active',x.dataset.profile===profile));
+  refreshLabels();update();
+}
+$('loadPreset').addEventListener('click',()=>{
+  const name=$('presetSelect').value;
+  try{
+    const saved=localStorage.getItem('acousticStudioPreset_'+name);
+    if(saved){const data=JSON.parse(saved);applyPreset(name,data.values||data,data.profile);}
+    else applyPreset(name,presetSets[name].values);
+    status('โหลด Preset '+name+' แล้ว',true);
+  }catch(e){status('โหลด Preset ไม่สำเร็จ: '+e.message);}
+});
+$('savePreset').addEventListener('click',()=>{
+  const name=$('presetSelect').value,values={};ids.forEach(key=>values[key]=val(key));
+  const profile=document.querySelector('[data-profile].active')?.dataset.profile||'om';
+  try{localStorage.setItem('acousticStudioPreset_'+name,JSON.stringify({values,profile}));status('บันทึก Preset '+name+' บนเครื่องนี้แล้ว',true);}
+  catch(e){status('บันทึก Preset ไม่สำเร็จ: '+e.message);}
+});
+$('bypass').addEventListener('click',()=>{bypass=!bypass;$('bypass').textContent='Bypass: '+(bypass?'ON':'OFF');update();});
+$('reset').addEventListener('click',()=>{
+  Object.entries(defaults).forEach(([key,value])=>$(key).value=value);
+  document.querySelectorAll('[data-profile]').forEach(x=>x.classList.toggle('active',x.dataset.profile==='om'));
+  bypass=false;$('bypass').textContent='Bypass: OFF';refreshLabels();update();status('คืนค่าเริ่มต้นแล้ว',true);
+});
+$('irFile').addEventListener('change',async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  try{
+    if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+    const decoded=await ctx.decodeAudioData(await file.arrayBuffer());
+    irBuffer=normalizeIR(decoded,ctx);
+    if(nodes)nodes.convolver.buffer=irBuffer;
+    $('irStatus').textContent='IR พร้อมใช้: '+file.name+' · '+irBuffer.duration.toFixed(2)+' s · '+irBuffer.numberOfChannels+' ch · normalized';
+    status('โหลด IR และเชื่อมต่อเข้ากับ Model path แล้ว',true);
+  }catch(error){$('irStatus').textContent='อ่าน IR ใหม่ไม่สำเร็จ · คง IR เดิมไว้: '+error.message;status('ไฟล์ IR ใหม่ใช้ไม่ได้ โดยยังเก็บ IR เดิมไว้');}
+});
+$('irClear').addEventListener('click',()=>{
+  irBuffer=null;$('irFile').value='';if(nodes)nodes.convolver.buffer=makeIdentityIR(ctx);
+  $('irStatus').textContent='ถอด IR แล้ว · ใช้ Resonance Modes';status('ถอด IR ออกจาก Model path แล้ว',true);
+});
+refreshLabels();
+if(navigator.mediaDevices?.addEventListener)navigator.mediaDevices.addEventListener('devicechange',()=>{if(!stream)enumerateInputs().catch(()=>{});});
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&ctx&&ctx.state!=='running'&&stream){
+    stop(false);status('iPad พักการทำงานเสียงไว้ · กด “เริ่มรับเสียง” อีกครั้งเพื่อเชื่อมต่อใหม่');
+  }
+});
+if('serviceWorker'in navigator&&location.protocol!=='file:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw-v3-5.js').catch(()=>{}));
+})();
+</script>
+
+</body></html>
