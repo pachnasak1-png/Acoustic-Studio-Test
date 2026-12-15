@@ -1,0 +1,10 @@
+{
+  "name": "Acoustic Studio v3.11 System Default Input",
+  "short_name": "Acoustic Studio",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "description": "Acoustic guitar tone processor with iPadOS default and explicit audio input selection"
+}
