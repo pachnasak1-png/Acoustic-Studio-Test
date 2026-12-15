@@ -1,0 +1,12 @@
+{
+  "name": "Acoustic Studio v3.9",
+  "short_name": "Acoustic Studio",
+  "description": "XTONE input with low-processing capture and iPadOS duplex audio session request",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b111b",
+  "theme_color": "#0b111b",
+  "orientation": "any",
+  "icons": []
+}
