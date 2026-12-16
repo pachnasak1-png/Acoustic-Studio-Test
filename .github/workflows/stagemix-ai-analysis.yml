@@ -26,10 +26,10 @@ jobs:
           import re
           for file in [Path("stagemix-ai-studio-pc-v3/index.html"), Path("stagemix-ai-live-stream-v1/index.html")]:
               html = file.read_text(encoding="utf-8")
-              scripts = re.findall(r"<script\\b[^>]*>(.*?)</script>", html, re.S)
+              scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
               if not scripts:
                   raise SystemExit(f"No inline script found: {file}")
-              Path("/tmp/" + file.parent.name + ".js").write_text("\n".join(scripts), encoding="utf-8")
+              Path("/tmp/" + file.parent.name + ".mjs").write_text("\n".join(scripts), encoding="utf-8")
           PY
-          node --check /tmp/stagemix-ai-studio-pc-v3.js
-          node --check /tmp/stagemix-ai-live-stream-v1.js
+          node --check /tmp/stagemix-ai-studio-pc-v3.mjs
+          node --check /tmp/stagemix-ai-live-stream-v1.mjs
