@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
-<title>StageMix AI · V1 Playback Test</title>
+<title>StageMix AI · V1.2 Song Library</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1020;--panel:#151d30;--line:#293650;--text:#eef4ff;--muted:#9eacc5;--blue:#55c7f7;--green:#25c79a;--red:#ff657a}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b1020,#101a2c);color:var(--text);font:16px system-ui,-apple-system,sans-serif;padding:18px;max-width:900px;margin:auto}
@@ -62,7 +62,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 <h2>6. โหมดสำรอง FM10 / XTONE</h2>
 <div class="small">ทั้งสองรุ่นใช้เป็นอุปกรณ์เสียงหลักของ iPad ได้ตามที่ทดสอบแล้ว หาก XTONE มีปัญหา ให้เลือก FM10 ในรายการด้านบนและต่อ FM10 เป็นอุปกรณ์หลัก จากนั้นเปิดหน้านี้ใหม่หรือกดตรวจสอบ Safari อีกครั้ง การเลือกในรายการนี้ใช้บันทึกว่าเรากำลังทดสอบอุปกรณ์รุ่นใดเท่านั้น ไม่ได้สั่ง Safari เปลี่ยน output device โดยตรง</div>
 </div>
-<div class="small">V1.2 เป็น playback/routing prototype สำหรับทดสอบแนวคิด 2-channel เท่านั้น รองรับ Song Pack แบบไฟล์เดียว และปรับ tempo ด้วย playback rate และยังไม่ยืนยันการทำงานบน iPad จนกว่าจะทดลองกับอุปกรณ์จริง</div>
+<div class="small">V1.2 เป็น playback/routing prototype สำหรับทดสอบแนวคิด 2-channel รองรับ Song Pack, คลังเพลงในเครื่อง และ Mute ราย Stem การปรับ Tempo ใช้ playback rate ซึ่งเปลี่ยน pitch ด้วย ยังต้องทดสอบกับอุปกรณ์จริงก่อนใช้งานบนเวที</div>
 <script>
 const names={vocals:'Vocals',drums:'Drums',bass:'Bass',otherStem:'Other'};
 const files={},buffers={},gains={},rawFiles={},muted={};let ctx=null,merger=null,backBus=null,cueBus=null,clickGain=null,countGain=null,sources=[],playing=false,pausedAt=0,startAt=0,duration=0,raf=null,clickTimer=null;
@@ -132,7 +132,7 @@ $('exportPack').onclick=()=>{
   ids.forEach(id=>{const name='stems/'+id+'.audio';m.stems[id]={path:name,filename:files[id],gain:+$('gain_'+id).value};entries.push({name,data:rawFiles[id]})});
   entries.unshift({name:'manifest.json',data:new TextEncoder().encode(JSON.stringify(m))});
   const blob=zipStore(entries),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(m.title.replace(/[\\/:*?"<>|]/g,'_')||'song')+'.stagemix';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
-  setStatus('packStatus','สร้าง Song Pack สำเร็จ · '+ids.length+' Stem · '+(blob.size/1048576).toFixed(1)+' MB');
+  setStatus('packStatus','สร้าง Song Pack สำเร็จ · '+ids.length+' Stem · '+(blob.size/1048576).toFixed(1)+' MB');savePackToLibrary(blob,m.title||'เพลงใหม่');
  }catch(e){setStatus('packStatus','บันทึกไม่สำเร็จ: '+e.message)}
 };
 async function loadPackFile(file,saveToLibrary=true){
