@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-import numpy as np
-
-
 def analyze_song(path: str, meter: int = 4) -> dict:
     """Estimate BPM, beat grid and likely section boundaries.
 
@@ -10,6 +7,7 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     the PC editor before export, especially for pickups and changing meters.
     """
     import librosa
+    import numpy as np
 
     if meter not in (3, 4):
         raise ValueError("รองรับเฉพาะ 3/4 และ 4/4")
