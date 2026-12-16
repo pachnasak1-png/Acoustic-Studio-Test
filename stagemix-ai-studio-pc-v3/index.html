@@ -13,7 +13,7 @@
 <div class="grid" style="margin-top:8px"><div><label>Click Volume <span id="clickPct">65%</span></label><input id="clickVol" type="range" min="0" max="1" step=".01" value=".65"></div><div><label>Count-in Volume <span id="countPct">65%</span></label><input id="countVol" type="range" min="0" max="1" step=".01" value=".65"></div></div><div class="grid"><label><input id="clickOn" type="checkbox" checked> เปิด Click ระหว่างเพลง</label><label><input id="countOn" type="checkbox" checked> เปิด Count-in ก่อนเพลง</label></div><div id="gainSettings" class="muted">Gain เริ่มต้นแต่ละ Stem: 100%</div></section>
 <section class="card"><h2>4. AI วิเคราะห์จังหวะและโครงสร้างเพลง</h2>
 <p class="muted">วิเคราะห์ BPM, Beat Grid และจุดเปลี่ยนท่อนจากไฟล์ต้นฉบับบน PC จากนั้นตรวจแก้ชื่อและตำแหน่ง Marker ก่อนส่งไป iPad</p>
-<div class="row"><button id="analyze" class="alt" disabled>วิเคราะห์เพลงด้วย AI</button><span id="analysisSummary" class="small">ต้องแยกเสียงให้เสร็จก่อน</span></div>
+<div class="row"><button id="analyze" class="alt" disabled>วิเคราะห์เพลงด้วย AI</button><span id="analysisSummary" class="small">ต้องแยกเสียงให้เสร็จก่อน</span></div><div class="row" style="margin-top:10px"><label style="margin:0;min-width:170px">ปรับตำแหน่ง Beat 1 (วินาที)</label><input id="beatOffset" type="number" step="0.01" value="0" style="max-width:130px"><button id="applyOffset" class="alt" type="button">ปรับ Beat Grid</button></div>
 <div id="markerEditor" class="status">ยังไม่มีผลวิเคราะห์</div><button id="addMarker" class="alt" type="button">เพิ่ม Marker ท่อนใหม่</button><div class="small">Count In ของแต่ละ Marker จะดังทับในห้องสุดท้ายก่อนเข้าท่อนนั้น ไม่ได้แทรกเวลาเพิ่มในเพลง</div>
 <div class="small warn">AI เสนอจุดเปลี่ยนและชื่อท่อนเบื้องต้นเท่านั้น ไม่รับประกันการจำแนก Verse / Chorus / Solo ถูกทุกเพลง กรุณาตรวจและแก้ Marker</div>
 </section>
@@ -37,7 +37,7 @@ function renderMarkers(){
   const time=document.createElement("input");time.type="number";time.step=".01";time.min="0";time.value=m.startTime;time.style.width="110px";
   const count=document.createElement("select");count.style.width="105px";[0,1,2,4].forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n===0?"ไม่ Count In":n+" ห้อง";count.append(o)});count.value=m.countInBars??2;
   label.onchange=()=>m.label=label.value;
-  time.onchange=()=>{m.startTime=Math.max(0,Number(time.value)||0);const beats=analysis&&analysis.beatTimes||[];if(beats.length){let best=0;for(let k=1;k<beats.length;k++)if(Math.abs(beats[k]-m.startTime)<Math.abs(beats[best]-m.startTime))best=k;m.startBeat=best;m.startBar=Math.floor(best/(analysis.meter||4))+1}else m.startBeat=null};
+  time.onchange=()=>{const beats=analysis&&analysis.beatTimes||[];if(beats.length){let nearest=0;for(let k=1;k<beats.length;k++)if(Math.abs(beats[k]-Number(time.value))<Math.abs(beats[nearest]-Number(time.value)))nearest=k;const meter=analysis.meter||4;const best=Math.min(beats.length-1,Math.max(0,Math.round(nearest/meter)*meter));m.startBeat=best;m.startBar=Math.floor(best/meter)+1;m.startTime=beats[best];time.value=m.startTime.toFixed(2)}else{m.startTime=Math.max(0,Number(time.value)||0);m.startBeat=null}sections.sort((a,b)=>a.startTime-b.startTime);renderMarkers()};
   count.onchange=()=>m.countInBars=Number(count.value);
   const cap=document.createElement("span");cap.className="small";cap.textContent=i===0?"เริ่มเพลง":"จุดเริ่มท่อน · Count In ก่อนเข้า";
   row.append(label,time,count,cap);
@@ -51,10 +51,20 @@ $("analyze").onclick=async()=>{
  try{
   const r=await fetch("/api/jobs/"+jobId+"/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({meter:+$("meter").value})});
   const d=await r.json();if(!r.ok)throw Error(d.detail||"วิเคราะห์ไม่สำเร็จ");
-  analysis=d;sections=(d.sections||[]).map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1),countInBars:i===0?0:2}));
+  analysis=d;$("beatOffset").value=Number(d.downbeatOffset||0).toFixed(2);sections=(d.sections||[]).map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1),countInBars:i===0?0:2}));
   $("baseBpm").value=Math.round(d.bpm);$("playBpm").value=Math.round(d.bpm);$("analysisSummary").textContent="ประมาณ "+d.bpm+" BPM · ความมั่นใจจังหวะ "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
   renderMarkers();
  }catch(e){$("analysisSummary").textContent=e.message}finally{$("analyze").disabled=false}
+};
+$("applyOffset").onclick=()=>{
+ if(!analysis||!Array.isArray(analysis.beatTimes)||!analysis.beatTimes.length)return;
+ const next=Number($("beatOffset").value);if(!Number.isFinite(next)||next<0||next>5){$("analysisSummary").textContent="Beat 1 Offset ต้องอยู่ระหว่าง 0 ถึง 5 วินาที";return}
+ const delta=next-Number(analysis.downbeatOffset||0);
+ analysis.beatTimes=analysis.beatTimes.map(t=>Number((t+delta).toFixed(4)));
+ analysis.firstBeatTime=analysis.beatTimes[0];analysis.downbeatOffset=next;
+ sections.forEach(m=>{if(Number.isInteger(m.startBeat)&&analysis.beatTimes[m.startBeat]!=null)m.startTime=analysis.beatTimes[m.startBeat]});
+ sections.sort((a,b)=>a.startTime-b.startTime);renderMarkers();
+ $("analysisSummary").textContent="ปรับ Beat 1 แล้ว · "+next.toFixed(2)+" วินาที · ตรวจตำแหน่งท่อนอีกครั้ง";
 };
 $("addMarker").onclick=()=>{
  if(!analysis||!analysis.beatTimes||!analysis.beatTimes.length)return;
