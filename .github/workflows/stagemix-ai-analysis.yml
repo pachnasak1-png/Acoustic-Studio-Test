@@ -1,0 +1,35 @@
+name: StageMix AI analysis syntax checks
+on:
+  push:
+    branches:
+      - stagemix-ai-analysis-countin-v1
+  pull_request:
+    branches:
+      - main
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Compile Python files
+        run: python -m py_compile stagemix-ai-studio-pc-v3/app.py stagemix-ai-studio-pc-v3/analyzer.py
+      - name: Check browser JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          for file in [Path("stagemix-ai-studio-pc-v3/index.html"), Path("stagemix-ai-live-stream-v1/index.html")]:
+              html = file.read_text(encoding="utf-8")
+              scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+              if not scripts:
+                  raise SystemExit(f"No inline script found: {file}")
+              Path("/tmp/" + file.parent.name + ".js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/stagemix-ai-studio-pc-v3.js
+          node --check /tmp/stagemix-ai-live-stream-v1.js
