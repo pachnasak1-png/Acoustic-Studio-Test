@@ -121,15 +121,19 @@ async function runSectionCountIn(sec,targetTime,bars,meter){
  const token=transportToken,rate=Math.max(.5,Math.min(2.5,playbackBpm/(Number(manifest.baseBpm)||playbackBpm))),list=ids.filter(id=>audioEls[id]);
  ids.forEach(id=>audioEls[id]?.pause());countingIn=true;$('playStatus').textContent='Count In ก่อน '+(sec.label||'ท่อนถัดไป')+' · '+bars+' ห้อง';
  try{
-  const total=bars*meter,beatSeconds=60/Math.max(40,Math.min(240,playbackBpm));let when=ctx.currentTime+.12;
+  const beats=manifest.analysis&&manifest.analysis.beatTimes,startBeat=Number(sec.startBeat),total=bars*meter,preBeat=startBeat-total;
+  if(!Array.isArray(beats)||preBeat<0||!Number.isFinite(Number(beats[startBeat]))||!Number.isFinite(Number(beats[preBeat])))throw Error('Beat Grid สำหรับ Count In ไม่ครบ');
+  const preTime=Number(beats[preBeat]),target=Number(beats[startBeat]),startAt=ctx.currentTime+.12;
+  if(!(target>preTime))throw Error('ช่วง Count In ใน Beat Grid ไม่ถูกต้อง');
   for(let i=0;i<total;i++){
    if(token!==transportToken)return;
-   scheduleClickBeat(when,i%meter,Number(manifest.countVol??$('clickVol').value),meter);
-   if(i<total-1){while(ctx.currentTime<when+.025&&token===transportToken)await new Promise(resolve=>setTimeout(resolve,8));if(token!==transportToken)return;when=Math.max(when+beatSeconds,ctx.currentTime+.005)}
+   const beatTime=Number(beats[preBeat+i]);if(!Number.isFinite(beatTime))throw Error('Beat Grid มีตำแหน่งไม่ถูกต้อง');
+   scheduleClickBeat(startAt+(beatTime-preTime)/rate,i%meter,Number(manifest.countVol??$('clickVol').value),meter);
   }
-  while(ctx.currentTime<when+.06&&token===transportToken)await new Promise(resolve=>setTimeout(resolve,8));
+  const resumeClock=startAt+(target-preTime)/rate;
+  while(ctx.currentTime<resumeClock&&token===transportToken)await new Promise(resolve=>setTimeout(resolve,8));
   if(token!==transportToken)return;
-  const resumeAt=Math.max(0,Math.min(duration,Number(targetTime)||0));
+  const resumeAt=Math.max(0,Math.min(duration,targetTime));
   await Promise.all(list.map(async id=>{const el=audioEls[id];el.playbackRate=rate;if(soundtouchNodes[id])soundtouchNodes[id].playbackRate.setValueAtTime(rate,ctx.currentTime);await seekAudioTo(el,resumeAt)}));
   if(token!==transportToken)return;
   await Promise.all(list.map(id=>audioEls[id].play()));
