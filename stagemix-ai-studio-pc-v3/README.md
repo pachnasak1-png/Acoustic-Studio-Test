@@ -14,22 +14,23 @@ Windows-local PC application for real 4-stem AI separation and Song Pack export 
 ## Windows setup
 1. Extract this folder to a writable location.
 2. Double-click `START_WINDOWS.bat`.
-3. The launcher uses Python 3.11 x64 in an isolated `.venv`. If Python 3.11 is missing, it attempts to install it with Windows Package Manager (winget). Existing Python 3.14 is not removed or replaced.
-4. First launch downloads PyTorch, Demucs and dependencies. First separation downloads the HTDemucs model. Several GB of free disk space and internet access are required.
+3. The launcher requires the Python Launcher (`py.exe`) and an already-installed Python 3.11 x64. It does **not** install Python automatically and does not modify Python 3.14 or other existing versions.
+4. The isolated virtual environment is created at `C:\\SMV3` (a short path to avoid Windows path-length problems), not inside this project folder. The first setup downloads PyTorch CUDA 12.1, Demucs and dependencies; the first separation also downloads the HTDemucs model. This can consume several GB of disk space and requires internet access.
 5. When the server starts, open `http://127.0.0.1:8765` in Chrome or Edge. Keep the terminal window open.
 6. Use **ตรวจระบบ** and confirm PyTorch is available. Confirm whether CUDA reports true and whether the RTX GPU is named.
 7. Select one original song, run AI separation, then listen to all four stems before export.
 8. Export the `.stagemix` file and transfer it to iPad. Import it into StageMix AI Live V2.34.
 
 ## Python compatibility
-Python 3.14 remains installed as-is. StageMix uses Python 3.11 because the pinned PyTorch 2.5.1 Windows wheels used by this build target Python 3.11 and have more predictable compatibility with Demucs 4.0.1. The app creates its own virtual environment and does not alter global Python packages.
+Python 3.14 remains installed as-is. StageMix uses Python 3.11 because the pinned PyTorch 2.5.1 Windows wheels used by this build target Python 3.11 and have more predictable compatibility with Demucs 4.0.1. The launcher creates its virtual environment at `C:\\SMV3` and does not alter global Python packages. If `py -3.11 --version` does not work, the launcher stops; it does not invoke winget.
 
 If winget is unavailable or blocked, install Python 3.11 x64 manually from https://www.python.org/downloads/release/python-3119/ and run the launcher again. Select the Python Launcher option if the installer offers it.
 
 ## GPU and performance
-- The launcher detects `nvidia-smi` and attempts PyTorch 2.5.1 + CUDA 12.1 wheels.
+- The launcher requires `nvidia-smi` and installs PyTorch 2.5.1 + CUDA 12.1 wheels.
+- It deliberately stops if NVIDIA tooling or CUDA PyTorch installation fails; it does not silently fall back to CPU.
 - CUDA is only considered active when `torch.cuda.is_available()` returns true. The health panel reports the actual runtime device.
-- RTX 4060 operation has not yet been physically tested on this PC. CPU mode is supported but may be significantly slower.
+- RTX 4060 operation has not yet been physically tested on this PC.
 - HTDemucs separation quality depends on the source mix and may include bleed or artifacts. Always audition stems.
 
 ## Song Pack compatibility
@@ -43,6 +44,11 @@ This matches the Live V2.34 pack validator and decoder. The exporter checks that
 - BPM/beat estimates can be ambiguous for half-time/double-time grooves, pickups, swing, tempo drift and songs with weak percussion.
 - Chroma novelty only suggests arrangement changes. It does not reliably classify Verse, Chorus, Bridge or Solo. Review and edit each marker before export.
 - The development live player now routes each streaming stem through a SoundTouch AudioWorklet processor. The source element playback rate and worklet playback-rate compensation are paired so tempo can change while playing without intentionally shifting pitch. This implementation has passed syntax checks and its vendor bundle build, but actual sound quality, drift, dropouts, and iPad Safari CPU/memory behavior are not yet verified on hardware.
+
+## Disk space and cleanup
+- The AI workspace is stored in `stagemix-ai-studio-pc-v3/workspace` and retains source audio, normalized audio, separated WAV stems and exported Song Packs for each job. These files can be large; deleting a job folder removes its local intermediates and exports.
+- The Python environment and downloaded model cache are separate from the project folder. Removing the project folder alone does not remove `C:\\SMV3` or the model cache.
+- No automatic cleanup is currently performed, to avoid deleting a Song Pack the user still needs.
 
 ## Known verification limits
 Automated Python compilation and JavaScript syntax checks run in GitHub Actions. The SoundTouch vendor build is also checked in CI. These checks do not prove successful installation on your specific Windows PC, actual GPU acceleration, separation quality on a full song, real-time time-stretch audio quality, multi-stem sync, or live iPad audio routing. Those require one end-to-end test after the PC app is ready.
