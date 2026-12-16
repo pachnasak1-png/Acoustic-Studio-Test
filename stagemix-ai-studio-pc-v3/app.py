@@ -25,15 +25,19 @@ def wav_info(p: Path):
 
 def run_separation(job_id: str, source: Path, workdir: Path):
     try:
-        input_audio = source
-        if source.suffix.lower() != ".wav":
-            import imageio_ffmpeg
-            converted = workdir / "source_converted.wav"
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-            conv = subprocess.run([ffmpeg, "-y", "-i", str(source), "-vn", "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", str(converted)], capture_output=True, text=True)
-            if conv.returncode != 0 or not converted.exists():
-                raise RuntimeError("แปลงไฟล์ต้นฉบับเป็น WAV ไม่สำเร็จ: " + (conv.stderr or conv.stdout or "")[-2500:])
-            input_audio = converted
+        # Normalize every input (including WAV) to a predictable stereo 44.1 kHz PCM source.
+        # This keeps all four generated stems aligned with the iPad Live audio/memory target.
+        import imageio_ffmpeg
+        converted = workdir / "source_normalized.wav"
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        conv = subprocess.run(
+            [ffmpeg, "-y", "-i", str(source), "-vn", "-map_metadata", "-1",
+             "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", str(converted)],
+            capture_output=True, text=True
+        )
+        if conv.returncode != 0 or not converted.exists() or converted.stat().st_size < 44:
+            raise RuntimeError("แปลงไฟล์ต้นฉบับเป็น WAV stereo 44.1 kHz ไม่สำเร็จ: " + (conv.stderr or conv.stdout or "")[-2500:])
+        input_audio = converted
         with LOCK: JOBS[job_id].update(state="running", progress="กำลังตรวจสอบ AI runtime และเตรียมแยกเสียง…")
         import torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
