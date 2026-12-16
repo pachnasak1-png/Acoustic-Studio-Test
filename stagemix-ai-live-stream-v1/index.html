@@ -18,6 +18,8 @@ $('tracks').innerHTML=ids.map(id=>'<div class="track"><b>'+names[id]+'</b><input
 ids.forEach(id=>{$('v_'+id).oninput=()=>{ $('p_'+id).textContent=Math.round(+$('v_'+id).value*100)+'%';if(gains[id])gains[id].gain.setTargetAtTime(muted[id]?0:+$('v_'+id).value,ctx.currentTime,.02)};$('m_'+id).onclick=()=>{muted[id]=!muted[id];$('m_'+id).textContent=muted[id]?'Muted':'Mute';$('m_'+id).classList.toggle('on',muted[id]);if(gains[id])gains[id].gain.setTargetAtTime(muted[id]?0:+$('v_'+id).value,ctx.currentTime,.02)}});
 function u16(v,o){return v.getUint16(o,true)}function u32(v,o){return v.getUint32(o,true)}
 async function read(file,a,b){return await file.slice(a,b).arrayBuffer()}
+const CRC_TABLE=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();
+async function crc32Blob(file,start,size){let crc=0xffffffff;const chunkSize=1024*1024;for(let offset=0;offset<size;offset+=chunkSize){const bytes=new Uint8Array(await read(file,start+offset,Math.min(start+size,start+offset+chunkSize)));for(let i=0;i<bytes.length;i++)crc=CRC_TABLE[(crc^bytes[i])&255]^(crc>>>8)}return (crc^0xffffffff)>>>0}
 async function parsePack(file){
  if(file.size<22)throw Error('ไฟล์สั้นเกินไป');
  const tailStart=Math.max(0,file.size-65557),tail=await read(file,tailStart,file.size),tv=new DataView(tail);let e=-1;
@@ -36,12 +38,12 @@ async function parsePack(file){
  }
  if(p!==cdSize||!entries['manifest.json'])throw Error('ไม่พบ Manifest หรือรายการ ZIP ไม่ครบ');
  const me=entries['manifest.json'],mhead=await read(file,me.off,me.off+30),mh=new DataView(mhead),mnl=u16(mh,26),mel=u16(mh,28),mstart=me.off+30+mnl+mel;
- const manifestBytes=await read(file,mstart,mstart+me.size),m=JSON.parse(new TextDecoder().decode(manifestBytes));
+ if(u32(mh,14)!==me.crc||u32(mh,18)!==me.size||u32(mh,22)!==me.size)throw Error('Manifest Local Header ไม่ตรงกับ Central Directory');const manifestBytes=await read(file,mstart,mstart+me.size);if(await crc32Blob(file,mstart,me.size)!==me.crc)throw Error('Manifest CRC ไม่ถูกต้อง');const m=JSON.parse(new TextDecoder().decode(manifestBytes));
  if(m.format!=='StageMixAI'||m.version!==1||!m.stems)throw Error('ไม่รองรับ Song Pack นี้');
  const stems={};
  for(const id of ids){const meta=m.stems[id];if(!meta)continue;const entry=entries[meta.path];if(!entry||!entry.size)throw Error('ไม่พบไฟล์ '+id);
   const hbuf=await read(file,entry.off,entry.off+30),h=new DataView(hbuf),nl=u16(h,26),el=u16(h,28),start=entry.off+30+nl+el,end=start+entry.size;
-  if(u32(h,0)!==0x04034b50||u16(h,8)!==0||u32(h,18)!==entry.size||u32(h,22)!==entry.size||end>cdOff)throw Error('Local Header หรือขอบเขตไฟล์ '+id+' ไม่ถูกต้อง');
+  if(u32(h,0)!==0x04034b50||u16(h,6)&1||u16(h,8)!==0||u32(h,14)!==entry.crc||u32(h,18)!==entry.size||u32(h,22)!==entry.size||end>cdOff)throw Error('Local Header หรือขอบเขตไฟล์ '+id+' ไม่ถูกต้อง');if(await crc32Blob(file,start,entry.size)!==entry.crc)throw Error('ข้อมูลเสียง '+id+' เสียหาย (CRC ไม่ตรง)');
   const localName=dec.decode(new Uint8Array(await read(file,entry.off+30,entry.off+30+nl)));if(localName!==meta.path)throw Error('ชื่อไฟล์ใน Local Header ไม่ตรงกับ Manifest: '+id);
   stems[id]=file.slice(start,end,'audio/wav');
  }
