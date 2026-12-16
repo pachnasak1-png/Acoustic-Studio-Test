@@ -200,7 +200,7 @@ def export_pack(job_id: str, data: dict):
             if abs(expected - marker["startTime"]) > 0.12:
                 raise HTTPException(400, "เวลา Marker ไม่ตรงกับ Beat Grid กรุณากดปรับตำแหน่งอีกครั้ง")
     manifest = {"format":"StageMixAI","version":1,"title":title,"artist":str(data.get("artist") or "")[:160],"baseBpm":base,"playBpm":play,
-        "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),
+        "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),"sectionCountOn":bool(data.get("sectionCountOn",True)),
         "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),
         "analysis": analysis, "sections": sections, "stems":{}}
     # Reject misaligned output instead of silently packaging stems that cannot play in sync.
