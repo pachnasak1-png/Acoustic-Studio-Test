@@ -40,7 +40,7 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         novelty = np.convolve(novelty, kernel, mode="same")
     beat_sec = 60.0 / bpm
     bar_sec = beat_sec * meter
-    min_gap = max(1, int((bar_sec * 4 * sr / hop) / 2))
+    min_gap = max(1, int(bar_sec * 4 * sr / hop))
     peaks = librosa.util.peak_pick(
         novelty, pre_max= min_gap, post_max=min_gap,
         pre_avg=max(1, min_gap // 2), post_avg=max(1, min_gap // 2),
