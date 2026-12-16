@@ -30,10 +30,19 @@ def run_separation(job_id: str, source: Path, workdir: Path):
         import imageio_ffmpeg
         converted = workdir / "source_normalized.wav"
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        # Demucs' audio loader looks for the ffmpeg executable on PATH.
+        # imageio-ffmpeg bundles ffmpeg.exe, so expose that directory to this
+        # process tree without requiring a machine-wide FFmpeg installation.
+        runtime_env = os.environ.copy()
+        runtime_env["PATH"] = str(Path(ffmpeg).resolve().parent) + os.pathsep + runtime_env.get("PATH", "")
+        runtime_env["IMAGEIO_FFMPEG_EXE"] = ffmpeg
+        ffmpeg_check = subprocess.run([ffmpeg, "-version"], capture_output=True, text=True, env=runtime_env)
+        if ffmpeg_check.returncode != 0:
+            raise RuntimeError("เรียกใช้ FFmpeg จาก imageio-ffmpeg ไม่สำเร็จ: " + (ffmpeg_check.stderr or ffmpeg_check.stdout or "")[-1500:])
         conv = subprocess.run(
             [ffmpeg, "-y", "-i", str(source), "-vn", "-map_metadata", "-1",
              "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", str(converted)],
-            capture_output=True, text=True
+            capture_output=True, text=True, env=runtime_env
         )
         if conv.returncode != 0 or not converted.exists() or converted.stat().st_size < 44:
             raise RuntimeError("แปลงไฟล์ต้นฉบับเป็น WAV stereo 44.1 kHz ไม่สำเร็จ: " + (conv.stderr or conv.stdout or "")[-2500:])
@@ -43,7 +52,7 @@ def run_separation(job_id: str, source: Path, workdir: Path):
         device = "cuda" if torch.cuda.is_available() else "cpu"
         with LOCK: JOBS[job_id].update(device=device, progress=f"กำลังแยก 4 Stem ด้วย Demucs HTDemucs ({device.upper()}) — อาจใช้เวลาหลายนาที")
         cmd = [sys.executable, "-m", "demucs", "-n", "htdemucs", "--device", device, "--out", str(workdir / "separated"), str(input_audio)]
-        proc = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT))
+        proc = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT), env=runtime_env)
         if proc.returncode:
             raise RuntimeError((proc.stderr or proc.stdout or "Demucs failed")[-5000:])
         candidates = list((workdir / "separated").glob("htdemucs/*"))
