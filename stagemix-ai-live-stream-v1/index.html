@@ -51,7 +51,19 @@ async function parsePack(file){
  return {m,stems};
 }
 function fmt(s){s=Math.max(0,Math.floor(s||0));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
-async function seekAudioTo(a,time){const target=Math.max(0,Math.min(time,Number.isFinite(a.duration)?a.duration:time));if(Math.abs(a.currentTime-target)<.015&&!a.seeking)return;await new Promise((resolve,reject)=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);a.removeEventListener('seeked',finish);a.removeEventListener('error',fail);resolve()};const fail=()=>{if(done)return;done=true;clearTimeout(timer);a.removeEventListener('seeked',finish);reject(new Error('Stem seek failed'))};const timer=setTimeout(finish,1800);a.addEventListener('seeked',finish,{once:true});a.addEventListener('error',fail,{once:true});try{a.currentTime=target;if(!a.seeking&&Math.abs(a.currentTime-target)<.03)finish()}catch(e){fail()}})}
+async function seekAudioTo(a,time){
+ const target=Math.max(0,Math.min(time,Number.isFinite(a.duration)?a.duration:time));
+ if(Math.abs(a.currentTime-target)<.015&&!a.seeking)return;
+ await new Promise((resolve,reject)=>{
+  let done=false;
+  const cleanup=()=>{clearTimeout(timer);a.removeEventListener('seeked',finish);a.removeEventListener('error',fail)};
+  const finish=()=>{if(done)return;done=true;cleanup();if(Math.abs(a.currentTime-target)>.05)reject(new Error('Stem seek ไม่ตรงตำแหน่งที่ต้องการ'));else resolve()};
+  const fail=()=>{if(done)return;done=true;cleanup();reject(new Error('Stem seek failed'))};
+  const timer=setTimeout(()=>{if(done)return;done=true;cleanup();if(!a.seeking&&Math.abs(a.currentTime-target)<=.05)resolve();else reject(new Error('รอ Stem seek นานเกินไป'))},1800);
+  a.addEventListener('seeked',finish,{once:true});a.addEventListener('error',fail,{once:true});
+  try{a.currentTime=target;if(!a.seeking&&Math.abs(a.currentTime-target)<.03)finish()}catch(e){fail()}
+ });
+}
 function releaseAudio(){stop();for(const id of ids){if(audioEls[id]){try{audioEls[id].pause();audioEls[id].removeAttribute('src');audioEls[id].load()}catch(e){}delete audioEls[id]}if(mediaNodes[id]){try{mediaNodes[id].disconnect()}catch(e){}delete mediaNodes[id]}if(soundtouchNodes[id]){try{soundtouchNodes[id].disconnect()}catch(e){}delete soundtouchNodes[id]}delete gains[id]}objectUrls.forEach(URL.revokeObjectURL);objectUrls=[]}
 function stop(){transportToken++;playing=false;countingIn=false;sectionTransitioning=false;clearInterval(clickTimer);clearInterval(sectionTimer);sectionTimer=null;handledSections.clear();scheduledCueNodes.forEach(n=>{try{n.stop()}catch(e){}});scheduledCueNodes=[];cancelAnimationFrame(raf);ids.forEach(id=>{if(audioEls[id]){audioEls[id].pause();try{audioEls[id].currentTime=0}catch(e){}}});pausedAt=0;$('play').disabled=false;$('pause').disabled=true;$('stop').disabled=true;$('seek').value=0;updateTime()}
 function updateTime(){const now=audioEls[ids.find(id=>audioEls[id])] ;$('time').textContent=fmt(now?now.currentTime:pausedAt)+' / '+fmt(duration);if(duration)$('seek').value=Math.round(((now?now.currentTime:pausedAt)/duration)*1000)}
