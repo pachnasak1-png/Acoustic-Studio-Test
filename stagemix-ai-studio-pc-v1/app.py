@@ -25,11 +25,20 @@ def wav_info(p: Path):
 
 def run_separation(job_id: str, source: Path, workdir: Path):
     try:
+        input_audio = source
+        if source.suffix.lower() != ".wav":
+            import imageio_ffmpeg
+            converted = workdir / "source_converted.wav"
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            conv = subprocess.run([ffmpeg, "-y", "-i", str(source), "-vn", "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", str(converted)], capture_output=True, text=True)
+            if conv.returncode != 0 or not converted.exists():
+                raise RuntimeError("แปลงไฟล์ต้นฉบับเป็น WAV ไม่สำเร็จ: " + (conv.stderr or conv.stdout or "")[-2500:])
+            input_audio = converted
         with LOCK: JOBS[job_id].update(state="running", progress="กำลังตรวจสอบ AI runtime และเตรียมแยกเสียง…")
         import torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
         with LOCK: JOBS[job_id].update(device=device, progress=f"กำลังแยก 4 Stem ด้วย Demucs HTDemucs ({device.upper()}) — อาจใช้เวลาหลายนาที")
-        cmd = [sys.executable, "-m", "demucs", "-n", "htdemucs", "--device", device, "--out", str(workdir / "separated"), str(source)]
+        cmd = [sys.executable, "-m", "demucs", "-n", "htdemucs", "--device", device, "--out", str(workdir / "separated"), str(input_audio)]
         proc = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT))
         if proc.returncode:
             raise RuntimeError((proc.stderr or proc.stdout or "Demucs failed")[-5000:])
@@ -111,7 +120,7 @@ def export_pack(job_id: str, data: dict):
     meter = int(data.get("meter",4)); bars=int(data.get("bars",2))
     if meter not in (3,4) or bars not in (1,2,4): raise HTTPException(400,"Meter หรือ Count-in ไม่รองรับ")
     gains = data.get("gains",{})
-    manifest = {"format":"StageMixAI","version":1,"title":title,"baseBpm":base,"playBpm":play,
+    manifest = {"format":"StageMixAI","version":1,"title":title,"artist":str(data.get("artist") or "")[:160],"baseBpm":base,"playBpm":play,
         "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),
         "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),"stems":{}}
     out = Path(j["folder"]) / (title + ".stagemix")
