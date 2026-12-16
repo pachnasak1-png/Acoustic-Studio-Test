@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>StageMix AI · V1 Playback Test</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d30;--line:#293650;--text:#eef4ff;--muted:#9eacc5;--blue:#55c7f7;--green:#25c79a;--red:#ff657a}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b1020,#101a2c);color:var(--text);font:16px system-ui,-apple-system,sans-serif;padding:18px;max-width:900px;margin:auto}
+h1{font-size:25px;margin:4px 0}h2{font-size:18px;margin:0 0 12px}.sub{color:var(--muted);font-size:13px;margin:5px 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:160px}
+button,select,input{font:inherit}button{border:0;border-radius:11px;padding:12px 17px;background:#23658a;color:white;font-weight:700}button.secondary{background:#34415b}button.stop{background:#8c3047}button:disabled{opacity:.45}
+label{display:block;color:var(--muted);font-size:13px;margin:10px 0 5px}
+input[type=file],select,input[type=number]{width:100%;background:#0c1425;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.track{display:grid;grid-template-columns:minmax(90px,130px) 1fr 48px;gap:10px;align-items:center;margin:12px 0}
+.track strong{font-size:14px}.pct{text-align:right;color:var(--blue);font-variant-numeric:tabular-nums}
+.status{padding:11px;border-radius:10px;background:#0b1424;color:#bcd0e9;font-size:13px;white-space:pre-wrap}
+.warn{color:#ffd58b}.good{color:#7be3bd}.small{font-size:12px;color:var(--muted);line-height:1.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){body{padding:12px}.grid{grid-template-columns:1fr}.track{grid-template-columns:84px 1fr 42px;gap:7px}}
+</style></head>
+<body>
+<h1>StageMix AI</h1><div class="sub">V1 · ระบบทดลองเล่น 2 Output · รองรับการเลือกใช้งาน FM10 หรือ XTONE เป็นอุปกรณ์เสียงหลัก</div>
+<div class="card">
+<h2>1. เลือกอุปกรณ์เสียง</h2>
+<div class="row"><select id="device" class="grow"><option value="fm10">FLAMMA FM10</option><option value="xtone">XSONIC XTONE 3</option><option value="other">USB Audio Interface อื่น</option></select><button id="check" class="secondary">ตรวจสอบ Safari</button></div>
+<div id="deviceInfo" class="status" style="margin-top:10px">ยังไม่ได้ตรวจสอบ · Safari จะส่งเสียงไปยังอุปกรณ์เสียงหลักของ iPad ไม่สามารถเลือก USB output แยกตัวจากหน้าเว็บได้</div>
+</div>
+<div class="card">
+<h2>2. โหลด Stem เพลง</h2><div class="small">เลือกไฟล์เสียงแยกจาก PC ได้ เช่น WAV / MP3 / M4A หากมี stem ใดไม่ใช้ให้เว้นว่างไว้</div>
+<div class="grid">
+<div><label>Vocals</label><input type="file" id="vocals" accept="audio/*"></div>
+<div><label>Drums</label><input type="file" id="drums" accept="audio/*"></div>
+<div><label>Bass</label><input type="file" id="bass" accept="audio/*"></div>
+<div><label>Other</label><input type="file" id="otherStem" accept="audio/*"></div>
+</div><div id="loadStatus" class="status" style="margin-top:12px">ยังไม่ได้โหลดไฟล์เสียง</div>
+</div>
+<div class="card">
+<h2>3. ปรับระดับเสียงแต่ละ Stem</h2>
+<div id="stemControls"></div>
+</div>
+<div class="card">
+<h2>4. Click และ Count-in</h2>
+<div class="grid">
+<div><label>Tempo (BPM)</label><input id="bpm" type="number" min="40" max="240" value="120"></div>
+<div><label>Count-in (จำนวนห้อง)</label><select id="bars"><option value="1">1 ห้อง</option><option value="2" selected>2 ห้อง</option><option value="4">4 ห้อง</option></select></div>
+</div>
+<div class="track"><strong>Click Volume</strong><input id="clickVol" type="range" min="0" max="1" step=".01" value=".65"><span id="clickPct" class="pct">65%</span></div>
+<div class="track"><strong>Count-in Volume</strong><input id="countVol" type="range" min="0" max="1" step=".01" value=".65"><span id="countPct" class="pct">65%</span></div>
+<label class="row"><input id="clickOn" type="checkbox" checked style="width:auto"> เปิด Click ระหว่างเพลง</label>
+<label class="row"><input id="countOn" type="checkbox" checked style="width:auto"> เปิด Count-in ก่อนเพลง</label>
+</div>
+<div class="card">
+<h2>5. การส่งสัญญาณเสียง</h2>
+<div class="status"><b>Output 1 · Backing</b> — รวม Vocals / Drums / Bass / Other แล้วส่งออกช่องซ้าย (L)<br><br><b>Output 2 · Cue</b> — รวม Click + Count-in ส่งออกช่องขวา (R)<br><br><span class="warn">หมายเหตุ: นี่คือการแยกสัญญาณซ้าย/ขวาของ USB stereo output ไม่ใช่การเลือกอุปกรณ์ USB สองตัวแยกกัน และต้องตรวจสอบการต่อช่อง L/R ของ interface จริง</span></div>
+<div class="row" style="margin-top:14px"><button id="play">▶ เล่นเพลง</button><button id="pause" class="secondary" disabled>พัก</button><button id="stop" class="stop" disabled>หยุด</button></div>
+<div id="playStatus" class="status" style="margin-top:12px">พร้อมใช้งาน · โหลดไฟล์เพลงก่อนเริ่มเล่น</div>
+</div>
+<div class="card">
+<h2>6. โหมดสำรอง FM10 / XTONE</h2>
+<div class="small">ทั้งสองรุ่นใช้เป็นอุปกรณ์เสียงหลักของ iPad ได้ตามที่ทดสอบแล้ว หาก XTONE มีปัญหา ให้เลือก FM10 ในรายการด้านบนและต่อ FM10 เป็นอุปกรณ์หลัก จากนั้นเปิดหน้านี้ใหม่หรือกดตรวจสอบ Safari อีกครั้ง การเลือกในรายการนี้ใช้บันทึกว่าเรากำลังทดสอบอุปกรณ์รุ่นใดเท่านั้น ไม่ได้สั่ง Safari เปลี่ยน output device โดยตรง</div>
+</div>
+<div class="small">V1 เป็น playback/routing prototype สำหรับทดสอบแนวคิด 2-channel เท่านั้น ยังไม่ใช่ระบบจัดทำ Song Pack, ไม่เปลี่ยน tempo ของไฟล์ stem และยังไม่ยืนยันการทำงานบน iPad จนกว่าจะทดลองกับอุปกรณ์จริง</div>
+<script>
+const names={vocals:'Vocals',drums:'Drums',bass:'Bass',otherStem:'Other'};
+const files={},buffers={},gains={};let ctx=null,master=null,backBus=null,cueBus=null,clickGain=null,countGain=null,sources=[],playing=false,pausedAt=0,startAt=0,duration=0,raf=null,clickTimer=null;
+const $=id=>document.getElementById(id);
+function setStatus(id,msg){$(id).textContent=msg}
+function makeControls(){ $('stemControls').innerHTML=Object.entries(names).map(([id,n])=>'<div class="track"><strong>'+n+'</strong><input type="range" min="0" max="1.5" step=".01" value="1" id="gain_'+id+'"><span class="pct" id="pct_'+id+'">100%</span></div>').join('');Object.keys(names).forEach(id=>{$('gain_'+id).addEventListener('input',e=>{const v=+e.target.value;$('pct_'+id).textContent=Math.round(v*100)+'%';if(gains[id])gains[id].gain.setTargetAtTime(v,ctx.currentTime,.015)})})}
+makeControls();
+async function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);backBus=ctx.createGain();cueBus=ctx.createGain();backBus.connect(ctx.destination);cueBus.connect(ctx.destination);clickGain=ctx.createGain();countGain=ctx.createGain();clickGain.connect(cueBus);countGain.connect(cueBus);applyCueGains()}if(ctx.state!=='running')await ctx.resume();return ctx}
+function applyCueGains(){if(!ctx)return;clickGain.gain.setTargetAtTime(+$('clickVol').value,ctx.currentTime,.01);countGain.gain.setTargetAtTime(+$('countVol').value,ctx.currentTime,.01)}
+['clickVol','countVol'].forEach((id,i)=>$(id).addEventListener('input',e=>{$(i?'countPct':'clickPct').textContent=Math.round(+e.target.value*100)+'%';applyCueGains()}));
+async function loadFile(id,file){if(!file)return;await audio();const data=await file.arrayBuffer();buffers[id]=await ctx.decodeAudioData(data);files[id]=file.name;setStatus('loadStatus',Object.keys(buffers).length+' stem พร้อม: '+Object.entries(files).map(([k,v])=>names[k]+'='+v).join(' · '));}
+Object.keys(names).forEach(id=>$(id).addEventListener('change',e=>{if(e.target.files[0])loadFile(id,e.target.files[0]).catch(err=>setStatus('loadStatus','อ่านไฟล์ไม่สำเร็จ: '+err.message))}));
+function stopSources(){sources.forEach(s=>{try{s.stop()}catch(e){}try{s.disconnect()}catch(e){}});sources=[];if(clickTimer)clearTimeout(clickTimer);clickTimer=null}
+function clickAt(t,accent=false){if(!ctx)return;const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=accent?1500:1000;g.gain.setValueAtTime(0, t);g.gain.linearRampToValueAtTime(.8,t+.002);g.gain.exponentialRampToValueAtTime(.001,t+.045);o.connect(g);g.connect(clickGain);o.start(t);o.stop(t+.05);sources.push(o)}
+function scheduleClick(from,until){const bpm=Math.max(40,Math.min(240,+$('bpm').value||120)),beat=60/bpm;let n=Math.max(0,Math.floor(from/beat));const tick=()=>{if(!playing)return;const elapsed=ctx.currentTime-startAt+pausedAt;while(n*beat<elapsed+.12&&n*beat<until){if($('clickOn').checked)clickAt(startAt+n*beat-pausedAt,n%4===0);n++}if(elapsed<until)clickTimer=setTimeout(tick,25)};tick()}
+async function begin(offset=0){await audio();stopSources();const now=ctx.currentTime+.08;startAt=now;pausedAt=offset;playing=true;
+Object.keys(buffers).forEach(id=>{const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=buffers[id];g.gain.value=+$('gain_'+id).value;src.connect(g);g.connect(backBus);src.start(now,Math.min(offset,src.buffer.duration));sources.push(src);gains[id]=g});
+duration=Math.max(0,...Object.values(buffers).map(b=>b.duration));if(offset===0&&$('countOn').checked){const bpm=Math.max(40,Math.min(240,+$('bpm').value||120)),beats=+$('bars').value*4;for(let i=0;i<beats;i++)if(i*60/bpm<8)clickAt(now+i*60/bpm,i%4===0);startAt+=beats*60/bpm}
+scheduleClick(0,duration);$('play').disabled=true;$('pause').disabled=false;$('stop').disabled=false;setStatus('playStatus','กำลังเล่น · Backing ออก L / Click + Count-in ออก R')}
+$('play').onclick=async()=>{if(!Object.keys(buffers).length){setStatus('playStatus','กรุณาเลือกไฟล์ Stem อย่างน้อย 1 ไฟล์ก่อน');return}try{await begin(0)}catch(e){setStatus('playStatus','เริ่มเล่นไม่ได้: '+e.message)}};
+$('pause').onclick=()=>{if(!playing)return;pausedAt=Math.max(0,ctx.currentTime-startAt+pausedAt);playing=false;stopSources();$('play').disabled=false;$('pause').disabled=true;setStatus('playStatus','พักเพลง · กดเล่นเพื่อเล่นต่อ')};
+$('stop').onclick=()=>{playing=false;stopSources();pausedAt=0;$('play').disabled=false;$('pause').disabled=true;$('stop').disabled=true;setStatus('playStatus','หยุดแล้ว')};
+$('check').onclick=async()=>{try{await audio();const d=ctx.destination;setStatus('deviceInfo','เลือกโปรไฟล์: '+$('device').selectedOptions[0].text+'\nAudioContext: '+ctx.state+'\nSample rate: '+ctx.sampleRate+' Hz\nDestination channels: '+d.channelCount+' / max '+d.maxChannelCount+'\nsetSinkId(): '+(typeof d.setSinkId==='function'?'มี':'ไม่มี')+'\n\nSafari จะใช้อุปกรณ์เสียงหลักที่ iPadOS เลือกให้เท่านั้น');}catch(e){setStatus('deviceInfo','ตรวจสอบไม่ได้: '+e.message)}};
+</script></body></html>
