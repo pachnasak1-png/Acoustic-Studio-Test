@@ -1,0 +1,128 @@
+from __future__ import annotations
+import json, os, re, shutil, subprocess, sys, threading, time, uuid, wave, zipfile
+from pathlib import Path
+from typing import Any
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.responses import HTMLResponse, FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+ROOT = Path(__file__).resolve().parent
+WORK = ROOT / "workspace"
+WORK.mkdir(exist_ok=True)
+JOBS: dict[str, dict[str, Any]] = {}
+LOCK = threading.Lock()
+app = FastAPI(title="StageMix AI Studio PC")
+app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets") if (ROOT / "assets").exists() else None
+
+def safe_name(s: str) -> str:
+    s = re.sub(r"[^A-Za-z0-9ก-๙ _.-]", "_", s).strip(" ._")
+    return (s[:70] or "song")
+
+def wav_info(p: Path):
+    with wave.open(str(p), "rb") as w:
+        return {"duration": round(w.getnframes()/w.getframerate(), 6), "sampleRate": w.getframerate(),
+                "channels": w.getnchannels(), "frames": w.getnframes()}
+
+def run_separation(job_id: str, source: Path, workdir: Path):
+    try:
+        with LOCK: JOBS[job_id].update(state="running", progress="กำลังตรวจสอบ AI runtime และเตรียมแยกเสียง…")
+        import torch
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        with LOCK: JOBS[job_id].update(device=device, progress=f"กำลังแยก 4 Stem ด้วย Demucs HTDemucs ({device.upper()}) — อาจใช้เวลาหลายนาที")
+        cmd = [sys.executable, "-m", "demucs", "-n", "htdemucs", "--device", device, "--out", str(workdir / "separated"), str(source)]
+        proc = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT))
+        if proc.returncode:
+            raise RuntimeError((proc.stderr or proc.stdout or "Demucs failed")[-5000:])
+        candidates = list((workdir / "separated").glob("htdemucs/*"))
+        if not candidates:
+            raise RuntimeError("Demucs ไม่พบโฟลเดอร์ผลลัพธ์")
+        outdir = max(candidates, key=lambda p: p.stat().st_mtime)
+        stems = {}
+        for key in ("vocals", "drums", "bass", "other"):
+            p = outdir / f"{key}.wav"
+            if not p.exists(): raise RuntimeError(f"Demucs ไม่ได้สร้างไฟล์ {key}.wav")
+            stems[key] = str(p)
+        infos = {k: wav_info(Path(v)) for k,v in stems.items()}
+        with LOCK:
+            JOBS[job_id].update(state="done", progress="แยก Stem เสร็จแล้ว กรุณาฟังตรวจสอบทั้ง 4 แทร็ก", stems=stems, infos=infos, device=device, error="")
+    except Exception as e:
+        with LOCK: JOBS[job_id].update(state="error", error=str(e), progress="การแยกเสียงไม่สำเร็จ")
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return (ROOT / "index.html").read_text(encoding="utf-8")
+
+@app.get("/api/health")
+def health():
+    try:
+        import torch
+        return {"ok": True, "torch": torch.__version__, "cuda": torch.cuda.is_available(),
+                "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+@app.post("/api/separate")
+async def separate(file: UploadFile = File(...)):
+    if not file.filename: raise HTTPException(400, "กรุณาเลือกไฟล์เพลง")
+    ext = Path(file.filename).suffix.lower()
+    if ext not in {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aiff", ".aif"}:
+        raise HTTPException(400, "รองรับ WAV, MP3, FLAC, M4A, OGG และ AIFF")
+    job_id = uuid.uuid4().hex[:12]
+    folder = WORK / job_id
+    folder.mkdir(parents=True, exist_ok=True)
+    source = folder / ("source" + ext)
+    size = 0
+    with source.open("wb") as out:
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk: break
+            size += len(chunk)
+            if size > 500 * 1024 * 1024:
+                shutil.rmtree(folder, ignore_errors=True)
+                raise HTTPException(413, "ไฟล์ใหญ่เกิน 500 MB")
+            out.write(chunk)
+    with LOCK: JOBS[job_id] = {"state":"queued","progress":"เข้าคิวแล้ว","source":str(source),"folder":str(folder),"filename":file.filename}
+    threading.Thread(target=run_separation, args=(job_id,source,folder), daemon=True).start()
+    return {"jobId":job_id}
+
+@app.get("/api/jobs/{job_id}")
+def job_status(job_id: str):
+    with LOCK: j = JOBS.get(job_id)
+    if not j: raise HTTPException(404,"ไม่พบงาน")
+    return {k:v for k,v in j.items() if k not in {"source","folder","stems"}}
+
+@app.get("/api/jobs/{job_id}/stem/{stem}")
+def get_stem(job_id: str, stem: str):
+    with LOCK: j = JOBS.get(job_id)
+    if not j or j.get("state") != "done" or stem not in j.get("stems",{}): raise HTTPException(404,"ไม่พบ Stem")
+    return FileResponse(j["stems"][stem], media_type="audio/wav", filename=f"{stem}.wav")
+
+@app.post("/api/jobs/{job_id}/export")
+def export_pack(job_id: str, data: dict):
+    with LOCK: j = JOBS.get(job_id)
+    if not j or j.get("state") != "done": raise HTTPException(400,"งานแยกเสียงยังไม่เสร็จ")
+    title = safe_name(str(data.get("title") or "เพลงใหม่"))
+    def number(k, default, lo, hi):
+        try: v=float(data.get(k,default))
+        except: raise HTTPException(400,f"{k} ไม่ถูกต้อง")
+        if not lo <= v <= hi: raise HTTPException(400,f"{k} ต้องอยู่ระหว่าง {lo}–{hi}")
+        return v
+    base = number("baseBpm",120,40,300); play = number("playBpm",base,40,300)
+    meter = int(data.get("meter",4)); bars=int(data.get("bars",2))
+    if meter not in (3,4) or bars not in (1,2,4): raise HTTPException(400,"Meter หรือ Count-in ไม่รองรับ")
+    gains = data.get("gains",{})
+    manifest = {"format":"StageMixAI","version":1,"title":title,"baseBpm":base,"playBpm":play,
+        "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),
+        "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),"stems":{}}
+    out = Path(j["folder"]) / (title + ".stagemix")
+    with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_STORED) as z:
+        for key in ("vocals","drums","bass","other"):
+            src=Path(j["stems"][key]); info=j["infos"][key]
+            try: gain=float(gains.get(key,1))
+            except: gain=1
+            if not 0 <= gain <= 1.5: raise HTTPException(400,f"Gain {key} ไม่ถูกต้อง")
+            arc=f"stems/{key}.audio"
+            z.write(src,arc)
+            manifest["stems"][key]={"path":arc,"filename":f"{key}.wav","gain":gain,**info}
+        z.writestr("manifest.json",json.dumps(manifest,ensure_ascii=False,separators=(",",":")))
+    return FileResponse(out, media_type="application/zip", filename=title+".stagemix")
