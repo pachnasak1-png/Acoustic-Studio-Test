@@ -39,6 +39,18 @@ def cleanup_old_jobs():
 # one day so a just-exported pack can be downloaded again, then reclaim the space.
 cleanup_old_jobs()
 
+def cleanup_scheduler():
+    """Reclaim expired workspace folders periodically while the server is running."""
+    while True:
+        time.sleep(60 * 60)
+        try:
+            cleanup_old_jobs()
+        except Exception:
+            # Cleanup must never stop the API or an active separation worker.
+            continue
+
+threading.Thread(target=cleanup_scheduler, name="stagemix-workspace-cleanup", daemon=True).start()
+
 def safe_name(s: str) -> str:
     s = re.sub(r"[^A-Za-z0-9ก-๙ _.-]", "_", s).strip(" ._")
     return (s[:70] or "song")
