@@ -12,8 +12,32 @@ WORK = ROOT / "workspace"
 WORK.mkdir(exist_ok=True)
 JOBS: dict[str, dict[str, Any]] = {}
 LOCK = threading.Lock()
+JOB_RETENTION_SECONDS = 24 * 60 * 60
+MIN_FREE_DISK_BYTES = 1024 * 1024 * 1024
 app = FastAPI(title="StageMix AI Studio PC")
 app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets") if (ROOT / "assets").exists() else None
+
+def cleanup_old_jobs():
+    """Remove expired job folders; never touch a job still active in this process."""
+    cutoff = time.time() - JOB_RETENTION_SECONDS
+    with LOCK:
+        active_ids = {job_id for job_id, job in JOBS.items()
+                      if job.get("state") in {"uploading", "queued", "running"}}
+    for folder in WORK.iterdir():
+        if not folder.is_dir() or not re.fullmatch(r"[0-9a-f]{12}", folder.name):
+            continue
+        try:
+            if folder.stat().st_mtime >= cutoff or folder.name in active_ids:
+                continue
+            shutil.rmtree(folder, ignore_errors=True)
+            with LOCK:
+                JOBS.pop(folder.name, None)
+        except OSError:
+            continue
+
+# After a server restart no in-memory job can be resumed. Keep recent work for
+# one day so a just-exported pack can be downloaded again, then reclaim the space.
+cleanup_old_jobs()
 
 def safe_name(s: str) -> str:
     s = re.sub(r"[^A-Za-z0-9ก-๙ _.-]", "_", s).strip(" ._")
@@ -90,21 +114,35 @@ async def separate(file: UploadFile = File(...)):
     ext = Path(file.filename).suffix.lower()
     if ext not in {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aiff", ".aif"}:
         raise HTTPException(400, "รองรับ WAV, MP3, FLAC, M4A, OGG และ AIFF")
+    cleanup_old_jobs()
+    free_bytes = shutil.disk_usage(WORK).free
+    if free_bytes < MIN_FREE_DISK_BYTES:
+        raise HTTPException(507, "พื้นที่ไดรฟ์เหลือน้อยกว่า 1 GB กรุณาเพิ่มพื้นที่ก่อนเริ่มแยกเสียง")
     job_id = uuid.uuid4().hex[:12]
     folder = WORK / job_id
-    folder.mkdir(parents=True, exist_ok=True)
     source = folder / ("source" + ext)
+    with LOCK:
+        if any(job.get("state") in {"uploading", "queued", "running"}
+               for job in JOBS.values()):
+            raise HTTPException(409, "มีงานแยกเสียงกำลังทำงานอยู่ กรุณารอให้งานปัจจุบันเสร็จก่อน")
+        JOBS[job_id] = {"state":"uploading","progress":"กำลังรับไฟล์เพลง","source":str(source),"folder":str(folder),"filename":file.filename}
+    folder.mkdir(parents=True, exist_ok=True)
     size = 0
-    with source.open("wb") as out:
-        while True:
-            chunk = await file.read(1024 * 1024)
-            if not chunk: break
-            size += len(chunk)
-            if size > 500 * 1024 * 1024:
-                shutil.rmtree(folder, ignore_errors=True)
-                raise HTTPException(413, "ไฟล์ใหญ่เกิน 500 MB")
-            out.write(chunk)
-    with LOCK: JOBS[job_id] = {"state":"queued","progress":"เข้าคิวแล้ว","source":str(source),"folder":str(folder),"filename":file.filename}
+    try:
+        with source.open("wb") as out:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk: break
+                size += len(chunk)
+                if size > 500 * 1024 * 1024:
+                    raise HTTPException(413, "ไฟล์ใหญ่เกิน 500 MB")
+                out.write(chunk)
+    except Exception:
+        shutil.rmtree(folder, ignore_errors=True)
+        with LOCK: JOBS.pop(job_id, None)
+        raise
+    with LOCK:
+        JOBS[job_id].update(state="queued", progress="เข้าคิวแล้ว")
     threading.Thread(target=run_separation, args=(job_id,source,folder), daemon=True).start()
     return {"jobId":job_id}
 
