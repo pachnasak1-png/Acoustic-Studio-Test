@@ -1,0 +1,62 @@
+name: Build SoundTouch AudioWorklet vendor bundle
+on:
+  push:
+    branches:
+      - stagemix-ai-analysis-countin-v1
+    paths:
+      - ".github/workflows/build-soundtouch.yml"
+      - "stagemix-ai-live-stream-v1/**"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout StageMix
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Checkout SoundTouchJS source
+        uses: actions/checkout@v4
+        with:
+          repository: cutterbl/SoundTouchJS
+          ref: d9e39a7ddcf74c7a145bbba45856f30068c82b79
+          path: soundtouch-source
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10 --activate
+      - name: Install and build AudioWorklet
+        working-directory: soundtouch-source
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm nx build audio-worklet
+      - name: Vendor browser modules and license
+        run: |
+          mkdir -p stagemix-ai-live-stream-v1/vendor/soundtouch
+          cp -R soundtouch-source/packages/audio-worklet/.dist/. stagemix-ai-live-stream-v1/vendor/soundtouch/
+          cp soundtouch-source/packages/audio-worklet/LICENSE stagemix-ai-live-stream-v1/vendor/soundtouch/LICENSE
+          cp soundtouch-source/LICENSE stagemix-ai-live-stream-v1/vendor/soundtouch/MPL-2.0.txt
+          cat > stagemix-ai-live-stream-v1/vendor/soundtouch/NOTICE.txt <<'EOF'
+          StageMix AI Live vendors @soundtouchjs/audio-worklet 2.1.1 and its bundled processor.
+          Upstream: https://github.com/cutterbl/SoundTouchJS
+          Pinned source commit: d9e39a7ddcf74c7a145bbba45856f30068c82b79
+          License: Mozilla Public License 2.0 (MPL-2.0). See LICENSE and MPL-2.0.txt.
+          EOF
+      - name: Commit generated vendor files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stagemix-ai-live-stream-v1/vendor/soundtouch
+          if git diff --cached --quiet; then
+            echo "Vendor bundle is already current."
+          else
+            git commit -m "Vendor SoundTouch AudioWorklet for pitch-preserving tempo"
+            git push
+          fi
