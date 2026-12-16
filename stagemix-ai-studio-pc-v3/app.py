@@ -189,6 +189,8 @@ def export_pack(job_id: str, data: dict):
         marker_id = str(item.get("id") or f"section-{i+1}")[:80]
         if marker_id in seen_ids or not label or start_time < 0 or start_time > max(j["infos"][k]["duration"] for k in ("vocals","drums","bass","other")) or count_bars not in (0,1,2,4):
             raise HTTPException(400, "ชื่อ, เวลา, ID หรือจำนวนห้อง Count In ของ Marker ไม่ถูกต้อง")
+        if i == 0 and count_bars:
+            raise HTTPException(400, "Count In ก่อนเริ่มเพลงให้ตั้งจากค่า Count-in หลัก ไม่ใช่ Section Marker")
         if analysis and (start_beat < 0 or start_beat >= len(analysis["beatTimes"])):
             raise HTTPException(400, "Marker ทุกจุดต้องผูกกับ Beat Grid ที่วิเคราะห์ได้")
         if not analysis and i > 0 and start_beat < 0:
