@@ -1,6 +1,5 @@
 from __future__ import annotations
 from pathlib import Path
-import numpy as np
 
 LABELS = ["Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Solo", "Outro"]
 
@@ -11,6 +10,7 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     infer musical roles (verse/chorus/solo) for every mixed recording.
     """
     import librosa
+    import numpy as np
 
     y, sr = librosa.load(path, sr=22050, mono=True)
     if y.size < sr * 8:
