@@ -70,12 +70,10 @@ async function ensureAudio(){
   soundtouchNodes[id]=new SoundTouchNode({context:ctx});
   gains[id]=ctx.createGain();gains[id].gain.value=muted[id]?0:+$('v_'+id).value;
   audioEls[id].preservesPitch=false;
-  mediaNodes[id].connect(soundtouchNodes[id]);soundtouchNodes[id].connect(gains[id]);gains[id].connect(ctx.destination);
-  // The existing stereo router is used below; keep backing on left and click on right.
-  gains[id].disconnect();gains[id].connect(back);
+  mediaNodes[id].connect(soundtouchNodes[id]);soundtouchNodes[id].connect(gains[id]);gains[id].connect(back);
  }
 }
-async function prepare(parsed){releaseAudio();manifest=parsed.m;const stems=parsed.stems;duration=0;const packBpm=Number(manifest.baseBpm);if(Number.isFinite(packBpm)&&packBpm>=40&&packBpm<=240)$('bpm').value=String(packBpm);
+async function prepare(parsed){releaseAudio();manifest=parsed.m;workletReady=false;const stems=parsed.stems;duration=0;const packBpm=Number(manifest.baseBpm);if(Number.isFinite(packBpm)&&packBpm>=40&&packBpm<=240)$('bpm').value=String(packBpm);
  for(const id of ids){if(!stems[id])continue;const url=URL.createObjectURL(stems[id]);objectUrls.push(url);const a=new Audio();a.preload='metadata';a.playsInline=true;a.src=url;audioEls[id]=a;const meta=manifest.stems[id];duration=Math.max(duration,Number(meta.duration)||0);const g=Math.max(0,Math.min(3,Number(meta.gain)||1));$('v_'+id).value=g;$('p_'+id).textContent=Math.round(g*100)+'%';muted[id]=false;$('m_'+id).textContent='Mute';$('m_'+id).classList.remove('on')}
  const ready=Object.values(audioEls).map(a=>new Promise(resolve=>{if(a.readyState>=1)return resolve();const done=()=>resolve();a.addEventListener('loadedmetadata',done,{once:true});a.addEventListener('error',done,{once:true});setTimeout(done,12000)}));await Promise.all(ready);
  const first=audioEls[ids.find(id=>audioEls[id])];if(first&&Number.isFinite(first.duration))duration=Math.max(duration,first.duration);
