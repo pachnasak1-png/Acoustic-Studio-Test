@@ -37,7 +37,7 @@ function renderMarkers(){
   const time=document.createElement("input");time.type="number";time.step=".01";time.min="0";time.value=m.startTime;time.style.width="110px";
   const count=document.createElement("select");count.style.width="105px";[0,1,2,4].forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n===0?"ไม่ Count In":n+" ห้อง";count.append(o)});count.value=m.countInBars??2;
   label.onchange=()=>m.label=label.value;
-  time.onchange=()=>{m.startTime=Math.max(0,Number(time.value)||0);m.startBeat=null};
+  time.onchange=()=>{m.startTime=Math.max(0,Number(time.value)||0);const beats=analysis&&analysis.beatTimes||[];if(beats.length){let best=0;for(let k=1;k<beats.length;k++)if(Math.abs(beats[k]-m.startTime)<Math.abs(beats[best]-m.startTime))best=k;m.startBeat=best;m.startBar=Math.floor(best/(analysis.meter||4))+1}else m.startBeat=null};
   count.onchange=()=>m.countInBars=Number(count.value);
   const cap=document.createElement("span");cap.className="small";cap.textContent=i===0?"เริ่มเพลง":"จุดเริ่มท่อน · Count In ก่อนเข้า";
   row.append(label,time,count,cap);box.append(row);
