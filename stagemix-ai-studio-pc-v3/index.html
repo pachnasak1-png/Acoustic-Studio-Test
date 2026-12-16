@@ -53,8 +53,13 @@ button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
 .timeline-lane{position:relative;min-width:1000px;background:repeating-linear-gradient(90deg,transparent 0,transparent 33px,#26344d 34px),#101a2d;border:1px solid #31415e;border-radius:8px}
 .timeline-ruler{height:28px;position:absolute;inset:0 0 auto;border-bottom:1px solid #41516b}
 .timeline-tick{position:absolute;top:0;height:28px;border-left:1px solid #60718d;padding:3px 4px;color:#aebdd4;font-size:10px}
-.timeline-track{position:absolute;left:0;right:0;top:29px;height:85px;background:linear-gradient(180deg,transparent 49%,#263650 50%,transparent 51%)}
-.timeline-marker{position:absolute;top:42px;transform:translateX(-50%);max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 10px;background:#126b88;border:2px solid #72d7f6;border-radius:7px;font-size:11px;cursor:ew-resize;touch-action:none;z-index:2}
+.timeline-track{position:absolute;left:0;right:0;height:39px;border-bottom:1px solid #2b3a54;background:linear-gradient(180deg,transparent 49%,#263650 50%,transparent 51%)}
+.timeline-track-label{position:absolute;left:8px;top:11px;font-size:10px;letter-spacing:.04em;color:#8194b1;pointer-events:none}
+.timeline-gridline{position:absolute;top:28px;bottom:0;border-left:1px solid #3a4b68;pointer-events:none;z-index:1}
+.timeline-gridline.major{border-left:2px solid #657c9f}
+.timeline-countin{position:absolute;top:31px;bottom:3px;background:repeating-linear-gradient(135deg,#a8792b22,#a8792b22 5px,#a8792b08 5px,#a8792b08 10px);border-left:1px dashed #d8a64b;border-right:1px dashed #d8a64b;pointer-events:none;z-index:1}
+.timeline-marker{position:absolute;top:32px;height:30px;transform:translateX(-50%);max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 9px;background:#126b88;border:2px solid #72d7f6;border-radius:7px;font-size:11px;cursor:ew-resize;touch-action:none;z-index:3}
+.timeline-marker:after{content:"";position:absolute;left:50%;top:100%;height:150px;border-left:1px dashed #72d7f6;pointer-events:none}
 .timeline-marker.first{background:#684b9c;border-color:#c8a9ff}
 #addMarker{margin-top:10px}
 #export{min-width:220px;padding:13px 18px}
@@ -96,13 +101,13 @@ function ensureTimeline(){
 function renderTimeline(){
  ensureTimeline();const lane=$("timelineLane");lane.innerHTML="";
  const dur=Math.max(1,Number(analysis&&analysis.duration)||1),beats=analysis&&analysis.beatTimes||[],meter=Number(analysis&&analysis.meter)||Number($("meter").value)||4,width=Math.max(1000,Math.ceil(dur*34));
- lane.style.width=width+"px";lane.style.height="116px";
+ lane.style.width=width+"px";lane.style.height="204px";
  const ruler=document.createElement("div");ruler.className="timeline-ruler";
  const step=beats.length?Math.max(1,meter):1;
  for(let i=0;i<beats.length;i+=step){const tick=document.createElement("span");tick.className="timeline-tick";tick.style.left=(beats[i]/dur*100)+"%";tick.textContent=""+(Math.floor(i/meter)+1);ruler.append(tick)}
- lane.append(ruler);const track=document.createElement("div");track.className="timeline-track";lane.append(track);
- sections.forEach((m,i)=>{const marker=document.createElement("button");marker.type="button";marker.className="timeline-marker"+(i===0?" first":"");marker.textContent=(m.label||"ท่อน "+(i+1))+" · "+Number(m.startTime||0).toFixed(1)+"s";marker.style.left=(Math.max(0,Math.min(100,Number(m.startTime||0)/dur*100)))+"%";marker.title="ลากเพื่อย้ายตำแหน่ง · Snap ตามห้องเพลง";
- marker.onpointerdown=e=>{e.preventDefault();marker.setPointerCapture(e.pointerId);const move=ev=>{const rect=lane.getBoundingClientRect(),x=Math.max(0,Math.min(width,ev.clientX-rect.left)),target=x/width*dur;if(beats.length){let nearest=0;for(let k=1;k<beats.length;k++)if(Math.abs(beats[k]-target)<Math.abs(beats[nearest]-target))nearest=k;const bi=Math.max(0,Math.min(beats.length-1,Math.round(nearest/meter)*meter));m.startBeat=bi;m.startBar=Math.floor(bi/meter)+1;m.startTime=beats[bi]}else m.startTime=target;marker.style.left=(m.startTime/dur*100)+"%";marker.textContent=(m.label||"ท่อน "+(i+1))+" · "+m.startTime.toFixed(1)+"s"};
+ lane.append(ruler);for(let i=0;i<beats.length;i+=meter){const line=document.createElement("span");line.className="timeline-gridline major";line.style.left=(beats[i]/dur*100)+"%";lane.append(line)}const trackNames=["VOCALS","DRUMS","BASS","OTHER"];trackNames.forEach((name,i)=>{const track=document.createElement("div");track.className="timeline-track";track.style.top=(31+i*42)+"px";const label=document.createElement("span");label.className="timeline-track-label";label.textContent=name;track.append(label);lane.append(track)});
+ sections.forEach((m,i)=>{const bars=Number(m.countInBars)||0,preBeat=Number(m.startBeat)-bars*meter;if(i>0&&bars>0&&preBeat>=0&&beats[preBeat]!=null){const cue=document.createElement("div");cue.className="timeline-countin";cue.style.left=(beats[preBeat]/dur*100)+"%";cue.style.width=((Number(m.startTime)-beats[preBeat])/dur*100)+"%";lane.append(cue)}const marker=document.createElement("button");marker.type="button";marker.className="timeline-marker"+(i===0?" first":"");marker.textContent=(m.label||"ท่อน "+(i+1))+" · "+Number(m.startTime||0).toFixed(1)+"s";marker.style.left=(Math.max(0,Math.min(100,Number(m.startTime||0)/dur*100)))+"%";marker.title="ลากเพื่อย้ายตำแหน่ง · Snap ตามห้องเพลง";
+ marker.onpointerdown=e=>{e.preventDefault();marker.setPointerCapture(e.pointerId);const move=ev=>{const rect=lane.getBoundingClientRect(),x=Math.max(0,Math.min(width,ev.clientX-rect.left+lane.parentElement.scrollLeft)),target=x/width*dur;if(beats.length){let nearest=0;for(let k=1;k<beats.length;k++)if(Math.abs(beats[k]-target)<Math.abs(beats[nearest]-target))nearest=k;const bi=Math.max(0,Math.min(beats.length-1,Math.round(nearest/meter)*meter));m.startBeat=bi;m.startBar=Math.floor(bi/meter)+1;m.startTime=beats[bi]}else m.startTime=target;marker.style.left=(m.startTime/dur*100)+"%";marker.textContent=(m.label||"ท่อน "+(i+1))+" · "+m.startTime.toFixed(1)+"s"};
  const up=()=>{marker.removeEventListener("pointermove",move);marker.removeEventListener("pointerup",up);marker.removeEventListener("pointercancel",up);sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((x,j)=>x.endTime=j+1<sections.length?sections[j+1].startTime:dur);renderMarkers()};marker.addEventListener("pointermove",move);marker.addEventListener("pointerup",up);marker.addEventListener("pointercancel",up)};lane.append(marker)});
 }
 function renderMarkers(){
