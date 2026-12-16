@@ -38,17 +38,28 @@ async function parsePack(file){
   entries[name]={name,crc,size,off};p+=46+nl+el+cl;
  }
  if(p!==cdSize||!entries['manifest.json'])throw Error('ไม่พบ Manifest หรือรายการ ZIP ไม่ครบ');
- const me=entries['manifest.json'],mhead=await read(file,me.off,me.off+30),mh=new DataView(mhead),mnl=u16(mh,26),mel=u16(mh,28),mstart=me.off+30+mnl+mel;
+ const me=entries['manifest.json'];
+ if(me.size>256*1024)throw Error('Manifest ใหญ่เกินขนาดที่รองรับ');
+ const mhead=await read(file,me.off,me.off+30),mh=new DataView(mhead),mnl=u16(mh,26),mel=u16(mh,28),mstart=me.off+30+mnl+mel;
  if(u32(mh,14)!==me.crc||u32(mh,18)!==me.size||u32(mh,22)!==me.size)throw Error('Manifest Local Header ไม่ตรงกับ Central Directory');const manifestBytes=await read(file,mstart,mstart+me.size);if(await crc32Blob(file,mstart,me.size)!==me.crc)throw Error('Manifest CRC ไม่ถูกต้อง');const m=JSON.parse(new TextDecoder().decode(manifestBytes));
- if(m.format!=='StageMixAI'||m.version!==1||!m.stems)throw Error('ไม่รองรับ Song Pack นี้');
+ if(m.format!=='StageMixAI'||m.version!==1||!m.stems||typeof m.stems!=='object')throw Error('ไม่รองรับ Song Pack นี้');
+ for(const id of ids){if(!m.stems[id])throw Error('Song Pack ต้องมี Stem ครบทั้ง 4 แทร็ก: '+names[id]);}
  const stems={};
- for(const id of ids){const meta=m.stems[id];if(!meta)continue;const entry=entries[meta.path];if(!entry||!entry.size)throw Error('ไม่พบไฟล์ '+id);
+ for(const id of ids){const meta=m.stems[id],expectedPath='stems/'+id+'.audio';if(meta.path!==expectedPath)throw Error('ตำแหน่งไฟล์ '+id+' ไม่ตรงกับมาตรฐาน Song Pack');const entry=entries[meta.path];if(!entry||!entry.size)throw Error('ไม่พบไฟล์ '+id);
   const hbuf=await read(file,entry.off,entry.off+30),h=new DataView(hbuf),nl=u16(h,26),el=u16(h,28),start=entry.off+30+nl+el,end=start+entry.size;
   if(u32(h,0)!==0x04034b50||u16(h,6)&1||u16(h,8)!==0||u32(h,14)!==entry.crc||u32(h,18)!==entry.size||u32(h,22)!==entry.size||end>cdOff)throw Error('Local Header หรือขอบเขตไฟล์ '+id+' ไม่ถูกต้อง');if(await crc32Blob(file,start,entry.size)!==entry.crc)throw Error('ข้อมูลเสียง '+id+' เสียหาย (CRC ไม่ตรง)');
   const localName=dec.decode(new Uint8Array(await read(file,entry.off+30,entry.off+30+nl)));if(localName!==meta.path)throw Error('ชื่อไฟล์ใน Local Header ไม่ตรงกับ Manifest: '+id);
+  if(entry.size<44)throw Error('ไฟล์เสียง '+id+' สั้นเกินไปหรือไม่ใช่ WAV');
+  const wh=new DataView(await read(file,start,start+44));
+  if(dec.decode(new Uint8Array(await read(file,start,start+4)))!=='RIFF'||dec.decode(new Uint8Array(await read(file,start+8,start+12)))!=='WAVE'||dec.decode(new Uint8Array(await read(file,start+12,start+16)))!=='fmt ')throw Error('ไฟล์ '+id+' ไม่ใช่ WAV RIFF ที่รองรับ');
+  const format=u16(wh,20),channels=u16(wh,22),sampleRate=u32(wh,24),bits=u16(wh,34);
+  if(![1,3,65534].includes(format)||channels<1||channels>2||sampleRate<8000||sampleRate>192000||![16,24,32].includes(bits))throw Error('รูปแบบ WAV ของ '+id+' ไม่รองรับ');
+  const frames=Number(meta.frames),metaRate=Number(meta.sampleRate),metaChannels=Number(meta.channels),metaDuration=Number(meta.duration);
+  if(!Number.isInteger(frames)||frames<=0||metaRate!==sampleRate||metaChannels!==channels||!Number.isFinite(metaDuration)||Math.abs(metaDuration-frames/sampleRate)>.02)throw Error('ข้อมูล Sample Rate / Channels / Duration ของ '+id+' ไม่ตรงกับไฟล์ WAV');
   stems[id]=file.slice(start,end,'audio/wav');
  }
- if(!Object.keys(stems).length)throw Error('ไม่พบ Stem ที่รองรับ');
+ const packDurations=ids.map(id=>Number(m.stems[id].duration));
+ if(packDurations.some(x=>!Number.isFinite(x)||x<=0)||Math.max(...packDurations)-Math.min(...packDurations)>.1)throw Error('ความยาว Stem ใน Manifest ไม่ตรงกันเกิน 0.1 วินาที');
  return {m,stems};
 }
 function setTempoControlsLocked(locked){['bpm','bpmDown','bpmUp'].forEach(id=>{if($(id))$(id).disabled=!!locked})}
