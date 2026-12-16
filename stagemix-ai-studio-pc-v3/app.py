@@ -180,7 +180,7 @@ def export_pack(job_id: str, data: dict):
             raise HTTPException(400, "Marker ต้องเรียงตามเวลาและ Beat จากน้อยไปมาก")
         if analysis and sections and count_bars:
             previous_beat = int(sections[-1]["startBeat"])
-            if start_beat - count_bars * int(analysis.get("meter", meter)) < previous_beat:
+            if start_beat - count_bars * int(analysis.get("meter", meter)) <= previous_beat:
                 raise HTTPException(400, f"Count In ของ Marker {label} ทับช่วงก่อนหน้า กรุณาลดจำนวนห้อง")
         seen_ids.add(marker_id)
         sections.append({
