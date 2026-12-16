@@ -49,5 +49,5 @@ $('play').onclick=async()=>{if(!Object.keys(decoded).length){status('playStatus'
 $('pause').onclick=()=>{if(!playing)return;paused=Math.max(0,ctx.currentTime-start+paused);stopSources();playing=false;$('play').disabled=false;$('pause').disabled=true;status('playStatus','พักอยู่ · กดเล่นเพื่อเล่นต่อ')};
 $('stop').onclick=()=>{stop();status('playStatus','หยุดแล้ว')};
 $('check').onclick=async()=>{try{await audio();const d=ctx.destination;status('deviceInfo','โปรไฟล์ทดสอบ: '+$('device').value+'\nAudioContext: '+ctx.state+'\nSample rate: '+ctx.sampleRate+' Hz\nDestination channels: '+d.channelCount+' / max '+d.maxChannelCount+'\nsetSinkId(): '+(typeof d.setSinkId==='function'?'มี':'ไม่มี')+'\nหมายเหตุ: รายการโปรไฟล์ไม่ใช่คำสั่งเลือก output ให้ Safari')}catch(e){status('deviceInfo','ตรวจสอบไม่สำเร็จ: '+e.message)}};
-renderLibrary();
+renderLibrary().then(restoreSetlist);
 </script></body></html>
