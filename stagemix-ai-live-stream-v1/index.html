@@ -142,7 +142,7 @@ function startSectionCountIns(){clearInterval(sectionTimer);sectionTimer=setInte
 },20)}
 async function runSectionCountIn(sec,targetTime,bars,meter){
  if(sectionTransitioning||!playing)return;
- sectionTransitioning=true;playing=false;setTempoControlsLocked(true);clearInterval(clickTimer);
+ sectionTransitioning=true;playing=false;setTempoControlsLocked(true);clearInterval(clickTimer);cancelScheduledClicks();
  const token=transportToken,rate=Math.max(.5,Math.min(2.5,playbackBpm/(Number(manifest.baseBpm)||playbackBpm))),list=ids.filter(id=>audioEls[id]);
  ids.forEach(id=>audioEls[id]?.pause());countingIn=true;$('playStatus').textContent='Count In ก่อน '+(sec.label||'ท่อนถัดไป')+' · '+bars+' ห้อง';
  try{
@@ -170,7 +170,7 @@ async function runSectionCountIn(sec,targetTime,bars,meter){
   if($('clickOn').checked)startClick();tick();
  }catch(e){
   if(token!==transportToken)return;
-  ids.forEach(id=>audioEls[id]?.pause());if(activeCountInStart!==null)pausedAt=activeCountInStart;activeCountInStart=null;countingIn=false;sectionTransitioning=false;setTempoControlsLocked(false);playing=false;clearInterval(clickTimer);cancelAnimationFrame(raf);
+  ids.forEach(id=>audioEls[id]?.pause());cancelScheduledClicks();if(activeCountInStart!==null)pausedAt=activeCountInStart;activeCountInStart=null;countingIn=false;sectionTransitioning=false;setTempoControlsLocked(false);playing=false;clearInterval(clickTimer);cancelAnimationFrame(raf);
   $('play').disabled=false;$('pause').disabled=true;$('stop').disabled=false;
   $('playStatus').textContent='เล่นต่อหลัง Count In ไม่สำเร็จ: '+e.message+' · กดเล่นอีกครั้งเพื่อเริ่มจากตำแหน่งเดิม';
  }
