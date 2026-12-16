@@ -75,8 +75,8 @@ async function ensureAudio(){
   if(!ctx.audioWorklet)throw Error('Safari รุ่นนี้ไม่รองรับ AudioWorklet ซึ่งจำเป็นสำหรับ Tempo ที่รักษา Pitch');
   await SoundTouchNode.register(ctx,'./vendor/soundtouch/soundtouch-processor.js');
   workletReady=true;
-  const merger=ctx.createChannelMerger(2),cue=ctx.createGain(),limiter=ctx.createDynamicsCompressor();backingBus=ctx.createGain();
-  clickGain=ctx.createGain();masterGain=ctx.createGain();backingBus.connect(merger,0,0);cue.connect(merger,0,1);clickGain.connect(cue);merger.connect(masterGain);masterGain.connect(limiter);limiter.threshold.value=-6;limiter.knee.value=6;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.15;limiter.connect(ctx.destination);masterGain.gain.value=+$('master').value;
+  const limiter=ctx.createDynamicsCompressor();backingBus=ctx.createGain();
+  clickGain=ctx.createGain();masterGain=ctx.createGain();backingBus.connect(masterGain);clickGain.connect(masterGain);masterGain.connect(limiter);limiter.threshold.value=-6;limiter.knee.value=6;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.15;limiter.connect(ctx.destination);masterGain.gain.value=+$('master').value;
   $('master').oninput=()=>{if(masterGain)masterGain.gain.setTargetAtTime(+$('master').value,ctx.currentTime,.03)};
  }
  if(ctx.state!=='running')await ctx.resume();
