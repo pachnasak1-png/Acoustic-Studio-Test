@@ -22,14 +22,14 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 @media(max-width:560px){body{padding:12px}.grid{grid-template-columns:1fr}.track{grid-template-columns:84px 1fr 42px;gap:7px}}
 </style></head>
 <body>
-<h1>StageMix AI</h1><div class="sub">V1 · ระบบทดลองเล่น 2 Output · รองรับการเลือกใช้งาน FM10 หรือ XTONE เป็นอุปกรณ์เสียงหลัก</div>
+<h1>StageMix AI</h1><div class="sub">V1.1 · Song Pack + ระบบทดลองเล่น 2 Output · รองรับการเลือกใช้งาน FM10 หรือ XTONE เป็นอุปกรณ์เสียงหลัก</div>
 <div class="card">
 <h2>1. เลือกอุปกรณ์เสียง</h2>
 <div class="row"><select id="device" class="grow"><option value="fm10">FLAMMA FM10</option><option value="xtone">XSONIC XTONE 3</option><option value="other">USB Audio Interface อื่น</option></select><button id="check" class="secondary">ตรวจสอบ Safari</button></div>
 <div id="deviceInfo" class="status" style="margin-top:10px">ยังไม่ได้ตรวจสอบ · Safari จะส่งเสียงไปยังอุปกรณ์เสียงหลักของ iPad ไม่สามารถเลือก USB output แยกตัวจากหน้าเว็บได้</div>
 </div>
 <div class="card">
-<h2>2. โหลด Stem เพลง</h2><div class="small">เลือกไฟล์เสียงแยกจาก PC ได้ เช่น WAV / MP3 / M4A หากมี stem ใดไม่ใช้ให้เว้นว่างไว้</div>
+<h2>2. เพลงและ Song Pack</h2><label>ชื่อเพลง</label><input id="songTitle" type="text" value="เพลงใหม่"><div class="grid"><div><label>Tempo ต้นฉบับ (BPM)</label><input id="baseBpm" type="number" min="40" max="240" value="120"></div><div><label>Tempo ที่ต้องการเล่น (BPM)</label><input id="bpm" type="number" min="40" max="240" value="120"></div></div><div class="row" style="margin-top:12px"><button id="exportPack" class="secondary">บันทึก Song Pack</button><label style="margin:0;flex:1"><input id="importPack" type="file" accept=".stagemix,.zip,application/zip" style="padding:8px"></label></div><div id="packStatus" class="status" style="margin-top:10px">เลือก Stem จาก PC แล้วบันทึกเป็นไฟล์ .stagemix เพื่อนำไปเปิดบน iPad ได้</div><div class="small">Song Pack เก็บไฟล์เสียงและค่าตั้งต้นไว้ในไฟล์เดียว ไม่ต้องพึ่งอินเทอร์เน็ตตอนนำเข้า</div><div class="small" style="margin-top:12px">หรือเลือกไฟล์เสียงแยกโดยตรง:</div>
 <div class="grid">
 <div><label>Vocals</label><input type="file" id="vocals" accept="audio/*"></div>
 <div><label>Drums</label><input type="file" id="drums" accept="audio/*"></div>
@@ -44,7 +44,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 <div class="card">
 <h2>4. Click และ Count-in</h2>
 <div class="grid">
-<div><label>Tempo (BPM)</label><input id="bpm" type="number" min="40" max="240" value="120"></div>
+
 <div><label>Count-in (จำนวนห้อง)</label><select id="bars"><option value="1">1 ห้อง</option><option value="2" selected>2 ห้อง</option><option value="4">4 ห้อง</option></select></div>
 </div>
 <div class="track"><strong>Click Volume</strong><input id="clickVol" type="range" min="0" max="1" step=".01" value=".65"><span id="clickPct" class="pct">65%</span></div>
@@ -62,25 +62,66 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 <h2>6. โหมดสำรอง FM10 / XTONE</h2>
 <div class="small">ทั้งสองรุ่นใช้เป็นอุปกรณ์เสียงหลักของ iPad ได้ตามที่ทดสอบแล้ว หาก XTONE มีปัญหา ให้เลือก FM10 ในรายการด้านบนและต่อ FM10 เป็นอุปกรณ์หลัก จากนั้นเปิดหน้านี้ใหม่หรือกดตรวจสอบ Safari อีกครั้ง การเลือกในรายการนี้ใช้บันทึกว่าเรากำลังทดสอบอุปกรณ์รุ่นใดเท่านั้น ไม่ได้สั่ง Safari เปลี่ยน output device โดยตรง</div>
 </div>
-<div class="small">V1 เป็น playback/routing prototype สำหรับทดสอบแนวคิด 2-channel เท่านั้น ยังไม่ใช่ระบบจัดทำ Song Pack, ไม่เปลี่ยน tempo ของไฟล์ stem และยังไม่ยืนยันการทำงานบน iPad จนกว่าจะทดลองกับอุปกรณ์จริง</div>
+<div class="small">V1 เป็น playback/routing prototype สำหรับทดสอบแนวคิด 2-channel เท่านั้น รองรับ Song Pack แบบไฟล์เดียว และปรับ tempo ด้วย playback rate และยังไม่ยืนยันการทำงานบน iPad จนกว่าจะทดลองกับอุปกรณ์จริง</div>
 <script>
 const names={vocals:'Vocals',drums:'Drums',bass:'Bass',otherStem:'Other'};
-const files={},buffers={},gains={};let ctx=null,merger=null,backBus=null,cueBus=null,clickGain=null,countGain=null,sources=[],playing=false,pausedAt=0,startAt=0,duration=0,raf=null,clickTimer=null;
+const files={},buffers={},gains={},rawFiles={};let ctx=null,merger=null,backBus=null,cueBus=null,clickGain=null,countGain=null,sources=[],playing=false,pausedAt=0,startAt=0,duration=0,raf=null,clickTimer=null;
 const $=id=>document.getElementById(id);
 function setStatus(id,msg){$(id).textContent=msg}
 function makeControls(){ $('stemControls').innerHTML=Object.entries(names).map(([id,n])=>'<div class="track"><strong>'+n+'</strong><input type="range" min="0" max="1.5" step=".01" value="1" id="gain_'+id+'"><span class="pct" id="pct_'+id+'">100%</span></div>').join('');Object.keys(names).forEach(id=>{$('gain_'+id).addEventListener('input',e=>{const v=+e.target.value;$('pct_'+id).textContent=Math.round(v*100)+'%';if(gains[id])gains[id].gain.setTargetAtTime(v,ctx.currentTime,.015)})})}
 makeControls();
+
+function crc32(data){let c=0xffffffff;for(let i=0;i<data.length;i++){c^=data[i];for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0)}return(c^0xffffffff)>>>0}
+function zipStore(entries){
+ const enc=new TextEncoder(),locals=[],centrals=[];let offset=0;
+ for(const e of entries){const name=enc.encode(e.name),data=e.data,crc=crc32(data),lh=new Uint8Array(30+name.length),lv=new DataView(lh.buffer);
+ lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint16(8,0,true);lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);lv.setUint16(26,name.length,true);lh.set(name,30);locals.push(lh,data);
+ const ch=new Uint8Array(46+name.length),cv=new DataView(ch.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,name.length,true);cv.setUint32(42,offset,true);ch.set(name,46);centrals.push(ch);offset+=lh.length+data.length;
+ }
+ const central=centrals.reduce((n,a)=>n+a.length,0),end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);v.setUint32(12,central,true);v.setUint32(16,offset,true);
+ return new Blob([...locals,...centrals,end],{type:'application/zip'});
+}
+function unzipStore(buf){
+ const b=new Uint8Array(buf),v=new DataView(buf),dec=new TextDecoder(),out={};let p=0;
+ while(p+4<b.length&&v.getUint32(p,true)===0x04034b50){const method=v.getUint16(p+8,true),size=v.getUint32(p+18,true),nl=v.getUint16(p+26,true),el=v.getUint16(p+28,true);if(method!==0)throw Error('ZIP compression unsupported');const name=dec.decode(b.slice(p+30,p+30+nl)),start=p+30+nl+el;out[name]=b.slice(start,start+size);p=start+size}
+ if(!Object.keys(out).length)throw Error('Invalid Song Pack');return out;
+}
+$('exportPack').onclick=()=>{
+ try{
+  const ids=Object.keys(rawFiles);if(!ids.length)throw Error('กรุณาโหลด Stem อย่างน้อย 1 ไฟล์');
+  const m={format:'StageMixAI',version:1,title:$('songTitle').value||'เพลงใหม่',baseBpm:+$('baseBpm').value||120,playBpm:+$('bpm').value||120,bars:+$('bars').value,clickOn:$('clickOn').checked,countOn:$('countOn').checked,clickVol:+$('clickVol').value,countVol:+$('countVol').value,stems:{}},entries=[];
+  ids.forEach(id=>{const name='stems/'+id+'.audio';m.stems[id]={path:name,filename:files[id],gain:+$('gain_'+id).value};entries.push({name,data:rawFiles[id]})});
+  entries.unshift({name:'manifest.json',data:new TextEncoder().encode(JSON.stringify(m))});
+  const blob=zipStore(entries),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(m.title.replace(/[\\/:*?"<>|]/g,'_')||'song')+'.stagemix';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  setStatus('packStatus','สร้าง Song Pack สำเร็จ · '+ids.length+' Stem · '+(blob.size/1048576).toFixed(1)+' MB');
+ }catch(e){setStatus('packStatus','บันทึกไม่สำเร็จ: '+e.message)}
+};
+$('importPack').addEventListener('change',async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const z=unzipStore(await file.arrayBuffer()),mb=z['manifest.json'];if(!mb)throw Error('ไม่พบ manifest');
+  const m=JSON.parse(new TextDecoder().decode(mb));if(m.format!=='StageMixAI'||m.version!==1)throw Error('รูปแบบ Song Pack ไม่รองรับ');
+  if(playing){playing=false;stopSources()}pausedAt=0;
+  await audio();Object.keys(buffers).forEach(k=>delete buffers[k]);Object.keys(rawFiles).forEach(k=>delete rawFiles[k]);Object.keys(files).forEach(k=>delete files[k]);
+  $('songTitle').value=m.title||'เพลง';$('baseBpm').value=m.baseBpm||120;$('bpm').value=m.playBpm||m.baseBpm||120;$('bars').value=String(m.bars||2);$('clickOn').checked=m.clickOn!==false;$('countOn').checked=m.countOn!==false;$('clickVol').value=m.clickVol??.65;$('countVol').value=m.countVol??.65;$('clickPct').textContent=Math.round(+$('clickVol').value*100)+'%';$('countPct').textContent=Math.round(+$('countVol').value*100)+'%';applyCueGains();
+  for(const [id,meta] of Object.entries(m.stems||{})){if(!names[id]||!z[meta.path])continue;const bytes=z[meta.path],ab=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);buffers[id]=await ctx.decodeAudioData(ab);rawFiles[id]=bytes;files[id]=meta.filename||id;$('gain_'+id).value=meta.gain??1;$('pct_'+id).textContent=Math.round(+$('gain_'+id).value*100)+'%'}
+  if(!Object.keys(buffers).length)throw Error('ไม่พบ Stem ที่อ่านได้');
+  $('play').disabled=false;$('pause').disabled=true;$('stop').disabled=true;
+  setStatus('loadStatus',Object.keys(buffers).length+' Stem พร้อมจาก Song Pack: '+file.name);setStatus('packStatus','นำเข้า Song Pack สำเร็จ · '+m.title+' · '+(m.baseBpm||120)+' BPM');
+ }catch(err){setStatus('packStatus','เปิด Song Pack ไม่สำเร็จ: '+err.message)}
+});
+
 async function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});merger=ctx.createChannelMerger(2);backBus=ctx.createGain();cueBus=ctx.createGain();clickGain=ctx.createGain();countGain=ctx.createGain();backBus.connect(merger,0,0);cueBus.connect(merger,0,1);merger.connect(ctx.destination);clickGain.connect(cueBus);countGain.connect(cueBus);applyCueGains()}if(ctx.state!=='running')await ctx.resume();return ctx}
 function applyCueGains(){if(!ctx)return;clickGain.gain.setTargetAtTime(+$('clickVol').value,ctx.currentTime,.01);countGain.gain.setTargetAtTime(+$('countVol').value,ctx.currentTime,.01)}
 ['clickVol','countVol'].forEach((id,i)=>$(id).addEventListener('input',e=>{$(i?'countPct':'clickPct').textContent=Math.round(+e.target.value*100)+'%';applyCueGains()}));
-async function loadFile(id,file){if(!file)return;await audio();const data=await file.arrayBuffer();buffers[id]=await ctx.decodeAudioData(data);files[id]=file.name;setStatus('loadStatus',Object.keys(buffers).length+' stem พร้อม: '+Object.entries(files).map(([k,v])=>names[k]+'='+v).join(' · '));}
+async function loadFile(id,file){if(!file)return;await audio();const data=await file.arrayBuffer();buffers[id]=await ctx.decodeAudioData(data.slice(0));rawFiles[id]=new Uint8Array(data.slice(0));files[id]=file.name;setStatus('loadStatus',Object.keys(buffers).length+' stem พร้อม: '+Object.entries(files).map(([k,v])=>names[k]+'='+v).join(' · '));}
 Object.keys(names).forEach(id=>$(id).addEventListener('change',e=>{if(e.target.files[0])loadFile(id,e.target.files[0]).catch(err=>setStatus('loadStatus','อ่านไฟล์ไม่สำเร็จ: '+err.message))}));
 function stopSources(){sources.forEach(s=>{try{s.stop()}catch(e){}try{s.disconnect()}catch(e){}});sources=[];if(clickTimer)clearTimeout(clickTimer);clickTimer=null}
 function clickAt(t,accent=false,target=clickGain){if(!ctx)return;const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=accent?1500:1000;g.gain.setValueAtTime(0, t);g.gain.linearRampToValueAtTime(.8,t+.002);g.gain.exponentialRampToValueAtTime(.001,t+.045);o.connect(g);g.connect(target);o.start(t);o.stop(t+.05);sources.push(o)}
 function scheduleClick(from,until){const bpm=Math.max(40,Math.min(240,+$('bpm').value||120)),beat=60/bpm;let n=Math.max(0,Math.floor(from/beat));const tick=()=>{if(!playing)return;const elapsed=ctx.currentTime-startAt+pausedAt;while(n*beat<elapsed+.12&&n*beat<until){if($('clickOn').checked)clickAt(startAt+n*beat-pausedAt,n%4===0);n++}if(elapsed<until)clickTimer=setTimeout(tick,25)};tick()}
 async function begin(offset=0){await audio();stopSources();const now=ctx.currentTime+.08;pausedAt=offset;playing=true;const bpm=Math.max(40,Math.min(240,+$('bpm').value||120)),beats=+$('bars').value*4;const countDuration=(offset===0&&$('countOn').checked)?beats*60/bpm:0;startAt=now+countDuration;
-Object.keys(buffers).forEach(id=>{const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=buffers[id];g.gain.value=+$('gain_'+id).value;src.connect(g);g.connect(backBus);src.start(startAt,Math.min(offset,src.buffer.duration));sources.push(src);gains[id]=g});
-duration=Math.max(0,...Object.values(buffers).map(b=>b.duration));if(countDuration){for(let i=0;i<beats;i++)clickAt(now+i*60/bpm,i%4===0,countGain)}
+Object.keys(buffers).forEach(id=>{const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=buffers[id];src.playbackRate.value=Math.max(.5,Math.min(2,(+$('bpm').value||120)/(+$('baseBpm').value||120)));g.gain.value=+$('gain_'+id).value;src.connect(g);g.connect(backBus);src.start(startAt,Math.min(offset*src.playbackRate.value,src.buffer.duration));sources.push(src);gains[id]=g});
+const rate=Math.max(.5,Math.min(2,(+$('bpm').value||120)/(+$('baseBpm').value||120)));duration=Math.max(0,...Object.values(buffers).map(b=>b.duration/rate));if(countDuration){for(let i=0;i<beats;i++)clickAt(now+i*60/bpm,i%4===0,countGain)}
 scheduleClick(0,duration);$('play').disabled=true;$('pause').disabled=false;$('stop').disabled=false;setStatus('playStatus','กำลังเล่น · Backing ออก L / Click + Count-in ออก R')}
 $('play').onclick=async()=>{if(!Object.keys(buffers).length){setStatus('playStatus','กรุณาเลือกไฟล์ Stem อย่างน้อย 1 ไฟล์ก่อน');return}try{await begin(0)}catch(e){setStatus('playStatus','เริ่มเล่นไม่ได้: '+e.message)}};
 $('pause').onclick=()=>{if(!playing)return;pausedAt=Math.max(0,ctx.currentTime-startAt+pausedAt);playing=false;stopSources();$('play').disabled=false;$('pause').disabled=true;setStatus('playStatus','พักเพลง · กดเล่นเพื่อเล่นต่อ')};
