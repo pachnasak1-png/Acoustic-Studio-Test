@@ -52,7 +52,13 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     # Snap changes to the nearest beat, then enforce a minimum four-bar gap.
     snapped = []
     for t in candidates:
-        bt = float(beat_times[np.argmin(np.abs(beat_times - t))])
+        nearest = int(np.argmin(np.abs(beat_times - t)))
+        # Treat structural boundaries as bar starts, not arbitrary beats.
+        # The phase of beat 1 is still an estimate and must be reviewed.
+        bar_beat = int(round(nearest / meter) * meter)
+        if bar_beat >= len(beat_times):
+            continue
+        bt = float(beat_times[bar_beat])
         if bt <= 0 or bt >= duration:
             continue
         if not snapped or bt - snapped[-1] >= bar_sec * 4:
@@ -62,6 +68,9 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     for i, start in enumerate(boundaries[:-1]):
         end = boundaries[i + 1]
         beat_idx = int(np.argmin(np.abs(beat_times - start)))
+        beat_idx = int(round(beat_idx / meter) * meter)
+        beat_idx = min(beat_idx, len(beat_times) - 1)
+        start = float(beat_times[beat_idx]) if start > 0 else 0.0
         sections.append({
             "id": f"sec-{i+1}", "label": f"ท่อน {i+1}",
             "startTime": round(float(start), 3), "endTime": round(float(end), 3),
