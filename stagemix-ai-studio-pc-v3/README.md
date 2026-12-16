@@ -60,3 +60,5 @@ Automated Python compilation and JavaScript syntax checks run in GitHub Actions.
 - The PC timeline shows four labeled lanes, beat/bar grid lines, section markers and shaded Count-in lead-in regions. Marker movement is snapped to the nearest bar beat.
 
 - The iPad player temporarily locks Tempo controls while a Count-in is already running, so the scheduled click grid and the upcoming audio entry cannot drift apart.
+
+- The PC timeline includes draggable Count-in lead-in regions: dragging left adds bars and dragging right removes bars, bounded by the preceding section marker. The timeline refreshes when marker labels or Count-in settings change.
