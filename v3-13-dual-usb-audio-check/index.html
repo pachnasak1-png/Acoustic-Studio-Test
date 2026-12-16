@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b111b">
+<title>StageMix AI · Dual USB Audio Check</title>
+<style>
+:root{color-scheme:dark;--bg:#0b111b;--panel:#151f2d;--line:#2b3b4f;--text:#eef5fb;--muted:#9aabba;--teal:#43d6bd;--orange:#ffbd69}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+main{max-width:760px;margin:auto;padding:20px 0 30px}h1{font-size:24px;margin:5px 0 8px}h2{font-size:17px;margin:0 0 10px}.sub,.muted{color:var(--muted);font-size:13px;line-height:1.6}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:13px 0}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.btn{border:1px solid var(--line);border-radius:12px;background:#24364a;color:var(--text);padding:13px 16px;font-size:15px;font-weight:700;min-height:48px}.primary{background:#176b78;border-color:#39bda9}.stop{background:#49352a}.btn:disabled{opacity:.45}
+.stat{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #ffffff12;font-size:13px}.stat:last-child{border:0}.value{text-align:right;overflow-wrap:anywhere;color:var(--teal);max-width:68%}
+.note{border-left:3px solid var(--orange);padding:10px;background:#332b211c;color:#c6d1dc;font-size:12px;line-height:1.65}
+.good{color:var(--teal)}.warn{color:var(--orange)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,monospace;color:#cbd8e8;background:#0a1420;border-radius:10px;padding:12px;margin:10px 0 0}
+footer{text-align:center;color:#718397;font-size:11px;padding:15px}
+</style>
+</head>
+<body><main>
+<header><div class="sub">STAGEMIX AI · iPAD 9 · VENTION CHSBB · FLAMMA FM10 + XSONIC XTONE 3</div>
+<h1>Dual USB Audio Check</h1>
+<p class="sub">ตรวจว่า Safari มองเห็นอุปกรณ์เสียง USB ทั้งสองตัวหรือไม่ และตรวจความสามารถ Audio Output ที่ Safari เปิดเผย</p></header>
+
+<section class="card">
+<h2>1. ตรวจอุปกรณ์เสียง</h2>
+<div class="row"><button class="btn primary" id="scan">ตรวจสอบอุปกรณ์เสียง</button></div>
+<div id="scanStatus" class="muted" style="margin-top:10px">กดตรวจสอบขณะที่ FM10 และ XTONE ต่ออยู่กับ Hub</div>
+<div id="deviceList"></div>
+</section>
+
+<section class="card">
+<h2>2. ความสามารถ Output ของ Safari</h2>
+<div class="stat"><span>AudioContext</span><strong class="value" id="ctxState">ยังไม่เริ่ม</strong></div>
+<div class="stat"><span>Sample rate</span><strong class="value" id="sampleRate">—</strong></div>
+<div class="stat"><span>Destination maxChannelCount</span><strong class="value" id="maxChannels">—</strong></div>
+<div class="stat"><span>Destination channelCount</span><strong class="value" id="channels">—</strong></div>
+<div class="stat"><span>เลือก output ด้วย setSinkId()</span><strong class="value" id="sinkSupport">—</strong></div>
+<button class="btn" id="inspect">ตรวจความสามารถ Safari</button>
+</section>
+
+<section class="card">
+<h2>3. ทดลองเสียงผ่าน Output ปัจจุบัน</h2>
+<p class="muted">ลดระดับเสียงลำโพง/มิกเซอร์ก่อน กดเล่นเพื่อฟังว่าเสียงออกทางไหน</p>
+<div class="row"><button class="btn primary" id="play">เล่นเสียง 440 Hz</button><button class="btn stop" id="stop" disabled>หยุดเสียง</button></div>
+<div id="playStatus" class="muted" style="margin-top:10px">ยังไม่ได้เล่นเสียง</div>
+</section>
+
+<section class="card">
+<h2>อ่านผลอย่างไร</h2>
+<div class="note">
+• ถ้ารายการ Output แสดงชื่อ FM10 และ XTONE ทั้งคู่ แปลว่า Safari รายงานเห็นทั้งสอง endpoint<br>
+• ถ้าแสดงเพียง Default หรือชื่อเดียว ยังสรุปไม่ได้ว่าอีกตัวเสียหรือ Hub ใช้ไม่ได้<br>
+• แม้เห็นทั้งสองตัว ก็ยังไม่แปลว่า Safari ส่งเสียงคนละชุดไปยังแต่ละตัวได้<br>
+• setSinkId() ใช้เลือกอุปกรณ์ Output เฉพาะตัวได้ในบางเบราว์เซอร์ แต่ Safari บน iPad มักไม่มีความสามารถนี้<br>
+• การทดสอบนี้ยังไม่ยืนยัน 3 Output อิสระ (Backing / Click / Count-in) ต้องทดสอบเส้นทางจริงเพิ่มเติม
+</div>
+</section>
+<pre id="log">พร้อมตรวจสอบ</pre>
+<footer>StageMix AI · Dual USB Audio Check · Test page only — ไม่แก้ไขแอปหลัก</footer>
+</main>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);let ctx=null,osc=null,gain=null;
+function report(s){$('log').textContent=s}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function scan(){
+ $('scanStatus').textContent='กำลังอ่านรายการอุปกรณ์จาก Safari…';
+ try{
+  if(!navigator.mediaDevices?.enumerateDevices)throw new Error('Safari ไม่เปิด MediaDevices.enumerateDevices');
+  const list=await navigator.mediaDevices.enumerateDevices();
+  const outs=list.filter(d=>d.kind==='audiooutput'),ins=list.filter(d=>d.kind==='audioinput');
+  const rows=[];
+  rows.push('<h2 style="margin-top:14px">Audio Output ('+outs.length+')</h2>');
+  rows.push(outs.length?outs.map((d,i)=>'<div class="stat"><span>Output '+(i+1)+'</span><strong class="value">'+esc(d.label||'(Safari ไม่แสดงชื่อ)')+'</strong></div>').join(''):'<p class="muted">Safari ไม่รายงานรายการ Audio Output</p>');
+  rows.push('<h2 style="margin-top:14px">Audio Input ('+ins.length+')</h2>');
+  rows.push(ins.length?ins.map((d,i)=>'<div class="stat"><span>Input '+(i+1)+'</span><strong class="value">'+esc(d.label||'(Safari ไม่แสดงชื่อ)')+'</strong></div>').join(''):'<p class="muted">Safari ไม่รายงานรายการ Audio Input</p>');
+  $('deviceList').innerHTML=rows.join('');
+  $('scanStatus').textContent='ตรวจเสร็จแล้ว · รายการนี้คือสิ่งที่ Safari รายงาน ไม่ใช่การยืนยันการแยก Output';
+  report('Audio Output: '+outs.length+'\n'+outs.map((d,i)=>(i+1)+'. '+(d.label||'(no label)')+' | deviceId='+(d.deviceId||'')).join('\n')+'\n\nAudio Input: '+ins.length+'\n'+ins.map((d,i)=>(i+1)+'. '+(d.label||'(no label)')).join('\n'));
+ }catch(e){$('scanStatus').textContent='ตรวจไม่สำเร็จ: '+e.name+' — '+e.message;report(e.name+': '+e.message)}
+}
+async function inspect(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('ไม่พบ Web Audio API');
+  if(!ctx)ctx=new AC({latencyHint:'interactive'});
+  if(ctx.state==='suspended')await ctx.resume();
+  const d=ctx.destination;
+  $('ctxState').textContent=ctx.state;$('sampleRate').textContent=ctx.sampleRate+' Hz';
+  $('maxChannels').textContent=d.maxChannelCount||'ไม่รายงาน';$('channels').textContent=d.channelCount;
+  $('sinkSupport').textContent=typeof d.setSinkId==='function'?'มี API':'ไม่มี API';
+  report('AudioContext: '+ctx.state+'\nSample rate: '+ctx.sampleRate+' Hz\nDestination maxChannelCount: '+(d.maxChannelCount||'not reported')+'\nDestination channelCount: '+d.channelCount+'\nsetSinkId: '+(typeof d.setSinkId==='function'?'supported':'not supported')+'\n\nหมายเหตุ: maxChannelCount คือจำนวนช่องที่ปลายทางปัจจุบันรายงาน ไม่ใช่จำนวน USB devices ที่เลือกแยกได้');
+ }catch(e){$('ctxState').textContent='ผิดพลาด';report(e.name+': '+e.message)}
+}
+async function play(){
+ try{
+  if(!ctx)await inspect();if(!ctx)return;if(ctx.state==='suspended')await ctx.resume();
+  if(osc){try{osc.stop()}catch(e){}}
+  osc=ctx.createOscillator();gain=ctx.createGain();osc.type='sine';osc.frequency.value=440;gain.gain.value=.06;
+  osc.connect(gain);gain.connect(ctx.destination);osc.start();
+  $('playStatus').textContent='กำลังเล่น 440 Hz ผ่าน Output ปัจจุบันที่ iPadOS เลือก';$('stop').disabled=false;
+ }catch(e){$('playStatus').textContent='เล่นไม่ได้: '+e.name+' — '+e.message;report(e.name+': '+e.message)}
+}
+function stop(){if(osc){try{osc.stop()}catch(e){}osc=null}$('playStatus').textContent='หยุดเสียงแล้ว';$('stop').disabled=true}
+$('scan').addEventListener('click',scan);$('inspect').addEventListener('click',inspect);$('play').addEventListener('click',play);$('stop').addEventListener('click',stop);
+})();
+</script></body></html>
