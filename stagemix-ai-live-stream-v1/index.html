@@ -13,7 +13,7 @@
 <script type="module">
 import { SoundTouchNode } from './vendor/soundtouch/index.js';
 const ids=['vocals','drums','bass','other'],names={vocals:'Vocals',drums:'Drums',bass:'Bass',other:'Other'};
-const $=id=>document.getElementById(id);let db=null,packBlob=null,manifest=null,audioEls={},mediaNodes={},soundtouchNodes={},gains={},muted={},ctx=null,masterGain=null,clickGain=null,clickTimer=null,workletReady=false,playing=false,pausedAt=0,duration=0,raf=0,objectUrls=[],playbackBpm=120,countingIn=false,transportToken=0,scheduledCueNodes=[];
+const $=id=>document.getElementById(id);let db=null,packBlob=null,manifest=null,audioEls={},mediaNodes={},soundtouchNodes={},gains={},muted={},ctx=null,masterGain=null,clickGain=null,backingBus=null,clickTimer=null,workletReady=false,playing=false,pausedAt=0,duration=0,raf=0,objectUrls=[],playbackBpm=120,countingIn=false,transportToken=0,scheduledCueNodes=[];
 $('tracks').innerHTML=ids.map(id=>'<div class="track"><b>'+names[id]+'</b><input id="v_'+id+'" type="range" min="0" max="3" step=".01" value="1"><span class="pct" id="p_'+id+'">100%</span><button class="mute" id="m_'+id+'">Mute</button></div>').join('');
 ids.forEach(id=>{$('v_'+id).oninput=()=>{ $('p_'+id).textContent=Math.round(+$('v_'+id).value*100)+'%';if(gains[id])gains[id].gain.setTargetAtTime(muted[id]?0:+$('v_'+id).value,ctx.currentTime,.02)};$('m_'+id).onclick=()=>{muted[id]=!muted[id];$('m_'+id).textContent=muted[id]?'Muted':'Mute';$('m_'+id).classList.toggle('on',muted[id]);if(gains[id])gains[id].gain.setTargetAtTime(muted[id]?0:+$('v_'+id).value,ctx.currentTime,.02)}});
 function u16(v,o){return v.getUint16(o,true)}function u32(v,o){return v.getUint32(o,true)}
@@ -59,8 +59,8 @@ async function ensureAudio(){
   if(!ctx.audioWorklet)throw Error('Safari รุ่นนี้ไม่รองรับ AudioWorklet ซึ่งจำเป็นสำหรับ Tempo ที่รักษา Pitch');
   await SoundTouchNode.register(ctx,'./vendor/soundtouch/soundtouch-processor.js');
   workletReady=true;
-  const merger=ctx.createChannelMerger(2),back=ctx.createGain(),cue=ctx.createGain(),limiter=ctx.createDynamicsCompressor();
-  clickGain=ctx.createGain();masterGain=ctx.createGain();back.connect(merger,0,0);cue.connect(merger,0,1);clickGain.connect(cue);merger.connect(masterGain);masterGain.connect(limiter);limiter.threshold.value=-6;limiter.knee.value=6;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.15;limiter.connect(ctx.destination);masterGain.gain.value=+$('master').value;
+  const merger=ctx.createChannelMerger(2),cue=ctx.createGain(),limiter=ctx.createDynamicsCompressor();backingBus=ctx.createGain();
+  clickGain=ctx.createGain();masterGain=ctx.createGain();backingBus.connect(merger,0,0);cue.connect(merger,0,1);clickGain.connect(cue);merger.connect(masterGain);masterGain.connect(limiter);limiter.threshold.value=-6;limiter.knee.value=6;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.15;limiter.connect(ctx.destination);masterGain.gain.value=+$('master').value;
   $('master').oninput=()=>{if(masterGain)masterGain.gain.setTargetAtTime(+$('master').value,ctx.currentTime,.03)};
  }
  if(ctx.state!=='running')await ctx.resume();
@@ -70,7 +70,7 @@ async function ensureAudio(){
   soundtouchNodes[id]=new SoundTouchNode({context:ctx});
   gains[id]=ctx.createGain();gains[id].gain.value=muted[id]?0:+$('v_'+id).value;
   audioEls[id].preservesPitch=false;
-  mediaNodes[id].connect(soundtouchNodes[id]);soundtouchNodes[id].connect(gains[id]);gains[id].connect(back);
+  mediaNodes[id].connect(soundtouchNodes[id]);soundtouchNodes[id].connect(gains[id]);gains[id].connect(backingBus);
  }
 }
 async function prepare(parsed){releaseAudio();manifest=parsed.m;workletReady=false;const stems=parsed.stems;duration=0;const packBpm=Number(manifest.baseBpm);if(Number.isFinite(packBpm)&&packBpm>=40&&packBpm<=240)$('bpm').value=String(packBpm);
