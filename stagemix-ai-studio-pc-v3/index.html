@@ -71,7 +71,7 @@ footer{padding:8px 3px;color:#7486a2}
 <section class="card"><h2>4. AI วิเคราะห์จังหวะและโครงสร้างเพลง</h2>
 <p class="muted">วิเคราะห์ BPM, Beat Grid และจุดเปลี่ยนท่อนจากไฟล์ต้นฉบับบน PC จากนั้นตรวจแก้ชื่อและตำแหน่ง Marker ก่อนส่งไป iPad</p>
 <div class="row"><button id="analyze" class="alt" disabled>วิเคราะห์เพลงด้วย AI</button><span id="analysisSummary" class="small">ต้องแยกเสียงให้เสร็จก่อน</span></div><div class="row" style="margin-top:10px"><label style="margin:0;min-width:170px">ปรับตำแหน่ง Beat 1 (วินาที)</label><input id="beatOffset" type="number" step="0.01" value="0" style="max-width:130px"><button id="applyOffset" class="alt" type="button">ปรับ Beat Grid</button></div>
-<div id="markerEditor" class="status">ยังไม่มีผลวิเคราะห์</div><button id="addMarker" class="alt" type="button">เพิ่ม Marker ท่อนใหม่</button><div class="small">Count In ของแต่ละ Marker จะดังทับในห้องสุดท้ายก่อนเข้าท่อนนั้น ไม่ได้แทรกเวลาเพิ่มในเพลง</div>
+<div id="markerEditor" class="status">ยังไม่มีผลวิเคราะห์</div><button id="addMarker" class="alt" type="button">เพิ่ม Marker ท่อนใหม่</button><div class="small">Count In ของแต่ละ Marker จะหยุด Stem ก่อนถึงท่อน นับตาม BPM ในช่วงเงียบ แล้วเริ่ม Stem พร้อมกันตรง Marker ของท่อนนั้น</div>
 <div class="small warn">AI เสนอจุดเปลี่ยนและชื่อท่อนเบื้องต้นเท่านั้น ไม่รับประกันการจำแนก Verse / Chorus / Solo ถูกทุกเพลง กรุณาตรวจและแก้ Marker</div>
 </section>
 <section class="card"><h2>5. สร้าง Song Pack สำหรับ iPad</h2><p class="muted">ไฟล์ .stagemix ใช้ manifest version 1 และโครงสร้างเดียวกับตัวเล่น V2.34 โดย Click / Count-in สร้างจากตัวเล่น iPad</p><button id="export" disabled>สร้างและดาวน์โหลด .stagemix</button><div id="exportStatus" class="status">ต้องแยกเพลงให้เสร็จก่อน</div></section>
