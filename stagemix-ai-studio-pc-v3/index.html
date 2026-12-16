@@ -14,7 +14,7 @@
 <section class="card"><h2>4. AI วิเคราะห์จังหวะและโครงสร้างเพลง</h2>
 <p class="muted">วิเคราะห์ BPM, Beat Grid และจุดเปลี่ยนท่อนจากไฟล์ต้นฉบับบน PC จากนั้นตรวจแก้ชื่อและตำแหน่ง Marker ก่อนส่งไป iPad</p>
 <div class="row"><button id="analyze" class="alt" disabled>วิเคราะห์เพลงด้วย AI</button><span id="analysisSummary" class="small">ต้องแยกเสียงให้เสร็จก่อน</span></div>
-<div id="markerEditor" class="status">ยังไม่มีผลวิเคราะห์</div>
+<div id="markerEditor" class="status">ยังไม่มีผลวิเคราะห์</div><button id="addMarker" class="alt" type="button">เพิ่ม Marker ท่อนใหม่</button><div class="small">Count In ของแต่ละ Marker จะดังทับในห้องสุดท้ายก่อนเข้าท่อนนั้น ไม่ได้แทรกเวลาเพิ่มในเพลง</div>
 <div class="small warn">AI เสนอจุดเปลี่ยนและชื่อท่อนเบื้องต้นเท่านั้น ไม่รับประกันการจำแนก Verse / Chorus / Solo ถูกทุกเพลง กรุณาตรวจและแก้ Marker</div>
 </section>
 <section class="card"><h2>5. สร้าง Song Pack สำหรับ iPad</h2><p class="muted">ไฟล์ .stagemix ใช้ manifest version 1 และโครงสร้างเดียวกับตัวเล่น V2.34 โดย Click / Count-in สร้างจากตัวเล่น iPad</p><button id="export" disabled>สร้างและดาวน์โหลด .stagemix</button><div id="exportStatus" class="status">ต้องแยกเพลงให้เสร็จก่อน</div></section>
@@ -40,7 +40,9 @@ function renderMarkers(){
   time.onchange=()=>{m.startTime=Math.max(0,Number(time.value)||0);const beats=analysis&&analysis.beatTimes||[];if(beats.length){let best=0;for(let k=1;k<beats.length;k++)if(Math.abs(beats[k]-m.startTime)<Math.abs(beats[best]-m.startTime))best=k;m.startBeat=best;m.startBar=Math.floor(best/(analysis.meter||4))+1}else m.startBeat=null};
   count.onchange=()=>m.countInBars=Number(count.value);
   const cap=document.createElement("span");cap.className="small";cap.textContent=i===0?"เริ่มเพลง":"จุดเริ่มท่อน · Count In ก่อนเข้า";
-  row.append(label,time,count,cap);box.append(row);
+  row.append(label,time,count,cap);
+  if(i>0){const del=document.createElement("button");del.type="button";del.className="alt";del.textContent="ลบ";del.onclick=()=>{sections.splice(i,1);renderMarkers()};row.append(del)}
+  box.append(row);
  });
 }
 $("analyze").onclick=async()=>{
@@ -53,6 +55,18 @@ $("analyze").onclick=async()=>{
   $("baseBpm").value=Math.round(d.bpm);$("playBpm").value=Math.round(d.bpm);$("analysisSummary").textContent="ประมาณ "+d.bpm+" BPM · ความมั่นใจจังหวะ "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
   renderMarkers();
  }catch(e){$("analysisSummary").textContent=e.message}finally{$("analyze").disabled=false}
+};
+$("addMarker").onclick=()=>{
+ if(!analysis||!analysis.beatTimes||!analysis.beatTimes.length)return;
+ const last=sections.length?sections[sections.length-1].startTime:0;
+ const next=analysis.beatTimes.findIndex(t=>t>last+1);
+ const beatIndex=next<0?analysis.beatTimes.length-1:next;
+ const meter=analysis.meter||4;
+ const barBeat=Math.min(analysis.beatTimes.length-1,Math.ceil(beatIndex/meter)*meter);
+ const t=analysis.beatTimes[barBeat];
+ if(!(t>last&&t<analysis.duration)){ $("analysisSummary").textContent="ไม่มีพื้นที่เพิ่ม Marker ในช่วงท้ายเพลง";return}
+ sections.push({id:"manual-"+Date.now(),label:"ท่อนใหม่",startTime:t,endTime:analysis.duration,startBeat:barBeat,startBar:Math.floor(barBeat/meter)+1,countInBars:2,confidence:0});
+ sections.sort((a,b)=>a.startTime-b.startTime);renderMarkers();
 };
 function renderStems(j){$("stems").innerHTML=ids.map(id=>{const m=j.infos[id];return '<div class="stem"><b>'+names[id]+'</b><div><audio controls preload="none" src="/api/jobs/'+jobId+'/stem/'+id+'"></audio><div class="small">'+m.duration.toFixed(2)+' วินาที · '+m.channels+' ch · '+m.sampleRate+' Hz</div></div><div class="gain"><label>Gain <span id="g_'+id+'_v">100%</span></label><input id="g_'+id+'" type="range" min="0" max="1.5" step=".01" value="1"></div></div>'}).join("");ids.forEach(id=>{$("g_"+id).oninput=()=>{$("g_"+id+"_v").textContent=Math.round(+$("g_"+id).value*100)+"%";gains[id]=+$("g_"+id).value}});if(!$("title").value)$("title").value=$("source").files[0].name.replace(/\.[^.]+$/,"");}
 $("export").onclick=async()=>{if(!ready||!jobId)return;const data={title:$("title").value||"เพลงใหม่",artist:$("artist").value,baseBpm:+$("baseBpm").value,playBpm:+$("playBpm").value,meter:+$("meter").value,bars:+$("bars").value,clickVol:+$("clickVol").value,countVol:+$("countVol").value,clickOn:$("clickOn").checked,countOn:$("countOn").checked,gains,analysis,sections};$("export").disabled=true;$("exportStatus").textContent="กำลังสร้าง Song Pack…";try{const r=await fetch("/api/jobs/"+jobId+"/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});if(!r.ok){const e=await r.json();throw Error(e.detail||"Export failed")}const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(data.title.replace(/[\\/:*?"<>|]/g,"_")||"song")+".stagemix";a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);$("exportStatus").className="status ok";$("exportStatus").textContent="สร้าง Song Pack สำเร็จ\nชื่อไฟล์: "+a.download+"\nขนาด: "+(blob.size/1048576).toFixed(2)+" MB\nพร้อมนำเข้า StageMix AI Live V2.34"}catch(e){$("exportStatus").className="status err";$("exportStatus").textContent="สร้าง Pack ไม่สำเร็จ: "+e.message}finally{$("export").disabled=false}};
