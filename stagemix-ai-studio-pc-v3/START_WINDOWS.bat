@@ -10,7 +10,7 @@ echo.
 
 where py >nul 2>nul
 if errorlevel 1 (
-  echo Python Launcher (py.exe) is missing.
+  echo Python Launcher ^(py.exe^) is missing.
   echo Please install Python 3.11 x64 from https://www.python.org/downloads/release/python-3119/
   echo Keep Python 3.14 installed if you already use it; 3.11 can be installed alongside it.
   pause
