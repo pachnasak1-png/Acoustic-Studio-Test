@@ -183,7 +183,7 @@ def export_pack(job_id: str, data: dict):
         except: raise HTTPException(400,f"{k} ไม่ถูกต้อง")
         if not lo <= v <= hi: raise HTTPException(400,f"{k} ต้องอยู่ระหว่าง {lo}–{hi}")
         return v
-    base = number("baseBpm",120,40,300); play = number("playBpm",base,40,300)
+    base = number("baseBpm",120,40,240); play = number("playBpm",base,40,240)
     try:
         meter = int(data.get("meter",4)); bars = int(data.get("bars",2))
     except (TypeError, ValueError):
