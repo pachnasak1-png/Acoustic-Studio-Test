@@ -58,3 +58,5 @@ Automated Python compilation and JavaScript syntax checks run in GitHub Actions.
 - The iPad player is checked for JavaScript syntax and the SoundTouch AudioWorklet vendor build. These checks do not execute the browser audio graph or verify timing on Safari hardware.
 - The iPad Setlist stores song references rather than duplicate Song Pack blobs, to avoid keeping extra copies of large audio files in JavaScript memory.
 - The PC timeline shows four labeled lanes, beat/bar grid lines, section markers and shaded Count-in lead-in regions. Marker movement is snapped to the nearest bar beat.
+
+- The iPad player temporarily locks Tempo controls while a Count-in is already running, so the scheduled click grid and the upcoming audio entry cannot drift apart.
