@@ -66,7 +66,7 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         if not marker_beats or bar_start - marker_beats[-1] >= min_gap_beats:
             marker_beats.append(bar_start)
 
-    starts = [0.0] + [float(beat_times[i]) for i in marker_beats]
+    starts = [float(beat_times[0])] + [float(beat_times[i]) for i in marker_beats]
     sections = []
     for i, start in enumerate(starts):
         end = starts[i + 1] if i + 1 < len(starts) else duration
