@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from analyzer import analyze_song
 
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "workspace"
@@ -107,6 +108,21 @@ async def separate(file: UploadFile = File(...)):
     threading.Thread(target=run_separation, args=(job_id,source,folder), daemon=True).start()
     return {"jobId":job_id}
 
+@app.post("/api/jobs/{job_id}/analyze")
+def analyze_job(job_id: str, data: dict):
+    with LOCK: j = JOBS.get(job_id)
+    if not j or j.get("state") != "done": raise HTTPException(400, "กรุณาแยกเสียงให้เสร็จก่อน")
+    meter = int(data.get("meter", 4))
+    if meter not in (3, 4): raise HTTPException(400, "รองรับเฉพาะ 3/4 และ 4/4")
+    source = Path(j["folder"]) / "source_normalized.wav"
+    if not source.exists(): raise HTTPException(404, "ไม่พบไฟล์ต้นฉบับที่เตรียมไว้")
+    try:
+        result = analyze_song(str(source), meter)
+        with LOCK: JOBS[job_id]["analysis"] = result
+        return result
+    except Exception as e:
+        raise HTTPException(422, "วิเคราะห์เพลงไม่สำเร็จ: " + str(e))
+
 @app.get("/api/jobs/{job_id}")
 def job_status(job_id: str):
     with LOCK: j = JOBS.get(job_id)
@@ -139,7 +155,10 @@ def export_pack(job_id: str, data: dict):
     if not isinstance(gains, dict): raise HTTPException(400,"ข้อมูล Gain ไม่ถูกต้อง")
     manifest = {"format":"StageMixAI","version":1,"title":title,"artist":str(data.get("artist") or "")[:160],"baseBpm":base,"playBpm":play,
         "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),
-        "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),"stems":{}}
+        "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),
+        "analysis": data.get("analysis") if isinstance(data.get("analysis"), dict) else None,
+        "sections": data.get("sections", []) if isinstance(data.get("sections", []), list) else [],
+        "stems":{}}
     # Reject misaligned output instead of silently packaging stems that cannot play in sync.
     durations = [float(j["infos"][k]["duration"]) for k in ("vocals","drums","bass","other")]
     rates = [int(j["infos"][k]["sampleRate"]) for k in ("vocals","drums","bass","other")]
