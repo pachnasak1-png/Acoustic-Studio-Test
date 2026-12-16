@@ -35,9 +35,9 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     novelty = np.zeros(norm.shape[1], dtype=np.float32)
     if norm.shape[1] > 2:
         novelty[1:] = np.mean(np.abs(np.diff(norm, axis=1)), axis=0)
-    smooth = librosa.feature.spectral.smooth if hasattr(librosa.feature.spectral, "smooth") else None
-    if smooth:
-        novelty = smooth(novelty, width=5)
+    if novelty.size >= 5:
+        kernel = np.ones(5, dtype=np.float32) / 5.0
+        novelty = np.convolve(novelty, kernel, mode="same")
     beat_sec = 60.0 / bpm
     bar_sec = beat_sec * meter
     min_gap = max(1, int((bar_sec * 4 * sr / hop) / 2))
