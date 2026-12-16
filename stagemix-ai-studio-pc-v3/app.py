@@ -153,12 +153,56 @@ def export_pack(job_id: str, data: dict):
     if meter not in (3,4) or bars not in (1,2,4): raise HTTPException(400,"Meter หรือ Count-in ไม่รองรับ")
     gains = data.get("gains",{})
     if not isinstance(gains, dict): raise HTTPException(400,"ข้อมูล Gain ไม่ถูกต้อง")
+    analysis = data.get("analysis") if isinstance(data.get("analysis"), dict) else None
+    sections_in = data.get("sections", [])
+    if not isinstance(sections_in, list) or len(sections_in) > 100:
+        raise HTTPException(400, "ข้อมูล Section Marker ไม่ถูกต้อง")
+    sections = []
+    seen_ids = set()
+    for i, item in enumerate(sections_in):
+        if not isinstance(item, dict):
+            raise HTTPException(400, "Section Marker ต้องเป็น object")
+        try:
+            start_time = float(item.get("startTime", 0))
+            start_beat = int(item.get("startBeat", -1))
+            count_bars = int(item.get("countInBars", 0))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "ตำแหน่งหรือ Count In ของ Marker ไม่ถูกต้อง")
+        label = str(item.get("label") or f"ท่อน {i+1}").strip()[:80]
+        marker_id = str(item.get("id") or f"section-{i+1}")[:80]
+        if marker_id in seen_ids or not label or start_time < 0 or start_time > max(j["infos"][k]["duration"] for k in ("vocals","drums","bass","other")) or count_bars not in (0,1,2,4):
+            raise HTTPException(400, "ชื่อ, เวลา, ID หรือจำนวนห้อง Count In ของ Marker ไม่ถูกต้อง")
+        if start_beat < 0 and i > 0:
+            raise HTTPException(400, "Marker ต้องผูกกับ Beat Grid ที่วิเคราะห์ได้")
+        if analysis and start_beat >= len(analysis.get("beatTimes", [])):
+            raise HTTPException(400, "Marker อยู่นอก Beat Grid")
+        if sections and (start_time <= sections[-1]["startTime"] or start_beat <= sections[-1]["startBeat"]):
+            raise HTTPException(400, "Marker ต้องเรียงตามเวลาและ Beat จากน้อยไปมาก")
+        seen_ids.add(marker_id)
+        sections.append({
+            "id": marker_id, "label": label, "startTime": round(start_time, 4),
+            "startBeat": start_beat, "startBar": int(item.get("startBar", 1)),
+            "countInBars": count_bars,
+        })
+    if analysis:
+        beats = analysis.get("beatTimes")
+        if not isinstance(beats, list) or len(beats) < 8:
+            raise HTTPException(400, "Beat Grid ในผลวิเคราะห์ไม่ครบ")
+        try:
+            if not 40 <= float(analysis.get("bpm")) <= 240 or int(analysis.get("meter")) not in (3,4):
+                raise ValueError()
+            if any(float(beats[i]) >= float(beats[i+1]) for i in range(len(beats)-1)):
+                raise ValueError()
+        except (TypeError, ValueError, IndexError):
+            raise HTTPException(400, "ข้อมูล BPM / Beat Grid ไม่ถูกต้อง")
+        for marker in sections:
+            expected = float(beats[marker["startBeat"]])
+            if abs(expected - marker["startTime"]) > 0.12:
+                raise HTTPException(400, "เวลา Marker ไม่ตรงกับ Beat Grid กรุณากดปรับตำแหน่งอีกครั้ง")
     manifest = {"format":"StageMixAI","version":1,"title":title,"artist":str(data.get("artist") or "")[:160],"baseBpm":base,"playBpm":play,
         "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),
         "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),
-        "analysis": data.get("analysis") if isinstance(data.get("analysis"), dict) else None,
-        "sections": data.get("sections", []) if isinstance(data.get("sections", []), list) else [],
-        "stems":{}}
+        "analysis": analysis, "sections": sections, "stems":{}}
     # Reject misaligned output instead of silently packaging stems that cannot play in sync.
     durations = [float(j["infos"][k]["duration"]) for k in ("vocals","drums","bass","other")]
     rates = [int(j["infos"][k]["sampleRate"]) for k in ("vocals","drums","bass","other")]
