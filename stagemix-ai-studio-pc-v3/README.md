@@ -52,3 +52,9 @@ This matches the Live V2.34 pack validator and decoder. The exporter checks that
 
 ## Known verification limits
 Automated Python compilation and JavaScript syntax checks run in GitHub Actions. The SoundTouch vendor build is also checked in CI. These checks do not prove successful installation on your specific Windows PC, actual GPU acceleration, separation quality on a full song, real-time time-stretch audio quality, multi-stem sync, or live iPad audio routing. Those require one end-to-end test after the PC app is ready.
+
+## Current development verification
+- The PC editor and API are checked in GitHub Actions for Python compilation, embedded JavaScript syntax, and a V2.34-compatible Song Pack export/validation path.
+- The iPad player is checked for JavaScript syntax and the SoundTouch AudioWorklet vendor build. These checks do not execute the browser audio graph or verify timing on Safari hardware.
+- The iPad Setlist stores song references rather than duplicate Song Pack blobs, to avoid keeping extra copies of large audio files in JavaScript memory.
+- The PC timeline shows four labeled lanes, beat/bar grid lines, section markers and shaded Count-in lead-in regions. Marker movement is snapped to the nearest bar beat.
