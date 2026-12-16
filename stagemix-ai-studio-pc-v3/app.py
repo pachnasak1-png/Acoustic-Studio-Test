@@ -126,9 +126,9 @@ async def separate(file: UploadFile = File(...)):
                for job in JOBS.values()):
             raise HTTPException(409, "มีงานแยกเสียงกำลังทำงานอยู่ กรุณารอให้งานปัจจุบันเสร็จก่อน")
         JOBS[job_id] = {"state":"uploading","progress":"กำลังรับไฟล์เพลง","source":str(source),"folder":str(folder),"filename":file.filename}
-    folder.mkdir(parents=True, exist_ok=True)
     size = 0
     try:
+        folder.mkdir(parents=True, exist_ok=True)
         with source.open("wb") as out:
             while True:
                 chunk = await file.read(1024 * 1024)
