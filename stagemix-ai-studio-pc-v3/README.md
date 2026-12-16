@@ -47,9 +47,10 @@ This matches the Live V2.34 pack validator and decoder. The exporter checks that
 - The development live player now routes each streaming stem through a SoundTouch AudioWorklet processor. The source element playback rate and worklet playback-rate compensation are paired so tempo can change while playing without intentionally shifting pitch. This implementation has passed syntax checks and its vendor bundle build, but actual sound quality, drift, dropouts, and iPad Safari CPU/memory behavior are not yet verified on hardware.
 
 ## Disk space and cleanup
-- The AI workspace is stored in `stagemix-ai-studio-pc-v3/workspace` and retains source audio, normalized audio, separated WAV stems and exported Song Packs for each job. These files can be large; deleting a job folder removes its local intermediates and exports.
+- The AI workspace is stored in `stagemix-ai-studio-pc-v3/workspace` and retains source audio, normalized audio, separated WAV stems and exported Song Packs for each job.
+- The PC service checks the workspace at startup and every hour. Job folders older than 24 hours are deleted automatically; active uploads and separations are excluded. Recent exports remain available for up to 24 hours, so copy each finished `.stagemix` pack to a safe location promptly.
+- Before accepting a new upload, the service requires at least 1 GB free on the workspace drive, limits source uploads to 500 MB, and allows only one separation job at a time.
 - The Python environment and downloaded model cache are separate from the project folder. Removing the project folder alone does not remove `C:\\SMV3` or the model cache.
-- No automatic cleanup is currently performed, to avoid deleting a Song Pack the user still needs.
 
 ## Known verification limits
 Automated Python compilation and JavaScript syntax checks run in GitHub Actions. The SoundTouch vendor build is also checked in CI. These checks do not prove successful installation on your specific Windows PC, actual GPU acceleration, separation quality on a full song, real-time time-stretch audio quality, multi-stem sync, or live iPad audio routing. Those require one end-to-end test after the PC app is ready.
