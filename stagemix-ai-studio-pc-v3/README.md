@@ -42,7 +42,7 @@ This matches the Live V2.34 pack validator and decoder. The exporter checks that
 ## AI arrangement analysis limits
 - BPM/beat estimates can be ambiguous for half-time/double-time grooves, pickups, swing, tempo drift and songs with weak percussion.
 - Chroma novelty only suggests arrangement changes. It does not reliably classify Verse, Chorus, Bridge or Solo. Review and edit each marker before export.
-- The current live player still uses HTMLAudioElement playbackRate (varispeed), not pitch-preserving real-time time-stretch. That remains a separate engineering task and is not claimed as complete.
+- The development live player now routes each streaming stem through a SoundTouch AudioWorklet processor. The source element playback rate and worklet playback-rate compensation are paired so tempo can change while playing without intentionally shifting pitch. This implementation has passed syntax checks and its vendor bundle build, but actual sound quality, drift, dropouts, and iPad Safari CPU/memory behavior are not yet verified on hardware.
 
 ## Known verification limits
-Automated Python compilation, JavaScript syntax and Song Pack structure checks run in GitHub Actions. They do not prove successful installation on your specific Windows PC, actual GPU acceleration, separation quality on a full song, or live iPad audio routing. Those require one end-to-end test after the PC app is ready.
+Automated Python compilation and JavaScript syntax checks run in GitHub Actions. The SoundTouch vendor build is also checked in CI. These checks do not prove successful installation on your specific Windows PC, actual GPU acceleration, separation quality on a full song, real-time time-stretch audio quality, multi-stem sync, or live iPad audio routing. Those require one end-to-end test after the PC app is ready.
