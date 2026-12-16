@@ -1,0 +1,35 @@
+name: StageMix PC Studio checks
+on:
+  push:
+    paths:
+      - 'stagemix-ai-studio-pc-v1/**'
+      - '.github/workflows/stagemix-pc-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile Python API
+        run: python -m py_compile stagemix-ai-studio-pc-v1/app.py
+      - name: Validate requirements
+        run: python -c "from pathlib import Path; p=Path('stagemix-ai-studio-pc-v1/requirements.txt'); assert all(x.strip() for x in p.read_text().splitlines())"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check embedded Studio JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html=Path('stagemix-ai-studio-pc-v1/index.html').read_text(encoding='utf-8')
+          scripts=re.findall(r'<script>(.*?)</script>', html, re.S)
+          assert len(scripts)==1, 'Expected one inline script'
+          Path('/tmp/studio.js').write_text(scripts[0], encoding='utf-8')
+          PY
+          node --check /tmp/studio.js
