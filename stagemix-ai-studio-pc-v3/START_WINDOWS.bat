@@ -12,7 +12,6 @@ REM Keep Python packages and model weights beside this app folder.
 REM The first setup needs at least 10 GB free on this drive.
 set "VENV=%~dp0.venv"
 set "PY=%VENV%\Scripts\python.exe"
-set "TORCH_HOME=%VENV%\torch-cache"
 set "PIP_NO_CACHE_DIR=1"
 
 if exist "%PY%" goto :check_gpu
