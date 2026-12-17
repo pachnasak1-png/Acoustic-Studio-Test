@@ -15,6 +15,10 @@ require('Math.floor((Number(m.startBeat)-previousBeat-1)/meter)', "Count-in cann
 # Manual BPM correction keeps reference metadata aligned with the rebuilt grid.
 require('analysis.firstBeatTime=first;analysis.downbeatOffset=first', "Beat 1 and downbeat metadata stay synchronized")
 require('analysis.beatTimes=Array.from({length:count}', "manual BPM rebuilds the beat grid")
+require("let timelineZoom=34", "DAW timeline has a controllable zoom state")
+require("zoom.min=\"4\";zoom.max=\"120\"", "timeline zoom supports detailed editing and overview")
+require("fit.textContent=\"Fit\"", "timeline provides a fit-to-song overview")
+require("width=Math.max(320,Math.ceil(dur*timelineZoom))", "timeline Fit can shrink to the visible viewport")
 print("PASS: PC timeline Count-in drag bounds and manual BPM beat-reference metadata")
 
 # Preview Gain uses Web Audio so values above 100% are audible, not silently capped
