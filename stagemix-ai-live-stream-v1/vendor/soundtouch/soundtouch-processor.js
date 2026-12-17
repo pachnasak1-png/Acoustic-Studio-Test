@@ -1764,12 +1764,10 @@ var SoundTouchProcessorBase = class extends AudioWorkletProcessor {
 	_samples;
 	/** Interleaved output staging buffer populated by `extractSamples`. */
 	_outputSamples;
-	/** Cumulative count of render blocks where the output buffer ran short after startup. */
+	/** Cumulative count of render blocks where the output buffer ran short. */
 	_underrunCount = 0;
 	/** Total render blocks processed since construction. */
 	_blockCount = 0;
-	/** True after the first complete output block has been produced. */
-	_startupComplete = false;
 	_pendingInterpolationStrategy = null;
 	_pendingInterpolationStrategyParams = null;
 	_pendingStretchParameters = null;
@@ -1955,7 +1953,7 @@ var SoundTouchProcessorBase = class extends AudioWorkletProcessor {
 		const available = this._pipe.outputBuffer.frameCount;
 		const toExtract = Math.min(available, frameCount);
 		this._blockCount++;
-		if (this._startupComplete && available < frameCount) this._underrunCount++;
+		if (available < frameCount) this._underrunCount++;
 		const { outputRms, outputPeak } = this.extractSamples(leftOutput, rightOutput, frameCount, toExtract, parameters);
 		return {
 			frameCount,
@@ -2050,11 +2048,7 @@ var SoundTouchProcessor = class extends SoundTouchProcessorBase {
 		if (initialStretchParameters && typeof initialStretchParameters === "object") this._pipe.setStretchParameters(initialStretchParameters);
 	}
 	onProcessComplete(result) {
-		if (!this._startupComplete && result.toExtract >= result.frameCount) {
-			this._startupComplete = true;
-			this.port.postMessage({ type: "ready", blockCount: this._blockCount });
-		}
-		if (this._blockCount % 20 === 0) this.port.postMessage({
+		if (this._blockCount % 100 === 0) this.port.postMessage({
 			type: "metrics",
 			framesBuffered: result.available,
 			underrunCount: this._underrunCount,
