@@ -38,8 +38,29 @@ def test_section_count_in_prepares_all_stems_before_count_starts():
     assert "await seekAudioTo(el,resumeAt)" in section
 
 
+def test_pause_and_stop_cancel_pending_section_count_in():
+    source = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
+    pause_start = source.index("$('pause').onclick=")
+    stop_start = source.index("$('stop').onclick=", pause_start)
+    pause_handler = source[pause_start:stop_start]
+    stop_start = source.index("function stop()")
+    stop_end = source.index("function masterAudio()", stop_start)
+    stop_function = source[stop_start:stop_end]
+    section_start = source.index("async function runSectionCountIn(")
+    section_end = source.index("\\nfunction scheduleClickBeat", section_start)
+    section = source[section_start:section_end]
+    assert "transportToken++" in pause_handler
+    assert "countingIn=false" in pause_handler and "sectionTransitioning=false" in pause_handler
+    assert "activeCountInStart=null" in pause_handler
+    assert "transportToken++" in stop_function
+    assert "countingIn=false" in stop_function and "sectionTransitioning=false" in stop_function
+    assert section.count("if(token!==transportToken)return") >= 3
+    assert "cancelScheduledClicks()" in pause_handler and "cancelScheduledClicks()" in stop_function
+
+
 if __name__ == "__main__":
     test_live_tempo_buttons_change_exactly_one_bpm()
     test_initial_count_in_runs_after_all_stems_are_seek_ready()
     test_section_count_in_prepares_all_stems_before_count_starts()
-    print("PASS: 1-BPM controls, initial Count-in readiness, and section Count-in preparation order")
+    test_pause_and_stop_cancel_pending_section_count_in()
+    print("PASS: 1-BPM controls, initial and section Count-in readiness, and pause/stop cancellation")
