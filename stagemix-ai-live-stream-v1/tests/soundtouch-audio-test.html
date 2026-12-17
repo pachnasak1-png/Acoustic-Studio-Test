@@ -26,6 +26,19 @@ try{
   if(!Number.isFinite(measured.frequency)||measured.rms<.01||frequencyError>.025||durationError>.002)
    throw new Error('rate '+rate+' failed: '+JSON.stringify({measured,expectedDuration,frequencyError,durationError}));
   results.push({rate,...measured,frequencyError,durationError});
+  const multiCtx=new OfflineAudioContext(1,Math.ceil(input.length/rate),sr);
+  const { SoundTouchNode }=await import('../vendor/soundtouch/SoundTouchNode.js');
+  await SoundTouchNode.register(multiCtx,'../vendor/soundtouch/soundtouch-processor.js');
+  const mix=multiCtx.createGain();mix.gain.value=.25;mix.connect(multiCtx.destination);
+  for(let stem=0;stem<4;stem++){
+   const source=multiCtx.createBufferSource();source.buffer=input;source.playbackRate.value=rate;
+   const worklet=new SoundTouchNode({context:multiCtx});worklet.playbackRate.setValueAtTime(rate,multiCtx.currentTime);
+   source.connect(worklet);worklet.connect(mix);source.start(0);
+  }
+  const combined=analyze(await multiCtx.startRendering());
+  if(combined.rms<.13||Math.abs(combined.frequency-440)/440>.025)
+   throw new Error('four-stem alignment failed at rate '+rate+': '+JSON.stringify(combined));
+  results[results.length-1].fourStemMix=combined;
  }
  window.__soundtouchTestResult={ok:true,results};
  result.textContent=JSON.stringify(window.__soundtouchTestResult,null,2);
