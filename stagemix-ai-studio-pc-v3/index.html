@@ -106,7 +106,52 @@ async function health(){try{const r=await fetch("/api/health"),d=await r.json();
 $("healthBtn").onclick=health;health();
 $("clickVol").oninput=()=>$("clickPct").textContent=Math.round(+$("clickVol").value*100)+"%";$("countVol").oninput=()=>$("countPct").textContent=Math.round(+$("countVol").value*100)+"%";
 function setJob(t,err=false){$("job").className="status "+(err?"err":"");$("job").textContent=t}
-$("separate").onclick=async()=>{const f=$("source").files[0];if(!f){setJob("กรุณาเลือกไฟล์เพลงก่อน",true);return}if(jobTimer)clearInterval(jobTimer);ready=false;$("export").disabled=true;$("stems").innerHTML='<div class="status">กำลังรอผลการแยกเสียง…</div>';$("bar").style.width="3%";setJob("กำลังส่งไฟล์เข้า AI…");$("separate").disabled=true;try{const fd=new FormData();fd.append("file",f);const r=await fetch("/api/separate",{method:"POST",body:fd});const d=await r.json();if(!r.ok)throw Error(d.detail||"เริ่มงานไม่สำเร็จ");jobId=d.jobId;let ticks=0;jobTimer=setInterval(async()=>{try{const q=await fetch("/api/jobs/"+jobId),j=await q.json();ticks++;$("bar").style.width=Math.min(92,5+ticks*1.4)+"%";setJob(j.progress+(j.device?"\nอุปกรณ์: "+j.device.toUpperCase():""));if(j.state==="done"){clearInterval(jobTimer);$("bar").style.width="100%";$("separate").disabled=false;ready=true;$("export").disabled=false;$("analyze").disabled=false;renderStems(j);setJob("แยกเสียงสำเร็จ · พร้อมตรวจฟังทั้ง 4 Stem\nอุปกรณ์ประมวลผล: "+j.device.toUpperCase());}else if(j.state==="error"){clearInterval(jobTimer);$("separate").disabled=false;setJob(j.error||"AI separation failed",true);}}catch(e){clearInterval(jobTimer);$("separate").disabled=false;setJob(e.message,true)}},2000)}catch(e){$("separate").disabled=false;setJob(e.message,true)}};
+function resetForNewTrack(trackTitle){
+ if(jobTimer){clearInterval(jobTimer);jobTimer=null}
+ jobId=null;ready=false;analysis=null;sections=[];timelineZoom=34;
+ for(const id of ids){gains[id]=1;delete previewNodes[id]}
+ $("export").disabled=true;$("analyze").disabled=true;
+ $("stems").innerHTML='<div class="status">ยังไม่มีผลการแยกเสียง</div>';
+ $("title").value=trackTitle||"เพลงใหม่";$("artist").value="";
+ $("baseBpm").value="120";$("playBpm").value="120";$("meter").value="4";$("bars").value="2";
+ $("beatOffset").value="0";$("correctBpm").value="120";
+ $("analysisSummary").textContent="ต้องแยกเสียงให้เสร็จก่อน";
+ $("markerEditor").textContent="ยังไม่มีผลวิเคราะห์";
+ const timeline=$("timelineEditor");if(timeline)timeline.remove();
+ $("exportStatus").className="status";$("exportStatus").textContent="ต้องแยกเพลงให้เสร็จก่อน";
+ $("bar").style.width="0%";
+}
+$("separate").onclick=async()=>{
+ const f=$("source").files[0];if(!f){setJob("กรุณาเลือกไฟล์เพลงก่อน",true);return}
+ resetForNewTrack(f.name.replace(/\.[^.]+$/,""));$("separate").disabled=true;$("bar").style.width="3%";setJob("กำลังส่งไฟล์เข้า AI…");
+ try{
+  const fd=new FormData();fd.append("file",f);
+  const r=await fetch("/api/separate",{method:"POST",body:fd}),d=await r.json();
+  if(!r.ok)throw Error(d.detail||"เริ่มงานไม่สำเร็จ");
+  const activeJobId=d.jobId;jobId=activeJobId;let ticks=0;
+  jobTimer=setInterval(async()=>{
+   try{
+    const q=await fetch("/api/jobs/"+activeJobId),j=await q.json();ticks++;
+    $("bar").style.width=Math.min(92,5+ticks*1.4)+"%";
+    setJob(j.progress+(j.device?"\\nอุปกรณ์: "+j.device.toUpperCase():""));
+    if(j.state==="done"){
+     clearInterval(jobTimer);jobTimer=null;$("bar").style.width="100%";$("separate").disabled=false;
+     ready=true;$("export").disabled=false;$("analyze").disabled=false;renderStems(j);
+     setJob("แยกเสียงสำเร็จ · พร้อมตรวจฟังทั้ง 4 Stem\\nอุปกรณ์ประมวลผล: "+j.device.toUpperCase());
+    }else if(j.state==="error"){
+     clearInterval(jobTimer);jobTimer=null;jobId=null;ready=false;$("separate").disabled=false;
+     setJob(j.error||"AI separation failed",true);
+    }
+   }catch(e){
+    clearInterval(jobTimer);jobTimer=null;jobId=null;ready=false;$("export").disabled=true;$("analyze").disabled=true;
+    $("separate").disabled=false;setJob(e.message,true);
+   }
+  },2000);
+ }catch(e){
+  jobId=null;ready=false;$("export").disabled=true;$("analyze").disabled=true;
+  $("separate").disabled=false;setJob(e.message,true);
+ }
+};
 
 function ensureTimeline(){
  let host=$("timelineEditor");if(host)return host;
@@ -224,13 +269,13 @@ $("importMoises").onclick=async()=>{
  const button=$("importMoises");button.disabled=true;$("moisesStatus").className="status";$("moisesStatus").textContent="กำลังตรวจสอบและจัดรูปแบบ WAV ทั้ง 4 แทร็ก…";
  try{
   const r=await fetch("/api/import-stems",{method:"POST",body:fd}),d=await r.json();if(!r.ok)throw Error(d.detail||"นำเข้า Stem ไม่สำเร็จ");
-  jobId=d.jobId;const q=await fetch("/api/jobs/"+jobId),j=await q.json();if(j.state!=="done")throw Error(j.error||"เตรียม Stem ไม่สำเร็จ");
-  if(jobTimer)clearInterval(jobTimer);ready=true;analysis=null;sections=[];$("bar").style.width="100%";$("export").disabled=false;$("analyze").disabled=false;$("separate").disabled=false;
+  const trackTitle=$("moises_vocals").files[0].name.replace(/\.wav$/i,"").replace(/\s*\(?vocals?\)?\s*$/i,"");resetForNewTrack(trackTitle);jobId=d.jobId;const q=await fetch("/api/jobs/"+jobId),j=await q.json();if(j.state!=="done")throw Error(j.error||"เตรียม Stem ไม่สำเร็จ");
+  ready=true;$("bar").style.width="100%";$("export").disabled=false;$("analyze").disabled=false;$("separate").disabled=false;
   renderStems(j);$("job").className="status ok";$("job").textContent="นำเข้า Stem สำเร็จ · พร้อมตรวจฟังและสร้าง Song Pack";$("moisesStatus").className="status ok";$("moisesStatus").textContent="นำเข้าเรียบร้อย · 4 Stem ถูกแปลงเป็น WAV stereo 44.1 kHz แล้ว";
-  if(!$("title").value)$("title").value=$("moises_vocals").files[0].name.replace(/\.wav$/i,"").replace(/\s*\(?vocals?\)?\s*$/i,"");
+  
  }catch(e){$("moisesStatus").className="status err";$("moisesStatus").textContent="นำเข้าไม่สำเร็จ: "+e.message}
  finally{button.disabled=false}
 };
-function renderStems(j){$("stems").innerHTML=ids.map(id=>{const m=j.infos[id];return '<div class="stem"><b>'+names[id]+'</b><div><audio id="preview_'+id+'" controls preload="none" src="/api/jobs/'+jobId+'/stem/'+id+'"></audio><div class="small">'+m.duration.toFixed(2)+' วินาที · '+m.channels+' ch · '+m.sampleRate+' Hz</div></div><div class="gain"><label>Gain <span id="g_'+id+'_v">100%</span></label><input id="g_'+id+'" type="range" min="0" max="1.5" step=".01" value="1"></div></div>'}).join("");ids.forEach(id=>{$("g_"+id).oninput=()=>{const value=+$("g_"+id).value;$("g_"+id+"_v").textContent=Math.round(value*100)+"%";gains[id]=value;setPreviewGain(id,value)}});if(!$("title").value){const src=$("source").files[0];$("title").value=src?src.name.replace(/\.[^.]+$/,""):"เพลงจาก Stem ภายนอก";}}
+function renderStems(j){$("stems").innerHTML=ids.map(id=>{const m=j.infos[id];return '<div class="stem"><b>'+names[id]+'</b><div><audio id="preview_'+id+'" controls preload="none" src="/api/jobs/'+jobId+'/stem/'+id+'"></audio><div class="small">'+m.duration.toFixed(2)+' วินาที · '+m.channels+' ch · '+m.sampleRate+' Hz</div></div><div class="gain"><label>Gain <span id="g_'+id+'_v">100%</span></label><input id="g_'+id+'" type="range" min="0" max="1.5" step=".01" value="1"></div></div>'}).join("");ids.forEach(id=>{$("g_"+id).oninput=()=>{const value=+$("g_"+id).value;$("g_"+id+"_v").textContent=Math.round(value*100)+"%";gains[id]=value;setPreviewGain(id,value)}});}
 $("export").onclick=async()=>{if(!ready||!jobId)return;const data={title:$("title").value||"เพลงใหม่",artist:$("artist").value,baseBpm:+$("baseBpm").value,playBpm:+$("playBpm").value,meter:+$("meter").value,bars:+$("bars").value,clickVol:+$("clickVol").value,countVol:+$("countVol").value,clickOn:$("clickOn").checked,countOn:$("countOn").checked,sectionCountOn:$("sectionCountOn").checked,gains,analysis,sections};$("export").disabled=true;$("exportStatus").textContent="กำลังสร้าง Song Pack…";try{const r=await fetch("/api/jobs/"+jobId+"/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});if(!r.ok){const e=await r.json();throw Error(e.detail||"Export failed")}const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(data.title.replace(/[\\/:*?"<>|]/g,"_")||"song")+".stagemix";a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);$("exportStatus").className="status ok";$("exportStatus").textContent="สร้าง Song Pack สำเร็จ\nชื่อไฟล์: "+a.download+"\nขนาด: "+(blob.size/1048576).toFixed(2)+" MB\nพร้อมนำเข้า StageMix AI Live V2.34"}catch(e){$("exportStatus").className="status err";$("exportStatus").textContent="สร้าง Pack ไม่สำเร็จ: "+e.message}finally{$("export").disabled=false}};
 </script></body></html>
