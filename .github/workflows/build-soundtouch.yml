@@ -49,6 +49,45 @@ jobs:
           Pinned source commit: d9e39a7ddcf74c7a145bbba45856f30068c82b79
           License: Mozilla Public License 2.0 (MPL-2.0). See LICENSE and MPL-2.0.txt.
           EOF
+      - name: Preserve initial WSOLA configuration in generated worklet
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("stagemix-ai-live-stream-v1/vendor/soundtouch")
+          node = root / "SoundTouchNode.js"
+          source = node.read_text(encoding="utf-8")
+          old = "constructor({ context, sampleBufferType, interpolationStrategy, outputChannelCount, }) {"
+          new = "constructor({ context, sampleBufferType, interpolationStrategy, outputChannelCount, stretchParameters, }) {"
+          if old not in source:
+              raise SystemExit("SoundTouchNode constructor signature changed; refusing an unsafe patch")
+          source = source.replace(old, new, 1)
+          old = "                interpolationStrategy,\\n            },"
+          new = "                interpolationStrategy,\\n                stretchParameters,\\n            },"
+          if old not in source:
+              raise SystemExit("SoundTouchNode processorOptions block changed; refusing an unsafe patch")
+          node.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+          processor = root / "soundtouch-processor.js"
+          source = processor.read_text(encoding="utf-8")
+          old = '''\\t\\t\\tinterpolationStrategy: SoundTouchProcessorBase.resolveStrategy(options?.processorOptions?.interpolationStrategy, "[SoundTouchProcessor]")\\n\\t\\t});'''
+          new = '''\\t\\t\\tinterpolationStrategy: SoundTouchProcessorBase.resolveStrategy(options?.processorOptions?.interpolationStrategy, "[SoundTouchProcessor]")\\n\\t\\t});\\n\\t\\tconst initialStretchParameters = options?.processorOptions?.stretchParameters;\\n\\t\\tif (initialStretchParameters && typeof initialStretchParameters === "object") this._pipe.setStretchParameters(initialStretchParameters);'''
+          if old not in source:
+              raise SystemExit("SoundTouchProcessor constructor changed; refusing an unsafe patch")
+          processor.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+          offline = root / "processOffline.js"
+          source = offline.read_text(encoding="utf-8")
+          old = "        sampleBufferType,\\n    });"
+          new = "        sampleBufferType,\\n        stretchParameters,\\n    });"
+          if old not in source:
+              raise SystemExit("processOffline constructor options changed; refusing an unsafe patch")
+          source = source.replace(old, new, 1)
+          old = '''    if (stretchParameters) {\\n        stNode.setStretchParameters(stretchParameters);\\n    }\\n'''
+          if old in source:
+              source = source.replace(old, "", 1)
+          offline.write_text(source, encoding="utf-8")
+          print("Initial WSOLA parameters are wired before first render.")
+          PY
       - name: Commit generated vendor files
         run: |
           git config user.name "github-actions[bot]"
