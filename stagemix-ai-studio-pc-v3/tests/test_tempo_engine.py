@@ -29,6 +29,12 @@ require("Number($('bpm').value)||120)+1", "BPM up button changes exactly one BPM
 require("startAt+(beatTime-preTime)/rate", "section Count-in clicks follow the selected tempo")
 require("startAt+(target-preTime)/rate", "section Count-in resumes on the tempo-scaled target beat")
 require("lastSectionClock=offset", "section scheduler starts from the actual seek position")
+require("const LOW_LATENCY_STRETCH=Object.freeze({sequenceMs:80,seekWindowMs:20,overlapMs:8})", "live player selects the measured low-latency WSOLA profile")
+require("new SoundTouchNode({context:ctx,stretchParameters:LOW_LATENCY_STRETCH})", "every live stem receives the profile before its first render")
+require("activeCountInStart=preTime;await runSectionCountIn(sec,targetTime,bars,meter)", "section transition remembers the exact count-in restart position")
+require("ids.forEach(id=>audioEls[id]?.pause())", "all stems are silent throughout section Count-in")
+require("await Promise.all(list.map(async id=>{const el=audioEls[id];el.playbackRate=rate", "all stems seek to the same section boundary before restart")
+require("await Promise.all(list.map(id=>audioEls[id].play()))", "all stems restart together after the section Count-in")
 require("if(!playing||sectionTransitioning||!manifest||manifest.sectionCountOn===false)return", "section Count-in is gated by playback and pack setting")
 
 print("PASS: pitch compensation, 1-BPM controls, tempo-scaled section Count-in, 4-stem routing and underrun diagnostics")
