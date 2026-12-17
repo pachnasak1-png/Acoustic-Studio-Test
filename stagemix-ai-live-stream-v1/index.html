@@ -60,6 +60,29 @@ async function parsePack(file){
  }
  const packDurations=ids.map(id=>Number(m.stems[id].duration));
  if(packDurations.some(x=>!Number.isFinite(x)||x<=0)||Math.max(...packDurations)-Math.min(...packDurations)>.1)throw Error('ความยาว Stem ใน Manifest ไม่ตรงกันเกิน 0.1 วินาที');
+ const packDuration=Math.max(...packDurations),meter=Number(m.meter??4),bars=Number(m.bars??2),baseBpm=Number(m.baseBpm??120);
+ if(![3,4].includes(meter)||![1,2,4].includes(bars)||!Number.isFinite(baseBpm)||baseBpm<40||baseBpm>240)throw Error('ค่า BPM / Meter / Count In หลักใน Manifest ไม่ถูกต้อง');
+ if(m.analysis!=null){
+  const analysis=m.analysis,beats=analysis&&analysis.beatTimes,analysisBpm=Number(analysis&&analysis.bpm),analysisMeter=Number(analysis&&analysis.meter),analysisDuration=Number(analysis&&analysis.duration);
+  if(!analysis||typeof analysis!=='object'||!Array.isArray(beats)||beats.length<8||beats.length>100000||!Number.isFinite(analysisBpm)||analysisBpm<40||analysisBpm>240||analysisMeter!==meter||!Number.isFinite(analysisDuration)||Math.abs(analysisDuration-packDuration)>.1)throw Error('ข้อมูล AI Beat Grid / BPM / Meter / Duration ไม่ถูกต้อง');
+  let previous=-1;
+  for(const value of beats){const t=Number(value);if(!Number.isFinite(t)||t<0||t>=packDuration||t<=previous)throw Error('Beat Grid ต้องเรียงจากน้อยไปมากและอยู่ภายในความยาวเพลง');previous=t}
+ }
+ const sections=m.sections??[];
+ if(!Array.isArray(sections)||sections.length>100)throw Error('รายการ Section Marker ใน Manifest ไม่ถูกต้อง');
+ let previousTime=-1,previousBeat=-1;
+ for(let i=0;i<sections.length;i++){
+  const sec=sections[i],startTime=Number(sec&&sec.startTime),startBeat=Number(sec&&sec.startBeat),countBars=Number(sec&&sec.countInBars??0);
+  if(!sec||typeof sec!=='object'||!Number.isFinite(startTime)||startTime<0||startTime>packDuration||!Number.isInteger(startBeat)||!Number.isInteger(countBars)||![0,1,2,4].includes(countBars)||startTime<=previousTime||startBeat<=previousBeat)throw Error('Section Marker ต้องเรียงตามเวลาและ Beat และใช้ Count In ที่รองรับ');
+  if(m.analysis){
+   const beats=m.analysis.beatTimes;
+   if(startBeat<0||startBeat>=beats.length||Math.abs(Number(beats[startBeat])-startTime)>.12||Number(sec.startBar)!==Math.floor(startBeat/meter)+1)throw Error('Section Marker ไม่ตรงกับ Beat Grid หรือเลขห้อง');
+   const preBeat=startBeat-countBars*meter;
+   if(countBars&&(i===0||preBeat<0||preBeat<=previousBeat))throw Error('Count In ของ Section Marker ทับกับท่อนก่อนหน้า');
+  }else if(countBars||i>0&&startBeat<0)throw Error('ต้องมี AI Beat Grid ก่อนใช้ Section Marker หรือ Count In ระหว่างท่อน');
+  if(i===0&&countBars)throw Error('Marker แรกไม่ควรมี Count In ก่อนเริ่มเพลง');
+  previousTime=startTime;previousBeat=startBeat;
+ }
  return {m,stems};
 }
 function setTempoControlsLocked(locked){['bpm','bpmDown','bpmUp'].forEach(id=>{if($(id))$(id).disabled=!!locked})}
