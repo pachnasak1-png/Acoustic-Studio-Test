@@ -233,10 +233,11 @@ $("healthBtn").onclick=health;health();
 $("clickVol").oninput=()=>$("clickPct").textContent=Math.round(+$("clickVol").value*100)+"%";$("countVol").oninput=()=>$("countPct").textContent=Math.round(+$("countVol").value*100)+"%";
 function setJob(t,err=false){$("job").className="status "+(err?"err":"");$("job").textContent=t}
 function resetForNewTrack(trackTitle){
+ masterStop();masterDuration=0;
  if(jobTimer){clearInterval(jobTimer);jobTimer=null}
  jobId=null;ready=false;analysis=null;sections=[];timelineZoom=34;
  for(const id of ids){gains[id]=1;trackMuted[id]=false;delete previewNodes[id]}soloTrack=null;
- $("export").disabled=true;$("analyze").disabled=true;
+ $("export").disabled=true;$("analyze").disabled=true;$("masterPlay").disabled=true;$("masterPause").disabled=true;$("masterStop").disabled=true;$("testClick").disabled=true;$("testCountIn").disabled=true;$("masterSeek").disabled=true;
  $("stems").innerHTML='<div class="status">ยังไม่มีผลการแยกเสียง</div>';
  $("title").value=trackTitle||"เพลงใหม่";$("artist").value="";
  $("baseBpm").value="120";$("playBpm").value="120";$("meter").value="4";$("bars").value="2";
