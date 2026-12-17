@@ -33,7 +33,7 @@ require("const LOW_LATENCY_STRETCH=Object.freeze({sequenceMs:80,seekWindowMs:20,
 require("new SoundTouchNode({context:ctx,stretchParameters:LOW_LATENCY_STRETCH})", "every live stem receives the profile before its first render")
 require("activeCountInStart=preTime;await runSectionCountIn(sec,targetTime,bars,meter)", "section transition remembers the exact count-in restart position")
 require("ids.forEach(id=>audioEls[id]?.pause())", "all stems are silent throughout section Count-in")
-require("await Promise.all(list.map(async id=>{const el=audioEls[id];el.playbackRate=rate", "all stems seek to the same section boundary before restart")
+require("await Promise.all(list.map(async id=>{const el=audioEls[id];el.pause();el.playbackRate=rate", "all stems pause and seek to the same section boundary before restart")
 require("await Promise.all(list.map(id=>audioEls[id].play()))", "all stems restart together after the section Count-in")
 require("if(!playing||sectionTransitioning||!manifest||manifest.sectionCountOn===false)return", "section Count-in is gated by playback and pack setting")
 
