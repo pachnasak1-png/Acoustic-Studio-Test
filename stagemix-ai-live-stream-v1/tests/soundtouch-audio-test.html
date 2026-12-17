@@ -12,7 +12,18 @@ function analyze(buffer,expectedFrequency){
  const seconds=(end-start)/sr;
  let sum=0;for(let i=start;i<end;i++)sum+=x[i]*x[i];
  let onset=-1;for(let i=0;i<x.length;i++){if(Math.abs(x[i])>.005){onset=i;break}}
- return {frequency:crossings/seconds,rms:Math.sqrt(sum/(end-start)),duration:buffer.duration,onsetMs:onset<0?null:onset/sr*1000,frequencyError:Math.abs(crossings/seconds-expectedFrequency)/expectedFrequency};
+ // Check short-window energy across the rendered body, not just one middle slice.
+ // A long silent window indicates a processing dropout even when average RMS passes.
+ const windowFrames=Math.round(sr*.02),firstWindow=Math.ceil(.25*sr/windowFrames),lastWindow=Math.floor((x.length-.15*sr)/windowFrames);
+ let maxSilentWindowMs=0,currentSilentMs=0;
+ for(let w=firstWindow;w<lastWindow;w++){
+  let windowSum=0;const from=w*windowFrames,to=Math.min(x.length,from+windowFrames);
+  for(let i=from;i<to;i++)windowSum+=x[i]*x[i];
+  const silent=Math.sqrt(windowSum/Math.max(1,to-from))<.012;
+  currentSilentMs=silent?currentSilentMs+20:0;
+  maxSilentWindowMs=Math.max(maxSilentWindowMs,currentSilentMs);
+ }
+ return {frequency:crossings/seconds,rms:Math.sqrt(sum/(end-start)),duration:buffer.duration,onsetMs:onset<0?null:onset/sr*1000,maxSilentWindowMs,frequencyError:Math.abs(crossings/seconds-expectedFrequency)/expectedFrequency};
 }
 try{
  const sr=44100,duration=4,frequencies=[220,330,440,550],rates=[.8,1,1.25],results=[];
@@ -29,7 +40,7 @@ try{
    const output=await processOffline({input,processorUrl:'../vendor/soundtouch/soundtouch-processor.js',playbackRate:rate});
    const measured=analyze(output,frequency),expectedDuration=duration/rate;
    const durationError=Math.abs(measured.duration-expectedDuration)/expectedDuration;
-   if(!Number.isFinite(measured.frequency)||measured.rms<.01||measured.frequencyError>.025||durationError>.002||measured.onsetMs===null)
+   if(!Number.isFinite(measured.frequency)||measured.rms<.01||measured.frequencyError>.025||durationError>.002||measured.onsetMs===null||measured.maxSilentWindowMs>80)
     throw new Error('stem '+index+' at rate '+rate+' failed: '+JSON.stringify({measured,expectedDuration,durationError}));
    stems.push({stem:index+1,expectedFrequency:frequency,...measured,durationError});
   }
