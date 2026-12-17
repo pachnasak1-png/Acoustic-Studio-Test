@@ -31,22 +31,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Check embedded Studio JavaScript syntax
+      - name: Check embedded Studio and Live JavaScript syntax
         run: |
           python - <<'PY'
           import re
           from pathlib import Path
-          html=Path('stagemix-ai-studio-pc-v3/index.html').read_text(encoding='utf-8')
-          scripts=re.findall(r'<script>(.*?)</script>', html, re.S)
-          assert len(scripts)==1, 'Expected one inline script'
-          Path('/tmp/studio.js').write_text(scripts[0], encoding='utf-8')
-          PY
-          node --check /tmp/studio.js
+          pc_html=Path('stagemix-ai-studio-pc-v3/index.html').read_text(encoding='utf-8')
+          pc_scripts=re.findall(r'<script>(.*?)</script>', pc_html, re.S)
+          assert len(pc_scripts)==1, 'Expected one inline PC Studio script'
+          Path('/tmp/studio.js').write_text(pc_scripts[0], encoding='utf-8')
           live_html=Path('stagemix-ai-live-stream-v1/index.html').read_text(encoding='utf-8')
           live_scripts=re.findall(r'<script type="module">(.*?)</script>', live_html, re.S)
           assert len(live_scripts)==1, 'Expected one Live module script'
           Path('/tmp/live.js').write_text(live_scripts[0], encoding='utf-8')
           PY
+          node --check /tmp/studio.js
           node --check /tmp/live.js
 
   windows-launcher:
