@@ -56,17 +56,45 @@ jobs:
         shell: pwsh
         run: |
           $testRoot = Join-Path $env:RUNNER_TEMP 'StageMix (Windows Launcher Test)'
-          New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
+          $shim = Join-Path $testRoot 'shim'
+          New-Item -ItemType Directory -Force -Path $shim | Out-Null
           Copy-Item 'stagemix-ai-studio-pc-v3/START_WINDOWS.bat' $testRoot
+          $python = (Get-Command python).Source
+          $env:STAGEMIX_TEST_PYTHON = $python
+          $source = @'
+          using System;
+          using System.Diagnostics;
+          public class PyLauncherShim {
+            public static int Main(string[] args) {
+              var start = new ProcessStartInfo();
+              start.FileName = Environment.GetEnvironmentVariable("STAGEMIX_TEST_PYTHON");
+              start.UseShellExecute = false;
+              for (int i = 0; i < args.Length; i++) {
+                if (i == 0 && args[i] == "-3.11") continue;
+                start.ArgumentList.Add(args[i]);
+              }
+              using (var process = Process.Start(start)) {
+                process.WaitForExit();
+                return process.ExitCode;
+              }
+            }
+          }
+          '@
+          Add-Type -TypeDefinition $source -OutputAssembly (Join-Path $shim 'py.exe') -OutputType ConsoleApplication
           Push-Location $testRoot
           try {
             $PSNativeCommandUseErrorActionPreference = $false
-            $env:PATH = "$env:SystemRoot\System32"
+            $env:PATH = "$shim;$env:SystemRoot\System32"
             $output = cmd /d /c "START_WINDOWS.bat < nul" 2>&1
             $output | ForEach-Object { Write-Host $_ }
-            if (($output -join "`n") -notmatch 'Python Launcher is missing') {
-              throw "Launcher did not print the expected missing-Python prerequisite message"
+            if (($output -join "`n") -notmatch 'NVIDIA driver utility nvidia-smi was not found') {
+              throw "Launcher did not complete Python 3.11 setup preflight from a parenthesized path"
+            }
+            if (-not (Test-Path (Join-Path $testRoot '.runtime\Scripts\python.exe'))) {
+              throw "Launcher did not create its isolated Python 3.11 runtime"
             }
           } finally {
+            Pop-Location
+          }
             Pop-Location
           }
