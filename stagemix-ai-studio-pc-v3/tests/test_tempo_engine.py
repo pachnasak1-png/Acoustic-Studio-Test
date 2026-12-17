@@ -18,4 +18,12 @@ require("function setTempoControlsLocked(locked)", "tempo controls can be locked
 require("createSoundTouchNode(id,rate||1)", "seek rebuild restores the active tempo rate")
 require("underrunCount", "per-stem underrun diagnostics are exposed")
 require("addEventListener('metrics'", "AudioWorklet metrics are collected per stem")
-print("PASS: tempo rate path, per-stem SoundTouch routing, count-in lock and underrun diagnostics")
+require("Math.pow(2, pitchSemitones / 12) / playbackRate", "SoundTouch compensates pitch when the source rate changes")
+require('Number($("bpm").value)||120)-1', "BPM down button changes exactly one BPM")
+require('Number($("bpm").value)||120)+1', "BPM up button changes exactly one BPM")
+require("startAt+(beatTime-preTime)/rate", "section Count-in clicks follow the selected tempo")
+require("startAt+(target-preTime)/rate", "section Count-in resumes on the tempo-scaled target beat")
+require("lastSectionClock=offset", "section scheduler starts from the actual seek position")
+require("if(!playing||sectionTransitioning||!manifest||manifest.sectionCountOn===false)return", "section Count-in is gated by playback and pack setting")
+
+print("PASS: pitch compensation, 1-BPM controls, tempo-scaled section Count-in, 4-stem routing and underrun diagnostics")
