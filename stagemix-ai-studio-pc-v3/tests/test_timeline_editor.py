@@ -49,3 +49,9 @@ assert "function changeLiveKey(delta)" in live_source, "iPad transpose uses semi
 assert "node.pitchSemitones.setValueAtTime(transposeSemitones" in live_source, "iPad applies key shift to all SoundTouch stem nodes"
 assert "manifest.transposeSemitones" in live_source, "iPad restores PC Song Pack key offset"
 print("PASS: PC and iPad key detection metadata and semitone transpose controls")
+pc_api = (HTML.parent / "app.py").read_text(encoding="utf-8")
+pc_analyzer = (HTML.parent / "analyzer.py").read_text(encoding="utf-8")
+assert '"key":base_key' in pc_api and '"transposeSemitones":transpose_semitones' in pc_api, "Song Pack API preserves original key and transpose offset"
+assert '"keyLabel": detected_key_label' in pc_analyzer and "major_profile" in pc_analyzer, "AI analysis estimates major/minor musical key"
+assert 'app.mount("/vendor"' in pc_api, "PC serves local SoundTouch worklet assets"
+print("PASS: AI key estimate and Song Pack key metadata")
