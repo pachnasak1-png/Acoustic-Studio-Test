@@ -25,7 +25,7 @@ Windows-local PC application for real 4-stem AI separation and Song Pack export 
 ## Python compatibility
 Python 3.14 remains installed as-is. StageMix uses Python 3.11 because the pinned PyTorch 2.5.1 Windows wheels used by this build target Python 3.11 and have more predictable compatibility with Demucs 4.0.1. The launcher reuses `.venv` beside the app and does not alter global Python packages. It accepts either `py -3.11` or a direct Python 3.11 `python.exe`; it does not invoke winget.
 
-If winget is unavailable or blocked, install Python 3.11 x64 manually from https://www.python.org/downloads/release/python-3119/ and run the launcher again. Select the Python Launcher option if the installer offers it.
+If Python 3.11 is not installed, install Python 3.11 x64 from https://www.python.org/downloads/release/python-3119/ and run the launcher again. The launcher can use either the Python Launcher or the direct Python executable.
 
 ## GPU and performance
 - The launcher requires `nvidia-smi` and installs PyTorch 2.5.1 + CUDA 12.1 wheels.
