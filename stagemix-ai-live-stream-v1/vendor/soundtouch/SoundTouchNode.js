@@ -56,7 +56,7 @@ export class SoundTouchNode extends AudioWorkletNode {
      * Creates a SoundTouchNode instance.
      * @param options - Node and processor configuration.
      */
-    constructor({ context, sampleBufferType, interpolationStrategy, outputChannelCount, stretchParameters, }) {
+    constructor({ context, sampleBufferType, interpolationStrategy, outputChannelCount, }) {
         super(context, PROCESSOR_NAME, {
             numberOfInputs: 1,
             numberOfOutputs: 1,
@@ -64,7 +64,6 @@ export class SoundTouchNode extends AudioWorkletNode {
             processorOptions: {
                 sampleBufferType: sampleBufferType ?? DEFAULT_SAMPLE_BUFFER_TYPE,
                 interpolationStrategy,
-                stretchParameters,
             },
         });
         this.port.onmessage = (event) => {
