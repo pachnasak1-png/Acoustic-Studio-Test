@@ -1,0 +1,132 @@
+import json
+import math
+import tempfile
+import threading
+import wave
+import zipfile
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+IDS = ("vocals", "drums", "bass", "other")
+RATE = 44100
+SECONDS = 8
+FRAMES = RATE * SECONDS
+
+
+def create_pack(path: Path) -> None:
+    with tempfile.TemporaryDirectory() as td:
+        work = Path(td)
+        stems = {}
+        for index, stem in enumerate(IDS):
+            wav_path = work / f"{stem}.wav"
+            with wave.open(str(wav_path), "wb") as out:
+                out.setnchannels(2)
+                out.setsampwidth(2)
+                out.setframerate(RATE)
+                frames = bytearray()
+                for n in range(FRAMES):
+                    sample = int(2500 * math.sin(2 * math.pi * (110 + index * 55) * n / RATE))
+                    frames.extend(sample.to_bytes(2, "little", signed=True) * 2)
+                out.writeframes(frames)
+            stems[stem] = {
+                "path": f"stems/{stem}.audio",
+                "frames": FRAMES,
+                "sampleRate": RATE,
+                "channels": 2,
+                "duration": SECONDS,
+                "gain": 1,
+            }
+
+        manifest = {
+            "format": "StageMixAI",
+            "version": 1,
+            "title": "WebKit Live Smoke Test",
+            "baseBpm": 120,
+            "playBpm": 120,
+            "meter": 4,
+            "bars": 1,
+            "clickOn": False,
+            "countOn": False,
+            "sectionCountOn": False,
+            "stems": stems,
+            "analysis": {
+                "bpm": 120,
+                "meter": 4,
+                "duration": SECONDS,
+                "beatTimes": [i * 0.5 for i in range(16)],
+            },
+            "sections": [
+                {"label": "Intro", "startTime": 0, "startBeat": 0, "startBar": 1, "countInBars": 0}
+            ],
+        }
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+            archive.writestr("manifest.json", json.dumps(manifest, separators=(",", ":")))
+            for stem in IDS:
+                archive.write(work / f"{stem}.wav", f"stems/{stem}.audio")
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+
+def main() -> None:
+    live_root = Path(__file__).resolve().parents[2] / "stagemix-ai-live-stream-v1"
+    with tempfile.TemporaryDirectory() as td:
+        pack_path = Path(td) / "webkit-smoke.stagemix"
+        create_pack(pack_path)
+
+        handler = partial(QuietHandler, directory=str(live_root))
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        errors = []
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.webkit.launch()
+                page = browser.new_page()
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                response = page.goto(f"http://127.0.0.1:{server.server_port}/", wait_until="load")
+                assert response and response.status == 200
+                assert page.locator("#pack").count() == 1
+
+                page.locator("#pack").set_input_files(str(pack_path))
+                page.wait_for_function(
+                    "() => document.querySelector('#importStatus').textContent.includes('นำเข้า') "
+                    "&& document.querySelector('#importStatus').textContent.includes('สำเร็จ')",
+                    timeout=15000,
+                )
+                assert page.locator("#arrangementStatus").inner_text().find("Intro") >= 0
+
+                bpm = page.locator("#bpm")
+                assert bpm.input_value() == "120"
+                page.locator("#bpmUp").click()
+                assert bpm.input_value() == "121"
+                page.locator("#bpmDown").click()
+                assert bpm.input_value() == "120"
+
+                page.locator("#play").click()
+                page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
+                    timeout=15000,
+                )
+                page.wait_for_function(
+                    "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
+                    timeout=20000,
+                )
+                page.locator("#stop").click()
+                assert not errors, errors
+                browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    print("PASS: WebKit loaded Live, imported a valid four-stem Song Pack, stepped BPM by 1, and ran all four SoundTouch AudioWorklets")
+
+
+if __name__ == "__main__":
+    main()
