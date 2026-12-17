@@ -124,8 +124,8 @@ def health():
 async def separate(file: UploadFile = File(...)):
     if not file.filename: raise HTTPException(400, "กรุณาเลือกไฟล์เพลง")
     ext = Path(file.filename).suffix.lower()
-    if ext not in {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aiff", ".aif"}:
-        raise HTTPException(400, "รองรับ WAV, MP3, FLAC, M4A, OGG และ AIFF")
+    if ext not in {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aiff", ".aif", ".mp4", ".mov", ".mkv", ".webm"}:
+        raise HTTPException(400, "รองรับ WAV, MP3, FLAC, M4A, OGG, AIFF และวิดีโอ MP4, MOV, MKV, WEBM (ระบบจะดึงเฉพาะเสียง)")
     cleanup_old_jobs()
     free_bytes = shutil.disk_usage(WORK).free
     if free_bytes < MIN_FREE_DISK_BYTES:
