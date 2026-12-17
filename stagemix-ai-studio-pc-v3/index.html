@@ -167,7 +167,7 @@ function updateMasterUI(){
 async function masterPlay(){
  if(!ready)return;
  try{
-  const list=await ensureMasterAudio();masterTestToken++;const token=masterTestToken;
+  const list=await ensureMasterAudio();masterTestToken++;cancelMasterClicks();const token=masterTestToken;
   const start=list[0].currentTime||0,rate=masterRate();list.forEach(a=>{a.pause();a.playbackRate=rate;a.preservesPitch=true;a.webkitPreservesPitch=true;a.currentTime=start});
   if(start===0&&$("countOn").checked){
    masterCounting=true;$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;$("transportStatus").textContent="Count-in "+$("bars").value+" ห้อง";
