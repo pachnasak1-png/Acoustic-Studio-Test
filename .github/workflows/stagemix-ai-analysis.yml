@@ -38,3 +38,6 @@ jobs:
       - name: Run StageMix four-stem pack export integration test
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_pack_export.py
+      - name: Verify pitch-preserving tempo engine wiring
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_tempo_engine.py
