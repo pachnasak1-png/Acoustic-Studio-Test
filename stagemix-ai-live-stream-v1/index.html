@@ -113,7 +113,19 @@ function masterAudio(){for(const id of ids)if(audioEls[id])return audioEls[id];r
 function playbackClock(){const master=masterAudio();return master&&Number.isFinite(master.currentTime)?master.currentTime:pausedAt}
 function updateTime(){const now=playbackClock();$('time').textContent=fmt(now)+' / '+fmt(duration);if(duration)$('seek').value=Math.round((now/duration)*1000)}
 function tick(){if(!playing)return;const active=ids.map(id=>audioEls[id]).filter(Boolean);if(active.length){pausedAt=playbackClock();updateTime();const allEnded=active.every(a=>a.ended||a.currentTime>=duration-.03);if(allEnded){const hasNext=currentQueueId!==null;stop();if(hasNext)advanceSetlist();else $('playStatus').textContent='เพลงจบแล้ว';return}}raf=requestAnimationFrame(tick)}
-function resetWorkletsForSeek(rate){if(!ctx||nativePitchTempo)return;for(const id of ids){if(!mediaNodes[id]||!soundtouchNodes[id]||!gains[id])continue;const old=soundtouchNodes[id];try{mediaNodes[id].disconnect(old)}catch(e){}try{old.disconnect()}catch(e){}try{old.port.close()}catch(e){}const node=new SoundTouchNode({context:ctx});node.playbackRate.setValueAtTime(rate||1,ctx.currentTime);soundtouchNodes[id]=node;mediaNodes[id].connect(node);node.connect(gains[id])}}
+const workletMetrics={};
+function showWorkletMetrics(){
+ const rows=ids.filter(id=>workletMetrics[id]).map(id=>{const m=workletMetrics[id];return id+': underrun '+m.underrunCount+'/'+m.blockCount+' · buffer '+m.framesBuffered+'f'});
+ $('runtime').textContent=rows.length?'SoundTouch AudioWorklet · '+rows.join(' | '):'Audio Engine พร้อม · รอข้อมูลวัดผลจาก AudioWorklet';
+}
+function createSoundTouchNode(id,rate=1){
+ const node=new SoundTouchNode({context:ctx});
+ node.playbackRate.setValueAtTime(rate,ctx.currentTime);
+ node.addEventListener('metrics',event=>{workletMetrics[id]=event.detail;showWorkletMetrics()});
+ soundtouchNodes[id]=node;
+ return node;
+}
+function resetWorkletsForSeek(rate){if(!ctx||nativePitchTempo)return;for(const id of ids){if(!mediaNodes[id]||!soundtouchNodes[id]||!gains[id])continue;const old=soundtouchNodes[id];try{mediaNodes[id].disconnect(old)}catch(e){}try{old.disconnect()}catch(e){}try{old.port.close()}catch(e){}const node=createSoundTouchNode(id,rate||1);mediaNodes[id].connect(node);node.connect(gains[id])}}
 async function ensureAudio(){
  if(!ctx){
   ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
@@ -129,7 +141,7 @@ async function ensureAudio(){
   if(!audioEls[id]||mediaNodes[id])continue;
   mediaNodes[id]=ctx.createMediaElementSource(audioEls[id]);
   gains[id]=ctx.createGain();gains[id].gain.value=muted[id]?0:+$('v_'+id).value;
-  soundtouchNodes[id]=new SoundTouchNode({context:ctx});
+  createSoundTouchNode(id,1);
   audioEls[id].preservesPitch=false;audioEls[id].webkitPreservesPitch=false;audioEls[id].mozPreservesPitch=false;
   mediaNodes[id].connect(soundtouchNodes[id]);soundtouchNodes[id].connect(gains[id]);
   gains[id].connect(backingBus);
