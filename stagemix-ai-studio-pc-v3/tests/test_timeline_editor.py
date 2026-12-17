@@ -41,7 +41,7 @@ require("function changePCTranspose(delta)", "PC transpose range is controlled i
 require("pitch.pitchSemitones.setValueAtTime(transposeSemitones", "PC applies key shift to the SoundTouch processor")
 require("key:selectedKey.root", "PC exports the original key in Song Pack metadata")
 require("transposeSemitones,baseBpm", "PC exports the selected semitone offset")
-live_html = HTML.parents[2] / "stagemix-ai-live-stream-v1" / "index.html"
+live_html = HTML.parents[1] / "stagemix-ai-live-stream-v1" / "index.html"
 live_source = live_html.read_text(encoding="utf-8")
 assert 'id="songKeyTitle"' in live_source, "iPad displays song title followed by current key"
 assert 'id="liveKeyDown"' in live_source and 'id="liveKeyUp"' in live_source, "iPad has half-semitone transpose controls"
