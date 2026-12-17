@@ -51,7 +51,7 @@ button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
 .timeline-wrap{margin:14px 0;padding:13px;background:#091323;border:1px solid #263954;border-radius:12px}
 .timeline-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 9px}.timeline-toolbar label{margin:0;color:#aebed5}.timeline-toolbar input{width:min(240px,35vw);accent-color:var(--blue)}.timeline-toolbar output{min-width:58px;color:#62d5ff;font-variant-numeric:tabular-nums}.timeline-toolbar button{padding:6px 10px;font-size:11px}
 .timeline-scroll{overflow-x:auto;overflow-y:hidden;padding:8px 0;touch-action:pan-x}
-.timeline-lane{position:relative;min-width:1000px;background:repeating-linear-gradient(90deg,transparent 0,transparent 33px,#26344d 34px),#101a2d;border:1px solid #31415e;border-radius:8px}
+.timeline-lane{position:relative;min-width:320px;background:repeating-linear-gradient(90deg,transparent 0,transparent 33px,#26344d 34px),#101a2d;border:1px solid #31415e;border-radius:8px}
 .timeline-ruler{height:28px;position:absolute;inset:0 0 auto;border-bottom:1px solid #41516b}
 .timeline-tick{position:absolute;top:0;height:28px;border-left:1px solid #60718d;padding:3px 4px;color:#aebdd4;font-size:10px}
 .timeline-track{position:absolute;left:0;right:0;height:39px;border-bottom:1px solid #2b3a54;background:linear-gradient(180deg,transparent 49%,#263650 50%,transparent 51%)}
@@ -126,7 +126,7 @@ function ensureTimeline(){
 }
 function renderTimeline(){
  ensureTimeline();const lane=$("timelineLane");lane.innerHTML="";
- const dur=Math.max(1,Number(analysis&&analysis.duration)||1),beats=analysis&&analysis.beatTimes||[],meter=Number(analysis&&analysis.meter)||Number($("meter").value)||4,width=Math.max(1000,Math.ceil(dur*timelineZoom));
+ const dur=Math.max(1,Number(analysis&&analysis.duration)||1),beats=analysis&&analysis.beatTimes||[],meter=Number(analysis&&analysis.meter)||Number($("meter").value)||4,width=Math.max(320,Math.ceil(dur*timelineZoom));
  lane.style.width=width+"px";lane.style.height="204px";
  const ruler=document.createElement("div");ruler.className="timeline-ruler";
  const step=beats.length?Math.max(1,meter):1;
