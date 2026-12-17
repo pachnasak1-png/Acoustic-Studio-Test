@@ -72,7 +72,7 @@ async function parsePack(file){
  if(!Array.isArray(sections)||sections.length>100)throw Error('รายการ Section Marker ใน Manifest ไม่ถูกต้อง');
  let previousTime=-1,previousBeat=-1;
  for(let i=0;i<sections.length;i++){
-  const sec=sections[i],startTime=Number(sec&&sec.startTime),startBeat=Number(sec&&sec.startBeat),countBars=Number(sec&&sec.countInBars??0);
+  const sec=sections[i],startTime=Number(sec&&sec.startTime),startBeat=Number(sec&&sec.startBeat),countBars=Number((sec&&sec.countInBars)??0);
   if(!sec||typeof sec!=='object'||!Number.isFinite(startTime)||startTime<0||startTime>packDuration||!Number.isInteger(startBeat)||!Number.isInteger(countBars)||![0,1,2,4].includes(countBars)||startTime<=previousTime||startBeat<=previousBeat)throw Error('Section Marker ต้องเรียงตามเวลาและ Beat และใช้ Count In ที่รองรับ');
   if(m.analysis){
    const beats=m.analysis.beatTimes;
