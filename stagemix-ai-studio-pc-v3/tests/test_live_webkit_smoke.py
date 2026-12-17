@@ -129,7 +129,7 @@ def main() -> None:
                 assert "WebKit Live Smoke Test — Key: D minor" in page.locator("#songKeyTitle").inner_text()
                 page.locator("#liveKeyUp").click()
                 assert "WebKit Live Smoke Test — Key: Eb minor" in page.locator("#songKeyTitle").inner_text()
-                assert page.locator("#liveKeyShift").inner_text() == "1 st"
+                assert page.locator("#liveKeyShift").inner_text() == "+1 st"
                 page.locator("#liveKeyReset").click()
                 assert "WebKit Live Smoke Test — Key: D minor" in page.locator("#songKeyTitle").inner_text()
 
