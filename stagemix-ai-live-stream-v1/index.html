@@ -161,7 +161,7 @@ async function runSectionCountIn(sec,targetTime,bars,meter){
   if(token!==transportToken)return;
   const resumeAt=Math.max(0,Math.min(duration,targetTime));
   resetWorkletsForSeek(rate);
-  await Promise.all(list.map(async id=>{const el=audioEls[id];el.playbackRate=rate;if(soundtouchNodes[id])soundtouchNodes[id].playbackRate.setValueAtTime(rate,ctx.currentTime);await seekAudioTo(el,resumeAt)}));
+  await Promise.all(list.map(async id=>{const el=audioEls[id];el.playbackRate=1;if(soundtouchNodes[id])soundtouchNodes[id].playbackRate.setValueAtTime(rate,ctx.currentTime);await seekAudioTo(el,resumeAt)}));
   if(token!==transportToken)return;
   await Promise.all(list.map(id=>audioEls[id].play()));
   if(token!==transportToken){ids.forEach(id=>audioEls[id]?.pause());return}
