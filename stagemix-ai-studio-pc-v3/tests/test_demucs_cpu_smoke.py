@@ -1,12 +1,13 @@
 import math
+import sys
 import tempfile
-import time
 import wave
 import zipfile
 from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import app as studio
 
 
