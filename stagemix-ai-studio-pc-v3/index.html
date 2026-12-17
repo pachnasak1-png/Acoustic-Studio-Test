@@ -85,6 +85,22 @@ footer{padding:8px 3px;color:#7486a2}
 <script>
 // PC timeline regression coverage: test_timeline_editor.py
 const $=id=>document.getElementById(id);let jobId=null,jobTimer=null,ready=false,analysis=null,sections=[];const ids=["vocals","drums","bass","other"],names={vocals:"Vocals",drums:"Drums",bass:"Bass",other:"Other"},gains={vocals:1,drums:1,bass:1,other:1};
+let previewContext=null;const previewNodes={};
+function setPreviewGain(id,value){
+ const audio=$("preview_"+id);if(!audio)return;
+ try{
+  if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
+  if(!previewNodes[id]){
+   const source=previewContext.createMediaElementSource(audio),gain=previewContext.createGain();
+   source.connect(gain);gain.connect(previewContext.destination);previewNodes[id]=gain;
+  }
+  if(previewContext.state==="suspended")previewContext.resume();
+  audio.volume=1;previewNodes[id].gain.setTargetAtTime(value,previewContext.currentTime,.015);
+ }catch(error){
+  audio.volume=Math.min(1,value);
+  $("g_"+id+"_v").title="เบราว์เซอร์ไม่รองรับ Gain เกิน 100% สำหรับ Preview";
+ }
+}
 async function health(){try{const r=await fetch("/api/health"),d=await r.json();$("health").className="status "+(d.ok?"ok":"err");$("health").textContent=d.ok?("Python AI runtime พร้อม\nPyTorch: "+d.torch+"\nอุปกรณ์ประมวลผล: "+d.gpu+"\nCUDA: "+(d.cuda?"พร้อมใช้งาน":"ไม่พบ — ใช้ CPU")):"ยังไม่พร้อม: "+d.error}catch(e){$("health").className="status err";$("health").textContent="เชื่อมต่อ PC service ไม่ได้: "+e.message}}
 $("healthBtn").onclick=health;health();
 $("clickVol").oninput=()=>$("clickPct").textContent=Math.round(+$("clickVol").value*100)+"%";$("countVol").oninput=()=>$("countPct").textContent=Math.round(+$("countVol").value*100)+"%";
@@ -192,6 +208,6 @@ $("addMarker").onclick=()=>{
  sections.push({id:"manual-"+Date.now(),label:"ท่อนใหม่",startTime:t,endTime:analysis.duration,startBeat:barBeat,startBar:Math.floor(barBeat/meter)+1,countInBars:2,confidence:0});
  sections.sort((a,b)=>a.startTime-b.startTime);renderMarkers();
 };
-function renderStems(j){$("stems").innerHTML=ids.map(id=>{const m=j.infos[id];return '<div class="stem"><b>'+names[id]+'</b><div><audio id="preview_'+id+'" controls preload="none" src="/api/jobs/'+jobId+'/stem/'+id+'"></audio><div class="small">'+m.duration.toFixed(2)+' วินาที · '+m.channels+' ch · '+m.sampleRate+' Hz</div></div><div class="gain"><label>Gain <span id="g_'+id+'_v">100%</span></label><input id="g_'+id+'" type="range" min="0" max="1.5" step=".01" value="1"></div></div>'}).join("");ids.forEach(id=>{$("g_"+id).oninput=()=>{const value=+$("g_"+id).value;$("g_"+id+"_v").textContent=Math.round(value*100)+"%";gains[id]=value;const preview=$("preview_"+id);if(preview)preview.volume=Math.min(1,value)}});if(!$("title").value)$("title").value=$("source").files[0].name.replace(/\.[^.]+$/,"");}
+function renderStems(j){$("stems").innerHTML=ids.map(id=>{const m=j.infos[id];return '<div class="stem"><b>'+names[id]+'</b><div><audio id="preview_'+id+'" controls preload="none" src="/api/jobs/'+jobId+'/stem/'+id+'"></audio><div class="small">'+m.duration.toFixed(2)+' วินาที · '+m.channels+' ch · '+m.sampleRate+' Hz</div></div><div class="gain"><label>Gain <span id="g_'+id+'_v">100%</span></label><input id="g_'+id+'" type="range" min="0" max="1.5" step=".01" value="1"></div></div>'}).join("");ids.forEach(id=>{$("g_"+id).oninput=()=>{const value=+$("g_"+id).value;$("g_"+id+"_v").textContent=Math.round(value*100)+"%";gains[id]=value;setPreviewGain(id,value)}});if(!$("title").value)$("title").value=$("source").files[0].name.replace(/\.[^.]+$/,"");}
 $("export").onclick=async()=>{if(!ready||!jobId)return;const data={title:$("title").value||"เพลงใหม่",artist:$("artist").value,baseBpm:+$("baseBpm").value,playBpm:+$("playBpm").value,meter:+$("meter").value,bars:+$("bars").value,clickVol:+$("clickVol").value,countVol:+$("countVol").value,clickOn:$("clickOn").checked,countOn:$("countOn").checked,sectionCountOn:$("sectionCountOn").checked,gains,analysis,sections};$("export").disabled=true;$("exportStatus").textContent="กำลังสร้าง Song Pack…";try{const r=await fetch("/api/jobs/"+jobId+"/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});if(!r.ok){const e=await r.json();throw Error(e.detail||"Export failed")}const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(data.title.replace(/[\\/:*?"<>|]/g,"_")||"song")+".stagemix";a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);$("exportStatus").className="status ok";$("exportStatus").textContent="สร้าง Song Pack สำเร็จ\nชื่อไฟล์: "+a.download+"\nขนาด: "+(blob.size/1048576).toFixed(2)+" MB\nพร้อมนำเข้า StageMix AI Live V2.34"}catch(e){$("exportStatus").className="status err";$("exportStatus").textContent="สร้าง Pack ไม่สำเร็จ: "+e.message}finally{$("export").disabled=false}};
 </script></body></html>
