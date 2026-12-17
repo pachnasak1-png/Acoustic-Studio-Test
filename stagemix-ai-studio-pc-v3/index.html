@@ -105,14 +105,14 @@ section,section:nth-of-type(n){grid-column:1/-1}
 <script>
 // PC timeline regression coverage: test_timeline_editor.py
 const $=id=>document.getElementById(id);let jobId=null,jobTimer=null,ready=false,analysis=null,sections=[];const ids=["vocals","drums","bass","other"],names={vocals:"Vocals",drums:"Drums",bass:"Bass",other:"Other"},gains={vocals:1,drums:1,bass:1,other:1};
-let timelineZoom=34;let previewContext=null,masterBus=null,masterVolume=1,soloTrack=null;const previewNodes={},trackMuted={vocals:false,drums:false,bass:false,other:false};
+let timelineZoom=34;let previewContext=null,masterBus=null,masterVolume=1,soloTrack=null;const previewNodes={},previewSources={},trackMuted={vocals:false,drums:false,bass:false,other:false};
 function setPreviewGain(id,value){
  const audio=$("preview_"+id);if(!audio)return;
  try{
   if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
   if(!previewNodes[id]){
    const source=previewContext.createMediaElementSource(audio),gain=previewContext.createGain();
-   source.connect(gain);gain.connect(ensureMasterBus());previewNodes[id]=gain;
+   source.connect(gain);gain.connect(ensureMasterBus());previewSources[id]=source;previewNodes[id]=gain;
   }
   if(previewContext.state==="suspended")previewContext.resume();
   audio.volume=1;applyMixerGains();
@@ -136,7 +136,7 @@ async function ensureMasterAudio(){
  masterDuration=Math.min(...list.map(a=>Number(a.duration)||0));if(!Number.isFinite(masterDuration)||masterDuration<=0)throw Error("อ่านความยาว Stem ไม่ได้");
  if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
  ensureMasterBus();if(!clickBus){clickBus=previewContext.createGain();clickBus.connect(ensureMasterBus())}
- ids.forEach(id=>{const a=$("preview_"+id);if(a&&!previewNodes[id]){const src=previewContext.createMediaElementSource(a),g=previewContext.createGain();src.connect(g);g.connect(ensureMasterBus());previewNodes[id]=g}if(a){a.volume=1;a.preservesPitch=true;a.webkitPreservesPitch=true;previewNodes[id]?.gain.setValueAtTime(gains[id],previewContext.currentTime)}});
+ ids.forEach(id=>{const a=$("preview_"+id);if(a&&!previewNodes[id]){const src=previewContext.createMediaElementSource(a),g=previewContext.createGain();src.connect(g);g.connect(ensureMasterBus());previewSources[id]=src;previewNodes[id]=g}if(a){a.volume=1;a.preservesPitch=true;a.webkitPreservesPitch=true;previewNodes[id]?.gain.setValueAtTime(gains[id],previewContext.currentTime)}});
  applyMixerGains();if(previewContext.state==="suspended")await previewContext.resume();
  $("masterSeek").disabled=false;$("masterSeek").max=String(Math.round(masterDuration*1000));$("transportDuration").textContent="/ "+fmtTime(masterDuration);
  $("studioTrackCount").textContent="4 / 4 READY";$("studioTempo").textContent=getMasterBpm()+" BPM";$("studioMeter").textContent=$("meter").value+"/4";$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF";
@@ -243,7 +243,7 @@ function resetForNewTrack(trackTitle){
  masterStop();masterDuration=0;loopA=null;loopB=null;loopEnabled=false;$("toggleLoop").textContent="Loop OFF";$("toggleLoop").classList.remove("active");
  if(jobTimer){clearInterval(jobTimer);jobTimer=null}
  jobId=null;ready=false;analysis=null;sections=[];timelineZoom=34;
- for(const id of ids){gains[id]=1;trackMuted[id]=false;delete previewNodes[id]}soloTrack=null;
+ for(const id of ids){gains[id]=1;trackMuted[id]=false;try{previewSources[id]?.disconnect();previewNodes[id]?.disconnect()}catch{}delete previewSources[id];delete previewNodes[id]}soloTrack=null;
  $("export").disabled=true;$("analyze").disabled=true;$("masterPlay").disabled=true;$("masterPause").disabled=true;$("masterStop").disabled=true;$("testClick").disabled=true;$("testCountIn").disabled=true;$("setLoopA").disabled=true;$("setLoopB").disabled=true;$("toggleLoop").disabled=true;$("masterSeek").disabled=true;
  $("stems").innerHTML='<div class="status">ยังไม่มีผลการแยกเสียง</div>';
  $("title").value=trackTitle||"เพลงใหม่";$("artist").value="";
