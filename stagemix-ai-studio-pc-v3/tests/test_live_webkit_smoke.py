@@ -44,6 +44,9 @@ def create_pack(path: Path) -> None:
             "format": "StageMixAI",
             "version": 1,
             "title": "WebKit Live Smoke Test",
+            "key": "C",
+            "keyMode": "major",
+            "transposeSemitones": 0,
             "baseBpm": 120,
             "playBpm": 120,
             "meter": 4,
@@ -75,13 +78,13 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 def main() -> None:
-    live_root = Path(__file__).resolve().parents[2] / "stagemix-ai-live-stream-v1"
+    repo_root = Path(__file__).resolve().parents[2]
     with tempfile.TemporaryDirectory() as td:
         pack_path = Path(td) / "webkit-smoke.stagemix"
         create_pack(pack_path)
         assert 150_000_000 <= pack_path.stat().st_size <= 160_000_000, pack_path.stat().st_size
 
-        handler = partial(QuietHandler, directory=str(live_root))
+        handler = partial(QuietHandler, directory=str(repo_root))
         server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -93,7 +96,7 @@ def main() -> None:
                 page = browser.new_page()
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
-                response = page.goto(f"http://127.0.0.1:{server.server_port}/", wait_until="load")
+                response = page.goto(f"http://127.0.0.1:{server.server_port}/stagemix-ai-live-stream-v1/", wait_until="load")
                 assert response and response.status == 200
                 assert page.locator("#pack").count() == 1
                 storage_estimate = page.evaluate("async () => navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null")
@@ -118,6 +121,35 @@ def main() -> None:
                     print("WARN: Live playback is ready, but the 155 MB library copy was not persisted:", import_status)
                 assert page.locator("#playStatus").inner_text().find("พร้อมเล่น") >= 0
                 assert page.locator("#arrangementStatus").inner_text().find("Intro") >= 0
+
+                # Exercise the real iPad key picker, live title label, and semitone DSP control.
+                assert "WebKit Live Smoke Test — Key: C major" in page.locator("#songKeyTitle").inner_text()
+                page.locator("#liveKeyChoose").click()
+                page.locator("#liveKeyOptions button").filter(has_text="D Minor").click()
+                assert "WebKit Live Smoke Test — Key: D minor" in page.locator("#songKeyTitle").inner_text()
+                page.locator("#liveKeyUp").click()
+                assert "WebKit Live Smoke Test — Key: Eb minor" in page.locator("#songKeyTitle").inner_text()
+                assert page.locator("#liveKeyShift").inner_text() == "1 st"
+                page.locator("#liveKeyReset").click()
+                assert "WebKit Live Smoke Test — Key: D minor" in page.locator("#songKeyTitle").inner_text()
+
+                # Exercise PC's popup and inline title-key label in the same WebKit run.
+                pc_page = browser.new_page()
+                pc_page.on("pageerror", lambda error: errors.append(str(error)))
+                pc_response = pc_page.goto(
+                    f"http://127.0.0.1:{server.server_port}/stagemix-ai-studio-pc-v3/",
+                    wait_until="load",
+                )
+                assert pc_response and pc_response.status == 200
+                pc_page.locator("#keyChoose").click()
+                pc_page.locator("#pcKeyOptions button").filter(has_text="F# Major").click()
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
+                pc_page.locator("#keyUp").click()
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: G major"
+                pc_page.locator("#keyDown").click()
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
+                pc_page.locator("#keyReset").click()
+                pc_page.close()
 
                 bpm = page.locator("#bpm")
                 assert bpm.input_value() == "120"
@@ -159,7 +191,7 @@ def main() -> None:
             server.shutdown()
             server.server_close()
 
-    print("PASS: WebKit streamed a ~155 MB four-stem Song Pack, ran initial and section Count-ins, changed tempo by 1 BPM during playback, and ran all four SoundTouch AudioWorklets")
+    print("PASS: WebKit streamed a ~155 MB four-stem Song Pack, exercised PC/iPad key popups and live title labels, changed pitch by semitone, ran Count-ins, changed tempo, and ran all four SoundTouch AudioWorklets")
 
 
 if __name__ == "__main__":
