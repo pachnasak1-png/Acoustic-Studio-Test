@@ -60,8 +60,8 @@ async function parsePack(file){
  }
  const packDurations=ids.map(id=>Number(m.stems[id].duration));
  if(packDurations.some(x=>!Number.isFinite(x)||x<=0)||Math.max(...packDurations)-Math.min(...packDurations)>.1)throw Error('ความยาว Stem ใน Manifest ไม่ตรงกันเกิน 0.1 วินาที');
- const packDuration=Math.max(...packDurations),meter=Number(m.meter??4),bars=Number(m.bars??2),baseBpm=Number(m.baseBpm??120);
- if(![3,4].includes(meter)||![1,2,4].includes(bars)||!Number.isFinite(baseBpm)||baseBpm<40||baseBpm>240)throw Error('ค่า BPM / Meter / Count In หลักใน Manifest ไม่ถูกต้อง');
+ const packDuration=Math.max(...packDurations),meter=Number(m.meter??4),bars=Number(m.bars??2),baseBpm=Number(m.baseBpm??120),playBpm=Number(m.playBpm??baseBpm);
+ if(![3,4].includes(meter)||![1,2,4].includes(bars)||!Number.isFinite(baseBpm)||baseBpm<40||baseBpm>240||!Number.isFinite(playBpm)||playBpm<40||playBpm>240)throw Error('ค่า BPM ต้นฉบับ / BPM เล่นจริง / Meter / Count In ใน Manifest ไม่ถูกต้อง');
  if(m.analysis!=null){
   const analysis=m.analysis,beats=analysis&&analysis.beatTimes,analysisBpm=Number(analysis&&analysis.bpm),analysisMeter=Number(analysis&&analysis.meter),analysisDuration=Number(analysis&&analysis.duration);
   if(!analysis||typeof analysis!=='object'||!Array.isArray(beats)||beats.length<8||beats.length>100000||!Number.isFinite(analysisBpm)||analysisBpm<40||analysisBpm>240||analysisMeter!==meter||!Number.isFinite(analysisDuration)||Math.abs(analysisDuration-packDuration)>.1)throw Error('ข้อมูล AI Beat Grid / BPM / Meter / Duration ไม่ถูกต้อง');
