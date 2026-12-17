@@ -7,6 +7,7 @@ assert 'set "TORCH_HOME=%VENV%\\torch-cache"' in source
 assert 'set "PIP_NO_CACHE_DIR=1"' in source
 assert "pip install --no-cache-dir" in source
 assert "p.free>=10*1024**3" in source
+assert "%%.1f GB" in source and "%% (p.free/1024**3)" in source
 assert "C:\\SMV3" not in source
 assert "\\x27" not in source
 print("PASS: Windows launcher keeps runtime/cache local, checks free space, and disables pip cache")
