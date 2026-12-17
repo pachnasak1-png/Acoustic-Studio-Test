@@ -24,11 +24,28 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         units="frames", trim=False
     )
     tempo_values = np.asarray(tempo_arr).reshape(-1)
-    bpm = float(tempo_values[0]) if tempo_values.size else 0.0
+    librosa_tempo = float(tempo_values[0]) if tempo_values.size else 0.0
     beat_times = librosa.frames_to_time(beat_frames, sr=sr, hop_length=hop)
     beat_times = beat_times[(beat_times >= 0) & (beat_times < duration)]
-    if not 40 <= bpm <= 240 or len(beat_times) < 8:
+    if len(beat_times) < 8:
         raise ValueError("AI หา BPM/Beat ที่น่าเชื่อถือไม่พบ กรุณาตรวจเพลงหรือกำหนด BPM เอง")
+
+    # The global librosa tempo estimate can disagree with the beat tracker
+    # (especially at half/double time). The exported BPM must describe the
+    # actual beat grid that the player and count-in will follow, so derive it
+    # from the robust median spacing between consecutive detected beats.
+    beat_intervals = np.diff(beat_times)
+    valid_intervals = beat_intervals[
+        np.isfinite(beat_intervals)
+        & (beat_intervals >= 60.0 / 240.0)
+        & (beat_intervals <= 60.0 / 40.0)
+    ]
+    if len(valid_intervals) < 7:
+        raise ValueError("AI พบ Beat ไม่เพียงพอสำหรับคำนวณ BPM กรุณากำหนด BPM เอง")
+    median_interval = float(np.median(valid_intervals))
+    bpm = 60.0 / median_interval
+    if not 40 <= bpm <= 240:
+        raise ValueError("AI ประเมิน BPM อยู่นอกช่วง 40–240 กรุณากำหนด BPM เอง")
 
     # Chroma novelty suggests possible arrangement changes, not semantic labels.
     chroma = librosa.feature.chroma_stft(y=y, sr=sr, hop_length=hop)
