@@ -109,6 +109,13 @@ jobs:
           } finally {
             Pop-Location
           }
+      - name: Install Windows CUDA 12.1 PyTorch build
+        run: python -m pip install --no-cache-dir torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
+      - name: Install StageMix dependencies on Windows
+        run: python -m pip install --no-cache-dir -r stagemix-ai-studio-pc-v3/requirements.txt
+      - name: Verify Windows CUDA runtime package compatibility
+        run: |
+          python -c "import torch,torchaudio,demucs,fastapi,uvicorn,multipart,imageio_ffmpeg,librosa,soundfile; assert torch.version.cuda == '12.1', torch.version.cuda; print('PyTorch:',torch.__version__,'| CUDA build:',torch.version.cuda,'| GPU available:',torch.cuda.is_available())"
 
   demucs-cpu-smoke:
     runs-on: ubuntu-latest
