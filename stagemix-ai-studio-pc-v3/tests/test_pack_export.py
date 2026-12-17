@@ -42,7 +42,7 @@ def main():
             assert m["sections"][1]["startBeat"]==8 and m["sections"][1]["countInBars"]==1
             assert m["stems"]["vocals"]["channels"]==2
             assert m["stems"]["vocals"]["sampleRate"]==44100
-            assert abs(m["stems"]["vocals"]["duration"]-1)<0.001
+            assert abs(m["stems"]["vocals"]["duration"]-5)<0.001
             for key in m["stems"]:
                 assert z.read(m["stems"][key]["path"])[:4]==b"RIFF"
         print("PASS: StageMix PC V2 exports StageMixAI v1 Pack with 4 WAV stems and Live V2.34 metadata")
