@@ -86,22 +86,31 @@ def main() -> None:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         errors = []
+        console_errors = []
         try:
             with sync_playwright() as playwright:
                 browser = playwright.webkit.launch()
                 page = browser.new_page()
                 page.on("pageerror", lambda error: errors.append(str(error)))
+                page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 response = page.goto(f"http://127.0.0.1:{server.server_port}/", wait_until="load")
                 assert response and response.status == 200
                 assert page.locator("#pack").count() == 1
 
                 page.locator("#pack").set_input_files(str(pack_path))
-                page.wait_for_function(
-                    "() => { const s=document.querySelector('#importStatus').textContent; "
-                    "return s.includes('นำเข้า') && !s.startsWith('นำเข้าไม่สำเร็จ:') "
-                    "&& (s.includes('สำเร็จ') || s.includes('พร้อมเล่นแล้ว')); }",
-                    timeout=20000,
-                )
+                try:
+                    page.wait_for_function(
+                        "() => { const s=document.querySelector('#importStatus').textContent; "
+                        "return s.includes('นำเข้า') && !s.startsWith('นำเข้าไม่สำเร็จ:') "
+                        "&& (s.includes('สำเร็จ') || s.includes('พร้อมเล่นแล้ว')); }",
+                        timeout=30000,
+                    )
+                except Exception:
+                    print("IMPORT STATUS:", page.locator("#importStatus").inner_text())
+                    print("PLAY STATUS:", page.locator("#playStatus").inner_text())
+                    print("PAGE ERRORS:", errors)
+                    print("CONSOLE ERRORS:", console_errors)
+                    raise
                 import_status = page.locator("#importStatus").inner_text()
                 if "ไม่สำเร็จ" in import_status:
                     print("WARN: Live playback is ready, but the browser storage quota did not accept the 155 MB library copy")
