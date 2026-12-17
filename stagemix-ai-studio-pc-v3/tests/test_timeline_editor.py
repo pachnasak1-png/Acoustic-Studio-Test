@@ -55,3 +55,4 @@ assert '"key":base_key' in pc_api and '"transposeSemitones":transpose_semitones'
 assert '"keyLabel": detected_key_label' in pc_analyzer and "major_profile" in pc_analyzer, "AI analysis estimates major/minor musical key"
 assert 'app.mount("/vendor"' in pc_api, "PC serves local SoundTouch worklet assets"
 print("PASS: AI key estimate and Song Pack key metadata")
+require("trackConnectPromises[id]", "PC prevents duplicate AudioWorklet source creation during simultaneous initialization")
