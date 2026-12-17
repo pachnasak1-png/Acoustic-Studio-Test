@@ -49,6 +49,7 @@ button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
 #analysisSummary{flex:1}
 #markerEditor{min-height:54px}
 .timeline-wrap{margin:14px 0;padding:13px;background:#091323;border:1px solid #263954;border-radius:12px}
+.timeline-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 9px}.timeline-toolbar label{margin:0;color:#aebed5}.timeline-toolbar input{width:min(240px,35vw);accent-color:var(--blue)}.timeline-toolbar output{min-width:58px;color:#62d5ff;font-variant-numeric:tabular-nums}.timeline-toolbar button{padding:6px 10px;font-size:11px}
 .timeline-scroll{overflow-x:auto;overflow-y:hidden;padding:8px 0;touch-action:pan-x}
 .timeline-lane{position:relative;min-width:1000px;background:repeating-linear-gradient(90deg,transparent 0,transparent 33px,#26344d 34px),#101a2d;border:1px solid #31415e;border-radius:8px}
 .timeline-ruler{height:28px;position:absolute;inset:0 0 auto;border-bottom:1px solid #41516b}
@@ -85,7 +86,7 @@ footer{padding:8px 3px;color:#7486a2}
 <script>
 // PC timeline regression coverage: test_timeline_editor.py
 const $=id=>document.getElementById(id);let jobId=null,jobTimer=null,ready=false,analysis=null,sections=[];const ids=["vocals","drums","bass","other"],names={vocals:"Vocals",drums:"Drums",bass:"Bass",other:"Other"},gains={vocals:1,drums:1,bass:1,other:1};
-let previewContext=null;const previewNodes={};
+let timelineZoom=34;let previewContext=null;const previewNodes={};
 function setPreviewGain(id,value){
  const audio=$("preview_"+id);if(!audio)return;
  try{
@@ -111,13 +112,21 @@ function ensureTimeline(){
  let host=$("timelineEditor");if(host)return host;
  host=document.createElement("div");host.id="timelineEditor";host.className="timeline-wrap";
  const heading=document.createElement("div");heading.className="small";heading.textContent="DAW Timeline · ลาก Marker เพื่อย้ายจุดเริ่มท่อน (ระบบจะ Snap เข้าห้องเพลง)";
+ const toolbar=document.createElement("div");toolbar.className="timeline-toolbar";
+ const zoomLabel=document.createElement("label");zoomLabel.textContent="Zoom";
+ const zoom=document.createElement("input");zoom.type="range";zoom.min="4";zoom.max="120";zoom.step="1";zoom.value=String(timelineZoom);zoom.setAttribute("aria-label","Timeline zoom");
+ const zoomValue=document.createElement("output");zoomValue.textContent=timelineZoom+" px/s";
+ const fit=document.createElement("button");fit.type="button";fit.className="alt";fit.textContent="Fit";
  const scroll=document.createElement("div");scroll.className="timeline-scroll";
+ zoom.oninput=()=>{const oldMax=Math.max(1,scroll.scrollWidth-scroll.clientWidth),ratio=scroll.scrollLeft/oldMax;timelineZoom=Number(zoom.value);zoomValue.textContent=timelineZoom+" px/s";renderTimeline();scroll.scrollLeft=ratio*Math.max(0,scroll.scrollWidth-scroll.clientWidth)};
+ fit.onclick=()=>{const dur=Math.max(1,Number(analysis&&analysis.duration)||1);timelineZoom=Math.max(4,Math.min(120,Math.floor((scroll.clientWidth-24)/dur)));zoom.value=String(timelineZoom);zoomValue.textContent=timelineZoom+" px/s";renderTimeline();scroll.scrollLeft=0};
+ toolbar.append(zoomLabel,zoom,zoomValue,fit);
  const lane=document.createElement("div");lane.id="timelineLane";lane.className="timeline-lane";
- scroll.append(lane);host.append(heading,scroll);$("markerEditor").parentNode.insertBefore(host,$("markerEditor"));return host;
+ scroll.append(lane);host.append(heading,toolbar,scroll);$("markerEditor").parentNode.insertBefore(host,$("markerEditor"));return host;
 }
 function renderTimeline(){
  ensureTimeline();const lane=$("timelineLane");lane.innerHTML="";
- const dur=Math.max(1,Number(analysis&&analysis.duration)||1),beats=analysis&&analysis.beatTimes||[],meter=Number(analysis&&analysis.meter)||Number($("meter").value)||4,width=Math.max(1000,Math.ceil(dur*34));
+ const dur=Math.max(1,Number(analysis&&analysis.duration)||1),beats=analysis&&analysis.beatTimes||[],meter=Number(analysis&&analysis.meter)||Number($("meter").value)||4,width=Math.max(1000,Math.ceil(dur*timelineZoom));
  lane.style.width=width+"px";lane.style.height="204px";
  const ruler=document.createElement("div");ruler.className="timeline-ruler";
  const step=beats.length?Math.max(1,meter):1;
