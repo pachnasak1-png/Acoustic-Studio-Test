@@ -10,7 +10,7 @@ echo.
 
 where py >nul 2>nul
 if errorlevel 1 (
-  echo Python Launcher (py.exe) is missing.
+  echo Python Launcher is missing.
   echo Install Python 3.11 x64 from https://www.python.org/downloads/release/python-3119/
   goto :fail
 )
@@ -36,7 +36,7 @@ if not exist "%PY%" (
     echo At least 10 GB free space is required. Move this app folder to a roomier drive and try again.
     goto :fail
   )
-  echo Creating isolated Python 3.11 environment at %VENV% ...
+  echo Creating isolated Python 3.11 environment ...
   if not exist "%VENV%" mkdir "%VENV%"
   py -3.11 -m venv "%VENV%"
   if errorlevel 1 goto :fail
