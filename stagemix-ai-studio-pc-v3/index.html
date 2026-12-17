@@ -122,7 +122,7 @@ function setPreviewGain(id,value){
  }
 }
 
-let masterTimer=null,masterClickTimer=null,masterSectionTimer=null,masterPlaying=false,masterCounting=false,masterSectionBusy=false,masterLastClock=0,masterHandledSections=new Set(),masterTestToken=0,masterDuration=0,nextBeatIndex=0,clickBus=null;
+let masterTimer=null,masterClickTimer=null,masterSectionTimer=null,masterPlaying=false,masterCounting=false,masterSectionBusy=false,masterLastClock=0,masterHandledSections=new Set(),masterTestToken=0,masterDuration=0,nextBeatIndex=0,clickBus=null,masterCueNodes=[];
 function fmtTime(sec){sec=Math.max(0,Number(sec)||0);const m=Math.floor(sec/60),v=sec%60;return String(m).padStart(2,"0")+":"+v.toFixed(1).padStart(4,"0")}
 function getMasterAudio(){return ids.map(id=>$("preview_"+id)).filter(Boolean)}
 function getMasterBpm(){const n=Number($("playBpm").value);return Number.isFinite(n)&&n>=40&&n<=240?n:120}
@@ -142,8 +142,9 @@ async function ensureMasterAudio(){
 }
 function fireMasterClick(when,beat,volume){
  if(!previewContext||!clickBus)return;
- const osc=previewContext.createOscillator(),gain=previewContext.createGain();osc.type="sine";osc.frequency.value=beat===0?1320:920;gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume))*.32,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.055);osc.connect(gain);gain.connect(clickBus);osc.start(when);osc.stop(when+.06);
+ const osc=previewContext.createOscillator(),gain=previewContext.createGain();osc.type="sine";osc.frequency.value=beat===0?1320:920;gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume))*.32,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.055);osc.connect(gain);gain.connect(clickBus);masterCueNodes.push(osc);osc.onended=()=>{masterCueNodes=masterCueNodes.filter(n=>n!==osc)};osc.start(when);osc.stop(when+.06);
 }
+function cancelMasterClicks(){masterCueNodes.forEach(n=>{try{n.stop()}catch{}});masterCueNodes=[]}
 function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTimer=null}if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}
 function scheduleMasterClick(){
  if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}if(!$("clickOn").checked||!masterPlaying)return;
@@ -175,8 +176,8 @@ async function masterPlay(){
   await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);startMasterSectionMonitor();updateMasterUI();
  }catch(e){masterPlaying=false;masterCounting=false;$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
 }
-function masterPause(){masterTestToken++;masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
-function masterStop(){masterTestToken++;masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=0}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value="0";$("transportTime").textContent="00:00.0";$("transportStatus").textContent="หยุดแล้ว"}
+function masterPause(){masterTestToken++;masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
+function masterStop(){masterTestToken++;masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=0}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value="0";$("transportTime").textContent="00:00.0";$("transportStatus").textContent="หยุดแล้ว"}
 
 function stopMasterSectionMonitor(){if(masterSectionTimer){clearInterval(masterSectionTimer);masterSectionTimer=null}}
 function startMasterSectionMonitor(){
@@ -191,7 +192,7 @@ function startMasterSectionMonitor(){
  },25);
 }
 async function runMasterSectionCountIn(sec,pre,target,bars,meter){
- if(masterSectionBusy||!masterPlaying)return;masterSectionBusy=true;masterPlaying=false;
+ if(masterSectionBusy||!masterPlaying)return;masterSectionBusy=true;masterPlaying=false;cancelMasterClicks();
  if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}
  const token=masterTestToken,rate=masterRate(),beats=analysis.beatTimes,startBeat=Number(sec.startBeat),preBeat=startBeat-bars*meter,total=bars*meter,list=getMasterAudio();
  list.forEach(a=>a.pause());masterCounting=true;$("transportStatus").textContent="Count-in ก่อน "+(sec.label||"ท่อนถัดไป")+" · "+bars+" ห้อง";
