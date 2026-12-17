@@ -41,6 +41,8 @@ jobs:
       - name: Verify pitch-preserving tempo engine wiring
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_tempo_engine.py
+      - name: Verify iPad tempo controls change by exactly one BPM
+        run: python stagemix-ai-live-stream-v1/tests/test_tempo_controls.py
       - name: Install Playwright Chromium for offline audio test
         run: |
           npm install --no-save playwright
