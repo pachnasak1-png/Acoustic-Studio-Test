@@ -201,15 +201,19 @@ async function renderSetlist(){try{const items=await listSetlist();$('setlistSta
 async function renderLibrary(){try{const songs=await listSongs();$('libraryStatus').textContent=songs.length+' เพลงในคลัง';$('library').innerHTML='';songs.sort((a,b)=>b.saved-a.saved).forEach(s=>{const row=document.createElement('div');row.className='song';const name=document.createElement('span');name.textContent=s.title;const open=document.createElement('button');open.textContent='เปิด';open.onclick=async()=>{try{currentQueueId=null;await prepare(await parsePack(s.blob))}catch(e){$('libraryStatus').textContent='เปิดไม่สำเร็จ: '+e.message}};const add=document.createElement('button');add.textContent='เพิ่มคิว';add.onclick=()=>addToSetlist(s);const del=document.createElement('button');del.className='stop';del.textContent='ลบ';del.onclick=async()=>{const queued=(await listSetlist()).some(x=>x.songId===s.id);if(queued){$('libraryStatus').textContent='เพลงนี้อยู่ใน Setlist กรุณาลบออกจากคิวก่อนลบไฟล์';return}if(!confirm('ลบ '+s.title+' ?'))return;const tx=db.transaction('songs','readwrite');tx.objectStore('songs').delete(s.id);tx.oncomplete=renderLibrary};row.append(name,open,add,del);$('library').append(row)})}catch(e){$('libraryStatus').textContent='เปิดคลังไม่ได้: '+e.message}}
 const runtimeBase='iPad Low-RAM mode · ZIP range read · Audio element streaming · SoundTouch AudioWorklet · IndexedDB library + Setlist';
 function updateAudioDiagnostics(){
- const active=ids.map(id=>({id,node:soundtouchNodes[id],audio:audioEls[id]})).filter(x=>x.node);
+ const active=ids.map(id=>({id,node:soundtouchNodes[id]})).filter(x=>x.node);
  if(!active.length){$('runtime').textContent=runtimeBase+' · ยังไม่มี AudioWorklet ที่กำลังทำงาน';return}
  const metrics=active.map(x=>({id:x.id,m:x.node.metrics})).filter(x=>x.m);
  if(!metrics.length){$('runtime').textContent=runtimeBase+' · กำลังรอข้อมูล DSP';return}
  const underruns=metrics.reduce((sum,x)=>sum+(Number(x.m.underrunCount)||0),0);
- const buffered=metrics.map(x=>Math.round((Number(x.m.framesBuffered)||0)/(ctx?.sampleRate||44100)*1000));
- const minBuffer=Math.min(...buffered);
- const status=underruns>0?'พบ DSP underrun — ควรตรวจอาการเสียงสะดุด':(minBuffer<20?'Buffer ต่ำ — เฝ้าระวัง':'DSP ปกติ');
- $('runtime').textContent=runtimeBase+' · '+status+' · Underrun '+underruns+' · Buffer ต่ำสุด '+minBuffer+' ms · '+metrics.length+'/4 DSP';
+ const freshest=Math.max(...metrics.map(x=>Number(x.m.timestamp)||0));
+ const ageMs=Math.max(0,performance.now()-freshest);
+ const available=Math.min(...metrics.map(x=>Number(x.m.framesBuffered)||0));
+ let status='DSP กำลังทำงาน';
+ if(active.length!==4||metrics.length!==4)status='ข้อมูลยังไม่ครบ 4 Stem';
+ else if(ageMs>5000)status='ข้อมูล DSP ไม่อัปเดต';
+ else if(underruns>0)status='พบ DSP underrun สะสม — ต้องตรวจอาการเสียงสะดุด';
+ $('runtime').textContent=runtimeBase+' · '+status+' · Underrun สะสม '+underruns+' · DSP frames '+available+' · '+metrics.length+'/4 · อัปเดต '+Math.round(ageMs/1000)+'s';
 }
 setInterval(updateAudioDiagnostics,1000);
 $('runtime').textContent=runtimeBase+' · รอเริ่มเล่นเพื่ออ่านค่า DSP';
