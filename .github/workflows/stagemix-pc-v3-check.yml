@@ -42,3 +42,35 @@ jobs:
           Path('/tmp/studio.js').write_text(scripts[0], encoding='utf-8')
           PY
           node --check /tmp/studio.js
+
+  windows-launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Execute launcher from a path containing parentheses
+        shell: pwsh
+        run: |
+          $testRoot = Join-Path $env:RUNNER_TEMP 'StageMix (Windows Launcher Test)'
+          New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
+          Copy-Item 'stagemix-ai-studio-pc-v3/START_WINDOWS.bat' $testRoot
+          $shim = Join-Path $testRoot 'shim'
+          New-Item -ItemType Directory -Force -Path $shim | Out-Null
+          $python = (Get-Command python).Source
+          @"
+          @echo off
+          if "%1"=="-3.11" shift
+          "$python" %*
+          "@ | Set-Content -Encoding ascii (Join-Path $shim 'py.cmd')
+          $env:PATH = "$shim;$env:PATH"
+          Push-Location $testRoot
+          try {
+            cmd /d /c "START_WINDOWS.bat < nul"
+            if ($LASTEXITCODE -ne 1) {
+              throw "Expected the launcher to stop at the missing NVIDIA driver check; exit=$LASTEXITCODE"
+            }
+          } finally {
+            Pop-Location
+          }
