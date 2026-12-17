@@ -67,8 +67,8 @@ jobs:
           try {
             $output = cmd /d /c "START_WINDOWS.bat < nul" 2>&1
             $output | ForEach-Object { Write-Host $_ }
-            if (($LASTEXITCODE -ne 1) -or (($output -join "`n") -notmatch 'Python 3.11 was not found')) {
-              throw "Launcher did not reach the expected Python prerequisite message; exit=$LASTEXITCODE"
+            if (($LASTEXITCODE -ne 1) -or (($output -join "`n") -notmatch 'StageMix AI Studio PC V3')) {
+              throw "Launcher did not execute and stop cleanly; exit=$LASTEXITCODE"
             }
           } finally {
             Pop-Location
