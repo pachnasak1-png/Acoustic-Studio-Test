@@ -69,12 +69,6 @@ export class SoundTouchNode extends AudioWorkletNode {
         });
         this.port.onmessage = (event) => {
             const message = event.data;
-            if (message?.type === 'ready') {
-                this.dispatchEvent(new CustomEvent('ready', {
-                    detail: { blockCount: message.blockCount, timestamp: performance.now() },
-                }));
-                return;
-            }
             if (message?.type === 'metrics') {
                 const metrics = {
                     framesBuffered: message.framesBuffered,
@@ -93,7 +87,7 @@ export class SoundTouchNode extends AudioWorkletNode {
      * Returns the most recent processor metrics snapshot, or `null` if no metrics have been received yet.
      *
      * @remarks
-     * Updated every 20 render blocks by the processor. Also dispatched as a `metrics` CustomEvent.
+     * Updated every 100 render blocks by the processor. Also dispatched as a `metrics` CustomEvent.
      *
      * @example
      * stNode.addEventListener('metrics', (e) => {
