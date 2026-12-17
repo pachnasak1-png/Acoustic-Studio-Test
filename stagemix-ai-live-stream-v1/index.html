@@ -86,7 +86,7 @@ async function parsePack(file){
  return {m,stems};
 }
 function setTempoControlsLocked(locked){['bpm','bpmDown','bpmUp'].forEach(id=>{if($(id))$(id).disabled=!!locked})}
-function tempoBaseBpm(){const candidates=[manifest&&manifest.baseBpm,manifest&&manifest.analysis&&manifest.analysis.bpm,manifest&&manifest.bpm];for(const value of candidates){const n=Number(value);if(Number.isFinite(n)&&n>=40&&n<=240)return n}return 120}
+function tempoBaseBpm(){const candidates=[manifest&&manifest.analysis&&manifest.analysis.bpm,manifest&&manifest.baseBpm,manifest&&manifest.bpm];for(const value of candidates){const n=Number(value);if(Number.isFinite(n)&&n>=40&&n<=240)return n}return 120}
 function tempoBounds(){const base=tempoBaseBpm();return {min:Math.max(40,Math.ceil(base*.5)),max:Math.min(240,Math.floor(base*2.5))};}
 function normalizeTempo(value){
  const bounds=tempoBounds(),requested=Number(value);
