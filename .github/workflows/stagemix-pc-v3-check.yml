@@ -116,10 +116,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
           Copy-Item 'stagemix-ai-studio-pc-v3/START_WINDOWS.bat' $testRoot
           $python = (Get-Command python).Source
+          $pythonOnlyRoot = Join-Path $testRoot 'python-only'
+          & $python -m venv $pythonOnlyRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create Python-only test environment' }
+          $pythonOnly = Join-Path $pythonOnlyRoot 'Scripts\python.exe'
           Push-Location $testRoot
           try {
             $PSNativeCommandUseErrorActionPreference = $false
-            $env:PATH = "$(Split-Path $python);$env:SystemRoot\System32"
+            $env:PATH = "$(Split-Path $pythonOnly);$env:SystemRoot\System32"
             $output = cmd /d /c "START_WINDOWS.bat < nul" 2>&1
             $output | ForEach-Object { Write-Host $_ }
             if (($output -join "`n") -notmatch 'NVIDIA driver utility nvidia-smi was not found') {
