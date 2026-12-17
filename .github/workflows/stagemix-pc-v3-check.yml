@@ -60,6 +60,7 @@ jobs:
           Copy-Item 'stagemix-ai-studio-pc-v3/START_WINDOWS.bat' $testRoot
           Push-Location $testRoot
           try {
+            $PSNativeCommandUseErrorActionPreference = $false
             $env:PATH = "$env:SystemRoot\System32"
             $output = cmd /d /c "START_WINDOWS.bat < nul" 2>&1
             $output | ForEach-Object { Write-Host $_ }
