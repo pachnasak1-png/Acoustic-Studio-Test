@@ -16,14 +16,14 @@ Windows-local PC application for real 4-stem AI separation and Song Pack export 
 1. Extract this folder to a writable location.
 2. Double-click `START_WINDOWS.bat`.
 3. The launcher requires the Python Launcher (`py.exe`) and an already-installed Python 3.11 x64. It does **not** install Python automatically and does not modify Python 3.14 or other existing versions.
-4. The isolated virtual environment is created at `C:\\SMV3` (a short path to avoid Windows path-length problems), not inside this project folder. The first setup downloads PyTorch CUDA 12.1, Demucs and dependencies; the first separation also downloads the HTDemucs model. This can consume several GB of disk space and requires internet access.
+4. Extract the app folder to a drive with at least 10 GB free. The isolated Python environment, PyTorch packages and HTDemucs model cache are stored in the hidden `.runtime` folder beside the app. The installer disables pip download caching to avoid keeping duplicate package archives. First setup downloads PyTorch CUDA 12.1, Demucs and dependencies; the first separation also downloads the HTDemucs model. Internet access is required.
 5. When the server starts, open `http://127.0.0.1:8765` in Chrome or Edge. Keep the terminal window open.
 6. Use **ตรวจระบบ** and confirm PyTorch is available. Confirm whether CUDA reports true and whether the RTX GPU is named.
 7. Select one original song, run AI separation, then listen to all four stems before export.
 8. Export the `.stagemix` file and transfer it to iPad. Import it into StageMix AI Live V2.34.
 
 ## Python compatibility
-Python 3.14 remains installed as-is. StageMix uses Python 3.11 because the pinned PyTorch 2.5.1 Windows wheels used by this build target Python 3.11 and have more predictable compatibility with Demucs 4.0.1. The launcher creates its virtual environment at `C:\\SMV3` and does not alter global Python packages. If `py -3.11 --version` does not work, the launcher stops; it does not invoke winget.
+Python 3.14 remains installed as-is. StageMix uses Python 3.11 because the pinned PyTorch 2.5.1 Windows wheels used by this build target Python 3.11 and have more predictable compatibility with Demucs 4.0.1. The launcher creates its virtual environment in `.runtime` beside the app and does not alter global Python packages. If `py -3.11 --version` does not work, the launcher stops; it does not invoke winget.
 
 If winget is unavailable or blocked, install Python 3.11 x64 manually from https://www.python.org/downloads/release/python-3119/ and run the launcher again. Select the Python Launcher option if the installer offers it.
 
@@ -50,7 +50,7 @@ This matches the Live V2.34 pack validator and decoder. The exporter checks that
 - The AI workspace is stored in `stagemix-ai-studio-pc-v3/workspace` and retains source audio, normalized audio, separated WAV stems and exported Song Packs for each job.
 - The PC service checks the workspace at startup and every hour. Job folders older than 24 hours are deleted automatically; active uploads and separations are excluded. Recent exports remain available for up to 24 hours, so copy each finished `.stagemix` pack to a safe location promptly.
 - Before accepting a new upload, the service requires at least 1 GB free on the workspace drive, limits source uploads to 500 MB, and allows only one separation job at a time.
-- The Python environment and downloaded model cache are separate from the project folder. Removing the project folder alone does not remove `C:\\SMV3` or the model cache.
+- The Python environment and downloaded model cache are stored in `.runtime` beside the app. Removing that folder removes the StageMix-specific Python environment and model cache; it does not remove any other Python installation.
 
 ## Known verification limits
 Automated Python compilation and JavaScript syntax checks run in GitHub Actions. The SoundTouch vendor build is also checked in CI. These checks do not prove successful installation on your specific Windows PC, actual GPU acceleration, separation quality on a full song, real-time time-stretch audio quality, multi-stem sync, or live iPad audio routing. Those require one end-to-end test after the PC app is ready.
