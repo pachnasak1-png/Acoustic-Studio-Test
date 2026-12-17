@@ -23,7 +23,7 @@ set "PIP_NO_CACHE_DIR=1"
 
 if exist "%PY%" goto :check_gpu
 echo Checking free space on the app drive...
-py -3.11 -c "import shutil,sys; p=shutil.disk_usage(sys.argv[1]); print('Free space: %%.1f GB' %% (p.free/1024**3)); sys.exit(0 if p.free>=10*1024**3 else 2)" "%~dp0"
+py -3.11 -c "import shutil,sys; p=shutil.disk_usage('.'); print('Free space: %%.1f GB' %% (p.free/1024**3)); sys.exit(0 if p.free>=10*1024**3 else 2)"
 if errorlevel 1 goto :low_space
 if not exist "%VENV%" mkdir "%VENV%"
 py -3.11 -m venv "%VENV%"
