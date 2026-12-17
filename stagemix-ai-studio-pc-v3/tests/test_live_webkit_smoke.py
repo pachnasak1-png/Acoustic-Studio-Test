@@ -50,8 +50,8 @@ def create_pack(path: Path) -> None:
             "meter": 4,
             "bars": 1,
             "clickOn": False,
-            "countOn": False,
-            "sectionCountOn": False,
+            "countOn": True,
+            "sectionCountOn": True,
             "stems": stems,
             "analysis": {
                 "bpm": 120,
@@ -60,7 +60,8 @@ def create_pack(path: Path) -> None:
                 "beatTimes": [i * 0.5 for i in range(16)],
             },
             "sections": [
-                {"label": "Intro", "startTime": 0, "startBeat": 0, "startBar": 1, "countInBars": 0}
+                {"label": "Intro", "startTime": 0, "startBeat": 0, "startBar": 1, "countInBars": 0},
+                {"label": "Verse", "startTime": 4, "startBeat": 8, "startBar": 3, "countInBars": 1},
             ],
         }
         with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
@@ -111,12 +112,28 @@ def main() -> None:
 
                 page.locator("#play").click()
                 page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('Count In · 1 ห้อง')",
+                    timeout=10000,
+                )
+                page.wait_for_function(
                     "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
-                    timeout=15000,
+                    timeout=10000,
                 )
                 page.wait_for_function(
                     "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
                     timeout=20000,
+                )
+                page.locator("#bpmUp").click()
+                assert bpm.input_value() == "121"
+                page.locator("#bpmDown").click()
+                assert bpm.input_value() == "120"
+                page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('Count In ก่อน Verse')",
+                    timeout=15000,
+                )
+                page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
+                    timeout=10000,
                 )
                 page.locator("#stop").click()
                 assert not errors, errors
@@ -125,7 +142,7 @@ def main() -> None:
             server.shutdown()
             server.server_close()
 
-    print("PASS: WebKit loaded Live, imported a valid four-stem Song Pack, stepped BPM by 1, and ran all four SoundTouch AudioWorklets")
+    print("PASS: WebKit imported a four-stem Song Pack, ran initial and section Count-ins, changed tempo by 1 BPM during playback, and ran all four SoundTouch AudioWorklets")
 
 
 if __name__ == "__main__":
