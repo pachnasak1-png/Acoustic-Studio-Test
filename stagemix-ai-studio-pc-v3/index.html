@@ -108,7 +108,7 @@ section,section:nth-of-type(n){grid-column:1/-1}
 // PC timeline regression coverage: test_timeline_editor.py
 const $=id=>document.getElementById(id);let jobId=null,jobTimer=null,ready=false,analysis=null,sections=[];const ids=["vocals","drums","bass","other"],names={vocals:"Vocals",drums:"Drums",bass:"Bass",other:"Other"},gains={vocals:1,drums:1,bass:1,other:1};
 const KEY_NAMES=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];let transposeSemitones=0,soundTouchRegistration=null;
-let timelineZoom=34;let previewContext=null,masterBus=null,masterVolume=1,soloTrack=null;const previewNodes={},previewSources={},pitchNodes={},trackMuted={vocals:false,drums:false,bass:false,other:false};
+let timelineZoom=34;let previewContext=null,masterBus=null,masterVolume=1,soloTrack=null;const previewNodes={},previewSources={},pitchNodes={},trackConnectPromises={},trackMuted={vocals:false,drums:false,bass:false,other:false};
 async function ensurePCSoundTouch(){
  if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
  if(!previewContext.audioWorklet)throw Error("เบราว์เซอร์นี้ไม่รองรับ AudioWorklet สำหรับเปลี่ยนคีย์โดยรักษา Tempo");
@@ -118,11 +118,15 @@ async function ensurePCSoundTouch(){
 }
 async function connectPCTrack(id,audio){
  if(previewNodes[id])return;
- await ensurePCSoundTouch();ensureMasterBus();
- const source=previewContext.createMediaElementSource(audio),pitch=new window.StageMixSoundTouchNode({context:previewContext,stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8}}),gain=previewContext.createGain();
- const rate=masterRate();pitch.playbackRate.setValueAtTime(rate,previewContext.currentTime);pitch.pitchSemitones.setValueAtTime(transposeSemitones,previewContext.currentTime);
- audio.playbackRate=rate;audio.preservesPitch=false;audio.webkitPreservesPitch=false;
- source.connect(pitch);pitch.connect(gain);gain.connect(masterBus);previewSources[id]=source;pitchNodes[id]=pitch;previewNodes[id]=gain;
+ if(trackConnectPromises[id])return trackConnectPromises[id];
+ trackConnectPromises[id]=(async()=>{
+  await ensurePCSoundTouch();ensureMasterBus();
+  const source=previewContext.createMediaElementSource(audio),pitch=new window.StageMixSoundTouchNode({context:previewContext,stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8}}),gain=previewContext.createGain();
+  const rate=masterRate();pitch.playbackRate.setValueAtTime(rate,previewContext.currentTime);pitch.pitchSemitones.setValueAtTime(transposeSemitones,previewContext.currentTime);
+  audio.playbackRate=rate;audio.preservesPitch=false;audio.webkitPreservesPitch=false;
+  source.connect(pitch);pitch.connect(gain);gain.connect(masterBus);previewSources[id]=source;pitchNodes[id]=pitch;previewNodes[id]=gain;
+ })();
+ try{await trackConnectPromises[id]}finally{delete trackConnectPromises[id]}
 }
 async function setPreviewGain(id,value){
  const audio=$("preview_"+id);if(!audio)return;
@@ -258,7 +262,7 @@ function resetForNewTrack(trackTitle){
  masterStop();masterDuration=0;loopA=null;loopB=null;loopEnabled=false;$("toggleLoop").textContent="Loop OFF";$("toggleLoop").classList.remove("active");
  if(jobTimer){clearInterval(jobTimer);jobTimer=null}
  jobId=null;ready=false;analysis=null;sections=[];timelineZoom=34;
- for(const id of ids){gains[id]=1;trackMuted[id]=false;try{previewSources[id]?.disconnect();pitchNodes[id]?.disconnect();pitchNodes[id]?.port.close();previewNodes[id]?.disconnect()}catch{}delete previewSources[id];delete pitchNodes[id];delete previewNodes[id]}soloTrack=null;transposeSemitones=0;$("baseKey").value="";updateKeyUI();
+ for(const id of ids){gains[id]=1;trackMuted[id]=false;try{previewSources[id]?.disconnect();pitchNodes[id]?.disconnect();pitchNodes[id]?.port.close();previewNodes[id]?.disconnect()}catch{}delete previewSources[id];delete pitchNodes[id];delete previewNodes[id];delete trackConnectPromises[id]}soloTrack=null;transposeSemitones=0;$("baseKey").value="";updateKeyUI();
  $("export").disabled=true;$("analyze").disabled=true;$("masterPlay").disabled=true;$("masterPause").disabled=true;$("masterStop").disabled=true;$("testClick").disabled=true;$("testCountIn").disabled=true;$("setLoopA").disabled=true;$("setLoopB").disabled=true;$("toggleLoop").disabled=true;$("masterSeek").disabled=true;
  $("stems").innerHTML='<div class="status">ยังไม่มีผลการแยกเสียง</div>';
  $("title").value=trackTitle||"เพลงใหม่";$("artist").value="";updateKeyUI();
