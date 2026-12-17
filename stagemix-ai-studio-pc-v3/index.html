@@ -83,6 +83,7 @@ footer{padding:8px 3px;color:#7486a2}
 <section class="card"><h2>ขั้นตอนย้ายไป iPad</h2><ol class="muted"><li>ดาวน์โหลดไฟล์ .stagemix จาก PC</li><li>ส่งไฟล์ไป iPad ผ่าน AirDrop, iCloud Drive หรือ USB/Files</li><li>เปิด StageMix AI Live V2.34 บน Safari</li><li>นำเข้า Song Pack แล้วตรวจชื่อเพลง BPM และ Stem</li><li>ทดสอบเสียงจริงกับ FM10 ก่อนใช้งานบนเวที</li></ol><p class="warn muted">หมายเหตุ: คุณภาพการแยกเสียงขึ้นกับเพลงต้นฉบับ อาจมีเสียงเครื่องดนตรีรั่วข้าม Stem ต้องฟังตรวจทุกครั้ง การประมวลผลอาจใช้เวลานานและ RAM/VRAM มาก โดยเฉพาะ CPU mode</p></section>
 <footer class="small">StageMix AI Studio PC V3 · ประมวลผลในเครื่องนี้เท่านั้น · ไม่อัปโหลดไฟล์เพลงไปยังเซิร์ฟเวอร์ภายนอก</footer>
 <script>
+// PC timeline regression coverage: test_timeline_editor.py
 const $=id=>document.getElementById(id);let jobId=null,jobTimer=null,ready=false,analysis=null,sections=[];const ids=["vocals","drums","bass","other"],names={vocals:"Vocals",drums:"Drums",bass:"Bass",other:"Other"},gains={vocals:1,drums:1,bass:1,other:1};
 async function health(){try{const r=await fetch("/api/health"),d=await r.json();$("health").className="status "+(d.ok?"ok":"err");$("health").textContent=d.ok?("Python AI runtime พร้อม\nPyTorch: "+d.torch+"\nอุปกรณ์ประมวลผล: "+d.gpu+"\nCUDA: "+(d.cuda?"พร้อมใช้งาน":"ไม่พบ — ใช้ CPU")):"ยังไม่พร้อม: "+d.error}catch(e){$("health").className="status err";$("health").textContent="เชื่อมต่อ PC service ไม่ได้: "+e.message}}
 $("healthBtn").onclick=health;health();
