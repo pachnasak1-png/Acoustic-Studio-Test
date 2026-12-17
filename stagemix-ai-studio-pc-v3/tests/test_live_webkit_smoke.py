@@ -28,7 +28,7 @@ def create_pack(path: Path) -> None:
                 out.setframerate(RATE)
                 # 220 seconds of stereo PCM silence per stem keeps the 4-stem pack near 155 MB
                 # while testing that Live imports large audio Blobs without decoding them all into RAM.
-                one_second = b"\\x00\\x00\\x00\\x00" * RATE
+                one_second = b"\x00\x00\x00\x00" * RATE
                 for _ in range(SECONDS):
                     out.writeframesraw(one_second)
             stems[stem] = {
