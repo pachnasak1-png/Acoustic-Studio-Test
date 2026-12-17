@@ -26,7 +26,7 @@ def test_initial_count_in_runs_after_all_stems_are_seek_ready():
 def test_section_count_in_prepares_all_stems_before_count_starts():
     source = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
     start = source.index("async function runSectionCountIn(")
-    end = source.index("\\nfunction scheduleClickBeat", start)
+    end = source.index("\nfunction scheduleClickBeat", start)
     section = source[start:end]
     reset = section.index("resetWorkletsForSeek(rate)")
     seek_all = section.index("await Promise.all(list.map(async id=>")
@@ -36,3 +36,10 @@ def test_section_count_in_prepares_all_stems_before_count_starts():
     play_all = section.index("await Promise.all(list.map(id=>audioEls[id].play()))")
     assert reset < seek_all < count_start < schedule_clicks < wait_count < play_all
     assert "await seekAudioTo(el,resumeAt)" in section
+
+
+if __name__ == "__main__":
+    test_live_tempo_buttons_change_exactly_one_bpm()
+    test_initial_count_in_runs_after_all_stems_are_seek_ready()
+    test_section_count_in_prepares_all_stems_before_count_starts()
+    print("PASS: 1-BPM controls, initial Count-in readiness, and section Count-in preparation order")
