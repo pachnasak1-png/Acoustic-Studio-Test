@@ -59,9 +59,24 @@ def test_pause_and_stop_cancel_pending_section_count_in():
     assert "scheduledCueNodes.forEach" in stop_function and "scheduledCueNodes=[]" in stop_function
 
 
+def test_soundtouch_reports_startup_ready_and_runtime_underruns():
+    root = Path(__file__).resolve().parents[1]
+    processor = (root / "vendor/soundtouch/soundtouch-processor.js").read_text(encoding="utf-8")
+    node = (root / "vendor/soundtouch/SoundTouchNode.js").read_text(encoding="utf-8")
+    live = (root / "index.html").read_text(encoding="utf-8")
+    assert "_startupComplete = false" in processor
+    assert "if (this._startupComplete && available < frameCount) this._underrunCount++" in processor
+    assert "result.toExtract >= result.frameCount" in processor
+    assert 'type: "ready"' in processor
+    assert "this.dispatchEvent(new CustomEvent('ready'" in node
+    assert "node.addEventListener('ready'" in live
+    assert "this._blockCount % 20 === 0" in processor
+
+
 if __name__ == "__main__":
     test_live_tempo_buttons_change_exactly_one_bpm()
     test_initial_count_in_runs_after_all_stems_are_seek_ready()
     test_section_count_in_prepares_all_stems_before_count_starts()
     test_pause_and_stop_cancel_pending_section_count_in()
-    print("PASS: 1-BPM controls, initial and section Count-in readiness, and pause/stop cancellation")
+    test_soundtouch_reports_startup_ready_and_runtime_underruns()
+    print("PASS: 1-BPM controls, Count-in cancellation, and SoundTouch startup readiness diagnostics")
