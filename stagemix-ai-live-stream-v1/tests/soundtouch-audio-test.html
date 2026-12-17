@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>StageMix SoundTouch Audio Regression</title>
+<body><pre id="result">RUNNING</pre>
+<script type="module">
+import { processOffline } from '../vendor/soundtouch/processOffline.js';
+const result=document.querySelector('#result');
+function analyze(buffer){
+ const x=buffer.getChannelData(0),sr=buffer.sampleRate;
+ const start=Math.floor(.5*sr),end=Math.min(x.length,Math.floor(1.5*sr));
+ let crossings=0,prev=x[start];
+ for(let i=start+1;i<end;i++){const v=x[i];if(prev<=0&&v>0)crossings++;prev=v}
+ const seconds=(end-start)/sr;
+ let sum=0;for(let i=start;i<end;i++)sum+=x[i]*x[i];
+ return {frequency:crossings/seconds,rms:Math.sqrt(sum/(end-start)),duration:buffer.duration};
+}
+try{
+ const sr=44100,input=new AudioBuffer({length:sr*4,numberOfChannels:1,sampleRate:sr});
+ const x=input.getChannelData(0);
+ for(let i=0;i<x.length;i++)x[i]=.2*Math.sin(2*Math.PI*440*i/sr);
+ const results=[];
+ for(const rate of [.8,1,1.25]){
+  const out=await processOffline({input,processorUrl:'../vendor/soundtouch/soundtouch-processor.js',playbackRate:rate});
+  const measured=analyze(out),expectedDuration:4/rate;
+  const frequencyError=Math.abs(measured.frequency-440)/440;
+  const durationError=Math.abs(measured.duration-expectedDuration)/expectedDuration;
+  if(!Number.isFinite(measured.frequency)||measured.rms<.01||frequencyError>.025||durationError>.002)
+   throw new Error('rate '+rate+' failed: '+JSON.stringify({measured,expectedDuration,frequencyError,durationError}));
+  results.push({rate,...measured,frequencyError,durationError});
+ }
+ window.__soundtouchTestResult={ok:true,results};
+ result.textContent=JSON.stringify(window.__soundtouchTestResult,null,2);
+}catch(error){window.__soundtouchTestResult={ok:false,error:String(error),stack:error.stack};result.textContent=JSON.stringify(window.__soundtouchTestResult,null,2);throw error}
+</script></body></html>
