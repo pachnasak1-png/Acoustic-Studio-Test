@@ -1,0 +1,18 @@
+from pathlib import Path
+
+HTML = Path(__file__).resolve().parents[1] / "index.html"
+source = HTML.read_text(encoding="utf-8")
+
+def require(fragment, description):
+    assert fragment in source, f"Missing PC timeline invariant: {description}"
+
+# Count-in drag stays within supported values and the analyzed beat grid.
+require('const allowed=[0,1,2,4].filter(n=>n===0||n<=maxBars)', "supported Count-in bar values")
+require('allowed.reduce((best,n)=>Math.abs(n-requested)<Math.abs(best-requested)?n:best,0)', "drag snaps to nearest supported Count-in")
+require('if(pb>=0&&beats[pb]!=null)', "Count-in cue stays inside the beat grid")
+require('Math.floor((Number(m.startBeat)-previousBeat-1)/meter)', "Count-in cannot overlap preceding section")
+
+# Manual BPM correction keeps reference metadata aligned with the rebuilt grid.
+require('analysis.firstBeatTime=first;analysis.downbeatOffset=first', "Beat 1 and downbeat metadata stay synchronized")
+require('analysis.beatTimes=Array.from({length:count}', "manual BPM rebuilds the beat grid")
+print("PASS: PC timeline Count-in drag bounds and manual BPM beat-reference metadata")
