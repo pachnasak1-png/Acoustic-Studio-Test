@@ -47,28 +47,19 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
       - name: Execute launcher from a path containing parentheses
         shell: pwsh
         run: |
           $testRoot = Join-Path $env:RUNNER_TEMP 'StageMix (Windows Launcher Test)'
           New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
           Copy-Item 'stagemix-ai-studio-pc-v3/START_WINDOWS.bat' $testRoot
-          $shim = Join-Path $testRoot 'shim'
-          New-Item -ItemType Directory -Force -Path $shim | Out-Null
-          @"
-          @echo off
-          exit /b 1
-          "@ | Set-Content -Encoding ascii (Join-Path $shim 'py.cmd')
-          $env:PATH = "$shim;$env:PATH"
           Push-Location $testRoot
           try {
+            $env:PATH = "$env:SystemRoot\System32"
             $output = cmd /d /c "START_WINDOWS.bat < nul" 2>&1
             $output | ForEach-Object { Write-Host $_ }
-            if (($LASTEXITCODE -ne 1) -or (($output -join "`n") -notmatch 'StageMix AI Studio PC V3')) {
-              throw "Launcher did not execute and stop cleanly; exit=$LASTEXITCODE"
+            if (($LASTEXITCODE -ne 1) -or (($output -join "`n") -notmatch 'Python Launcher is missing')) {
+              throw "Launcher did not handle the missing Python prerequisite; exit=$LASTEXITCODE"
             }
           } finally {
             Pop-Location
