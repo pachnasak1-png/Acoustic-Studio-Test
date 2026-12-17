@@ -32,12 +32,12 @@ def main():
             job_id = result["jobId"]
             job = studio.JOBS[job_id]
             assert job["state"] == "done"
-            assert job["device"] == "moises"
+            assert job["device"] == "external"
             assert set(job["stems"]) == {"vocals", "drums", "bass", "other"}
             assert all(studio.wav_info(Path(job["stems"][key]))["sampleRate"] == 44100
                        for key in job["stems"])
             response = studio.export_pack(job_id, {
-                "title": "Moises Import Test", "baseBpm": 120, "playBpm": 120,
+                "title": "External Stem Import Test", "baseBpm": 120, "playBpm": 120,
                 "meter": 4, "bars": 2, "gains": {}
             })
             with zipfile.ZipFile(response.path) as pack:
@@ -46,7 +46,7 @@ def main():
                 assert set(manifest["stems"]) == {"vocals", "drums", "bass", "other"}
                 assert all(pack.read(manifest["stems"][key]["path"])[:4] == b"RIFF"
                            for key in manifest["stems"])
-            print("PASS: Moises four-WAV import, WAV normalization, analysis mix and Live Song Pack export")
+            print("PASS: External four-WAV import, WAV normalization, analysis mix and Live Song Pack export")
         finally:
             studio.WORK = original_work
             studio.JOBS.clear()
