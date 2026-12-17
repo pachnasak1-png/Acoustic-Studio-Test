@@ -148,7 +148,7 @@ function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTime
 function scheduleMasterClick(){
  if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}if(!$("clickOn").checked||!masterPlaying)return;
  const beatTimes=analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:null;
- const bpm=getMasterBpm(),rate=masterRate(),period=60/bpm;
+ const rate=masterRate(),period=60/getBaseBpm();
  nextBeatIndex=beatTimes?Math.max(0,beatTimes.findIndex(t=>t>=getMasterAudio()[0].currentTime-.01)):Math.max(0,Math.ceil(getMasterAudio()[0].currentTime/period));
  masterClickTimer=setInterval(()=>{
   if(!masterPlaying||!previewContext)return;
@@ -188,8 +188,8 @@ $("masterPlay").onclick=masterPlay;$("masterPause").onclick=masterPause;$("maste
 $("testClick").onclick=()=>previewCue(false);$("testCountIn").onclick=()=>previewCue(true);
 $("masterSeek").onchange=()=>{const t=Math.max(0,Math.min(masterDuration,Number($("masterSeek").value)/1000));getMasterAudio().forEach(a=>{try{a.currentTime=t}catch{}});updateMasterUI();if(masterPlaying){scheduleMasterClick()}};
 $("playBpm").addEventListener("change",()=>{getMasterAudio().forEach(a=>a.playbackRate=masterRate());$("studioTempo").textContent=getMasterBpm()+" BPM";if(masterPlaying)scheduleMasterClick()});
-$("baseBpm").addEventListener("change",()=>{getMasterAudio().forEach(a=>a.playbackRate=masterRate())});
-$("clickOn").addEventListener("change",()=>{if(masterPlaying){if($("clickOn").checked)scheduleMasterClick();else stopMasterClock()}$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
+$("baseBpm").addEventListener("change",()=>{getMasterAudio().forEach(a=>a.playbackRate=masterRate());if(masterPlaying)scheduleMasterClick()});
+$("clickOn").addEventListener("change",()=>{if(masterPlaying){if($("clickOn").checked)scheduleMasterClick();else if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
 
 async function health(){try{const r=await fetch("/api/health"),d=await r.json();$("health").className="status "+(d.ok?"ok":"err");$("health").textContent=d.ok?("Python AI runtime พร้อม\nPyTorch: "+d.torch+"\nอุปกรณ์ประมวลผล: "+d.gpu+"\nCUDA: "+(d.cuda?"พร้อมใช้งาน":"ไม่พบ — ใช้ CPU")):"ยังไม่พร้อม: "+d.error}catch(e){$("health").className="status err";$("health").textContent="เชื่อมต่อ PC service ไม่ได้: "+e.message}}
 $("healthBtn").onclick=health;health();
