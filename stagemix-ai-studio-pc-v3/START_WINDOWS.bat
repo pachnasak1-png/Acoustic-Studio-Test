@@ -9,54 +9,35 @@ echo ==========================================
 echo.
 
 where py >nul 2>nul
-if errorlevel 1 (
-  echo Python Launcher is missing.
-  echo Install Python 3.11 x64 from https://www.python.org/downloads/release/python-3119/
-  goto :fail
-)
+if errorlevel 1 goto :no_python
 
 py -3.11 --version >nul 2>nul
-if errorlevel 1 (
-  echo Python 3.11 was not found. Existing Python versions will NOT be changed.
-  echo Install Python 3.11 x64 from https://www.python.org/downloads/release/python-3119/
-  goto :fail
-)
+if errorlevel 1 goto :no_python311
 
-REM Keep Python packages, model weights and pip downloads beside this app folder.
-REM Extract the project to a drive with at least 10 GB free before first setup.
+REM Keep Python packages and model weights beside this app folder.
+REM The first setup needs at least 10 GB free on this drive.
 set "VENV=%~dp0.runtime"
 set "PY=%VENV%\Scripts\python.exe"
 set "TORCH_HOME=%VENV%\torch-cache"
 set "PIP_NO_CACHE_DIR=1"
 
-if not exist "%PY%" (
-  echo Checking free space on the app drive...
-  py -3.11 -c "import shutil,sys; p=shutil.disk_usage(sys.argv[1]); print('Free space: %.1f GB' % (p.free/1024**3)); sys.exit(0 if p.free>=10*1024**3 else 2)" "%~dp0"
-  if errorlevel 1 (
-    echo At least 10 GB free space is required. Move this app folder to a roomier drive and try again.
-    goto :fail
-  )
-  echo Creating isolated Python 3.11 environment ...
-  if not exist "%VENV%" mkdir "%VENV%"
-  py -3.11 -m venv "%VENV%"
-  if errorlevel 1 goto :fail
-)
+if exist "%PY%" goto :check_gpu
+echo Checking free space on the app drive...
+py -3.11 -c "import shutil,sys; p=shutil.disk_usage(sys.argv[1]); print('Free space: %.1f GB' % (p.free/1024**3)); sys.exit(0 if p.free>=10*1024**3 else 2)" "%~dp0"
+if errorlevel 1 goto :low_space
+if not exist "%VENV%" mkdir "%VENV%"
+py -3.11 -m venv "%VENV%"
+if errorlevel 1 goto :fail
 
+:check_gpu
 echo.
-echo Checking existing StageMix installation...
+echo Checking NVIDIA driver...
 where nvidia-smi >nul 2>nul
-if errorlevel 1 (
-  echo NVIDIA driver utility nvidia-smi was not found.
-  echo Install or repair the NVIDIA driver before continuing.
-  goto :fail
-)
+if errorlevel 1 goto :no_nvidia
 
-REM Skip all downloads when the complete CUDA runtime is already installed.
+REM Skip downloads when the complete CUDA runtime is already installed.
 "%PY%" -c "import torch,torchaudio,demucs,fastapi,uvicorn,multipart,imageio_ffmpeg,librosa,soundfile; assert torch.cuda.is_available(), 'CUDA is not available'; print('Ready:',torch.__version__,'| GPU:',torch.cuda.get_device_name(0))" >nul 2>nul
-if errorlevel 1 goto :install
-
-echo Existing CUDA runtime is ready. Skipping dependency installation.
-goto :launch
+if not errorlevel 1 goto :launch
 
 :install
 echo.
@@ -67,10 +48,7 @@ if errorlevel 1 goto :fail
 echo.
 echo Installing PyTorch 2.5.1 with CUDA 12.1 support...
 "%PY%" -m pip install --no-cache-dir torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
-if errorlevel 1 (
-  echo CUDA PyTorch installation failed. Stopping instead of silently switching to CPU.
-  goto :fail
-)
+if errorlevel 1 goto :cuda_install_failed
 
 echo.
 echo Installing StageMix Studio and Demucs...
@@ -80,10 +58,35 @@ if errorlevel 1 goto :fail
 echo.
 echo Verifying the complete CUDA runtime...
 "%PY%" -c "import torch,torchaudio,demucs,fastapi,uvicorn,multipart,imageio_ffmpeg,librosa,soundfile; assert torch.cuda.is_available(), 'CUDA is not available'; print('PyTorch:',torch.__version__); print('GPU:',torch.cuda.get_device_name(0))"
-if errorlevel 1 (
-  echo Runtime verification failed. Review the error above; StageMix will not start in CPU fallback mode.
-  goto :fail
-)
+if errorlevel 1 goto :runtime_failed
+goto :launch
+
+:no_python
+echo Python Launcher is missing.
+echo Install Python 3.11 x64 from https://www.python.org/downloads/release/python-3119/
+goto :fail
+
+:no_python311
+echo Python 3.11 was not found. Existing Python versions will NOT be changed.
+echo Install Python 3.11 x64 from https://www.python.org/downloads/release/python-3119/
+goto :fail
+
+:low_space
+echo At least 10 GB free space is required on this drive.
+goto :fail
+
+:no_nvidia
+echo NVIDIA driver utility nvidia-smi was not found.
+echo Install or repair the NVIDIA driver before continuing.
+goto :fail
+
+:cuda_install_failed
+echo CUDA PyTorch installation failed. Stopping instead of silently switching to CPU.
+goto :fail
+
+:runtime_failed
+echo Runtime verification failed. StageMix will not start in CPU fallback mode.
+goto :fail
 
 :launch
 echo.
