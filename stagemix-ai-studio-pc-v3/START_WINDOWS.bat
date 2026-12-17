@@ -22,10 +22,20 @@ if errorlevel 1 (
   goto :fail
 )
 
-set "VENV=C:\SMV3"
+REM Keep Python packages, model weights and pip downloads beside this app folder.
+REM Extract the project to a drive with at least 10 GB free before first setup.
+set "VENV=%~dp0.runtime"
 set "PY=%VENV%\Scripts\python.exe"
+set "TORCH_HOME=%VENV%\torch-cache"
+set "PIP_NO_CACHE_DIR=1"
 
 if not exist "%PY%" (
+  echo Checking free space on the app drive...
+  py -3.11 -c "import shutil,sys; p=shutil.disk_usage(sys.argv[1]); print(f\x27Free space: {p.free/1024**3:.1f} GB\x27); sys.exit(0 if p.free>=10*1024**3 else 2)" "%~dp0"
+  if errorlevel 1 (
+    echo At least 10 GB free space is required. Move this app folder to a roomier drive and try again.
+    goto :fail
+  )
   echo Creating isolated Python 3.11 environment at %VENV% ...
   if not exist "%VENV%" mkdir "%VENV%"
   py -3.11 -m venv "%VENV%"
@@ -51,12 +61,12 @@ goto :launch
 :install
 echo.
 echo Installing StageMix dependencies (first run or incomplete installation)...
-"%PY%" -m pip install --upgrade pip
+"%PY%" -m pip install --no-cache-dir --upgrade pip
 if errorlevel 1 goto :fail
 
 echo.
 echo Installing PyTorch 2.5.1 with CUDA 12.1 support...
-"%PY%" -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
+"%PY%" -m pip install --no-cache-dir torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
 if errorlevel 1 (
   echo CUDA PyTorch installation failed. Stopping instead of silently switching to CPU.
   goto :fail
@@ -64,7 +74,7 @@ if errorlevel 1 (
 
 echo.
 echo Installing StageMix Studio and Demucs...
-"%PY%" -m pip install -r requirements.txt
+"%PY%" -m pip install --no-cache-dir -r requirements.txt
 if errorlevel 1 goto :fail
 
 echo.
