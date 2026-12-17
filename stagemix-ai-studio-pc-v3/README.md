@@ -31,7 +31,7 @@ If Python 3.11 is not installed, install Python 3.11 x64 from https://www.python
 - The launcher requires `nvidia-smi` and installs PyTorch 2.5.1 + CUDA 12.1 wheels.
 - It deliberately stops if NVIDIA tooling or CUDA PyTorch installation fails; it does not silently fall back to CPU.
 - CUDA is required for this PC build. The launcher verifies `torch.cuda.is_available()` and reports the actual GPU; it stops rather than switching to CPU.
-- A previous Windows PC run confirmed PyTorch 2.5.1+cu121, CUDA available, and GPU NVIDIA GeForce RTX 4060, with Uvicorn running at http://127.0.0.1:8765. The current revision still needs a fresh end-to-end separation check on that hardware.
+- A previous Windows PC run confirmed PyTorch 2.5.1+cu121, CUDA available, and NVIDIA GeForce RTX 4060. The user also confirmed all four stems played normally at stereo 44.1 kHz and successfully exported a 155.22 MB `.stagemix` pack. Current CI now repeats real Demucs separation, BPM/Beat Grid analysis and Song Pack export on CPU; the latest Windows CUDA package and API checks validate Windows compatibility. iPad Safari hardware import/playback still needs its own device verification.
 - HTDemucs separation quality depends on the source mix and may include bleed or artifacts. Always audition stems.
 
 ## Song Pack compatibility
