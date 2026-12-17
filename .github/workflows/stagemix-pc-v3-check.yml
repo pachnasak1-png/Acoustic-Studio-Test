@@ -52,6 +52,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: Execute launcher from a path containing parentheses
         shell: pwsh
         run: |
@@ -102,6 +105,7 @@ jobs:
             if (-not (Test-Path (Join-Path $testRoot '.runtime\Scripts\python.exe'))) {
               throw "Launcher did not create its isolated Python 3.11 runtime"
             }
+            $global:LASTEXITCODE = 0
           } finally {
             Pop-Location
           }
