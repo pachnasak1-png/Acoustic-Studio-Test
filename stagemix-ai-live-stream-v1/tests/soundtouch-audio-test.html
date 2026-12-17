@@ -26,29 +26,31 @@ function analyze(buffer,expectedFrequency){
  return {frequency:crossings/seconds,rms:Math.sqrt(sum/(end-start)),duration:buffer.duration,onsetMs:onset<0?null:onset/sr*1000,maxSilentWindowMs,frequencyError:Math.abs(crossings/seconds-expectedFrequency)/expectedFrequency};
 }
 try{
- const sr=44100,duration=4,frequencies=[220,330,440,550],rates=[.8,1,1.25],results=[];
- const inputs=frequencies.map(frequency=>{
-  const input=new AudioBuffer({length:sr*duration,numberOfChannels:1,sampleRate:sr});
-  const x=input.getChannelData(0);
-  for(let i=0;i<x.length;i++)x[i]=.16*Math.sin(2*Math.PI*frequency*i/sr);
-  return {frequency,input};
- });
- for(const rate of rates){
-  const stems=[];
-  for(let index=0;index<inputs.length;index++){
-   const {frequency,input}=inputs[index];
-   const output=await processOffline({input,processorUrl:'../vendor/soundtouch/soundtouch-processor.js',playbackRate:rate});
-   const measured=analyze(output,frequency),expectedDuration=duration/rate;
-   const durationError=Math.abs(measured.duration-expectedDuration)/expectedDuration;
-   if(!Number.isFinite(measured.frequency)||measured.rms<.01||measured.frequencyError>.025||durationError>.002||measured.onsetMs===null||measured.maxSilentWindowMs>80)
-    throw new Error('stem '+index+' at rate '+rate+' failed: '+JSON.stringify({measured,expectedDuration,durationError}));
-   stems.push({stem:index+1,expectedFrequency:frequency,...measured,durationError});
+ const sampleRates=[44100,48000],duration=4,frequencies=[220,330,440,550],rates=[.5,.8,1,1.25,2,2.5],results=[];
+ for(const sr of sampleRates){
+  const inputs=frequencies.map(frequency=>{
+   const input=new AudioBuffer({length:sr*duration,numberOfChannels:1,sampleRate:sr});
+   const x=input.getChannelData(0);
+   for(let i=0;i<x.length;i++)x[i]=.16*Math.sin(2*Math.PI*frequency*i/sr);
+   return {frequency,input};
+  });
+  for(const rate of rates){
+   const stems=[];
+   for(let index=0;index<inputs.length;index++){
+    const {frequency,input}=inputs[index];
+    const output=await processOffline({input,processorUrl:'../vendor/soundtouch/soundtouch-processor.js',playbackRate:rate});
+    const measured=analyze(output,frequency),expectedDuration=duration/rate;
+    const durationError=Math.abs(measured.duration-expectedDuration)/expectedDuration;
+    if(!Number.isFinite(measured.frequency)||measured.rms<.01||measured.frequencyError>.025||durationError>.002||measured.onsetMs===null||measured.maxSilentWindowMs>80)
+     throw new Error('sampleRate '+sr+' stem '+index+' at rate '+rate+' failed: '+JSON.stringify({measured,expectedDuration,durationError}));
+    stems.push({stem:index+1,expectedFrequency:frequency,...measured,durationError});
+   }
+   const onsets=stems.map(s=>s.onsetMs),onsetSpreadMs=Math.max(...onsets)-Math.min(...onsets);
+   if(onsetSpreadMs>30)throw new Error('four-stem onset alignment exceeded 30ms at '+sr+'Hz rate '+rate+': '+JSON.stringify(stems));
+   results.push({sampleRate:sr,rate,stems,onsetSpreadMs});
   }
-  const onsets=stems.map(s=>s.onsetMs),onsetSpreadMs=Math.max(...onsets)-Math.min(...onsets);
-  if(onsetSpreadMs>30)throw new Error('four-stem onset alignment exceeded 30ms at rate '+rate+': '+JSON.stringify(stems));
-  results.push({rate,stems,onsetSpreadMs});
  }
- window.__soundtouchTestResult={ok:true,method:'four independent mono stems, distinct frequencies, independent SoundTouch renders',results};
+ window.__soundtouchTestResult={ok:true,method:'four independent mono stems at 44.1/48kHz and 0.5x–2.5x tempo; pitch, duration, dropouts and cross-stem onset alignment',results};
  result.textContent=JSON.stringify(window.__soundtouchTestResult,null,2);
 }catch(error){window.__soundtouchTestResult={ok:false,error:String(error),stack:error.stack};result.textContent=JSON.stringify(window.__soundtouchTestResult,null,2);throw error}
 </script></body></html>
