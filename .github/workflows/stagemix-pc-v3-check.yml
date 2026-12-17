@@ -102,7 +102,7 @@ jobs:
             if (($output -join "`n") -notmatch 'NVIDIA driver utility nvidia-smi was not found') {
               throw "Launcher did not complete Python 3.11 setup preflight from a parenthesized path"
             }
-            if (-not (Test-Path (Join-Path $testRoot '.runtime\Scripts\python.exe'))) {
+            if (-not (Test-Path (Join-Path $testRoot '.venv\Scripts\python.exe'))) {
               throw "Launcher did not create its isolated Python 3.11 runtime"
             }
             $global:LASTEXITCODE = 0
@@ -129,7 +129,7 @@ jobs:
             if (($output -join "`n") -notmatch 'NVIDIA driver utility nvidia-smi was not found') {
               throw "Launcher failed to use Python 3.11 directly when py.exe is unavailable"
             }
-            if (-not (Test-Path (Join-Path $testRoot '.runtime\Scripts\python.exe'))) {
+            if (-not (Test-Path (Join-Path $testRoot '.venv\Scripts\python.exe'))) {
               throw "Direct Python fallback did not create the isolated runtime"
             }
             $global:LASTEXITCODE = 0
