@@ -5,14 +5,51 @@ from typing import Any
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from analyzer import analyze_song
 
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "workspace"
 WORK.mkdir(exist_ok=True)
 JOBS: dict[str, dict[str, Any]] = {}
 LOCK = threading.Lock()
+JOB_RETENTION_SECONDS = 24 * 60 * 60
+MIN_FREE_DISK_BYTES = 1024 * 1024 * 1024
 app = FastAPI(title="StageMix AI Studio PC")
 app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets") if (ROOT / "assets").exists() else None
+
+def cleanup_old_jobs():
+    """Remove expired job folders; never touch a job still active in this process."""
+    cutoff = time.time() - JOB_RETENTION_SECONDS
+    with LOCK:
+        active_ids = {job_id for job_id, job in JOBS.items()
+                      if job.get("state") in {"uploading", "queued", "running"}}
+    for folder in WORK.iterdir():
+        if not folder.is_dir() or not re.fullmatch(r"[0-9a-f]{12}", folder.name):
+            continue
+        try:
+            if folder.stat().st_mtime >= cutoff or folder.name in active_ids:
+                continue
+            shutil.rmtree(folder, ignore_errors=True)
+            with LOCK:
+                JOBS.pop(folder.name, None)
+        except OSError:
+            continue
+
+# After a server restart no in-memory job can be resumed. Keep recent work for
+# one day so a just-exported pack can be downloaded again, then reclaim the space.
+cleanup_old_jobs()
+
+def cleanup_scheduler():
+    """Reclaim expired workspace folders periodically while the server is running."""
+    while True:
+        time.sleep(60 * 60)
+        try:
+            cleanup_old_jobs()
+        except Exception:
+            # Cleanup must never stop the API or an active separation worker.
+            continue
+
+threading.Thread(target=cleanup_scheduler, name="stagemix-workspace-cleanup", daemon=True).start()
 
 def safe_name(s: str) -> str:
     s = re.sub(r"[^A-Za-z0-9ก-๙ _.-]", "_", s).strip(" ._")
@@ -89,23 +126,52 @@ async def separate(file: UploadFile = File(...)):
     ext = Path(file.filename).suffix.lower()
     if ext not in {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aiff", ".aif"}:
         raise HTTPException(400, "รองรับ WAV, MP3, FLAC, M4A, OGG และ AIFF")
+    cleanup_old_jobs()
+    free_bytes = shutil.disk_usage(WORK).free
+    if free_bytes < MIN_FREE_DISK_BYTES:
+        raise HTTPException(507, "พื้นที่ไดรฟ์เหลือน้อยกว่า 1 GB กรุณาเพิ่มพื้นที่ก่อนเริ่มแยกเสียง")
     job_id = uuid.uuid4().hex[:12]
     folder = WORK / job_id
-    folder.mkdir(parents=True, exist_ok=True)
     source = folder / ("source" + ext)
+    with LOCK:
+        if any(job.get("state") in {"uploading", "queued", "running"}
+               for job in JOBS.values()):
+            raise HTTPException(409, "มีงานแยกเสียงกำลังทำงานอยู่ กรุณารอให้งานปัจจุบันเสร็จก่อน")
+        JOBS[job_id] = {"state":"uploading","progress":"กำลังรับไฟล์เพลง","source":str(source),"folder":str(folder),"filename":file.filename}
     size = 0
-    with source.open("wb") as out:
-        while True:
-            chunk = await file.read(1024 * 1024)
-            if not chunk: break
-            size += len(chunk)
-            if size > 500 * 1024 * 1024:
-                shutil.rmtree(folder, ignore_errors=True)
-                raise HTTPException(413, "ไฟล์ใหญ่เกิน 500 MB")
-            out.write(chunk)
-    with LOCK: JOBS[job_id] = {"state":"queued","progress":"เข้าคิวแล้ว","source":str(source),"folder":str(folder),"filename":file.filename}
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with source.open("wb") as out:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk: break
+                size += len(chunk)
+                if size > 500 * 1024 * 1024:
+                    raise HTTPException(413, "ไฟล์ใหญ่เกิน 500 MB")
+                out.write(chunk)
+    except Exception:
+        shutil.rmtree(folder, ignore_errors=True)
+        with LOCK: JOBS.pop(job_id, None)
+        raise
+    with LOCK:
+        JOBS[job_id].update(state="queued", progress="เข้าคิวแล้ว")
     threading.Thread(target=run_separation, args=(job_id,source,folder), daemon=True).start()
     return {"jobId":job_id}
+
+@app.post("/api/jobs/{job_id}/analyze")
+def analyze_job(job_id: str, data: dict):
+    with LOCK: j = JOBS.get(job_id)
+    if not j or j.get("state") != "done": raise HTTPException(400, "กรุณาแยกเสียงให้เสร็จก่อน")
+    meter = int(data.get("meter", 4))
+    if meter not in (3, 4): raise HTTPException(400, "รองรับเฉพาะ 3/4 และ 4/4")
+    source = Path(j["folder"]) / "source_normalized.wav"
+    if not source.exists(): raise HTTPException(404, "ไม่พบไฟล์ต้นฉบับที่เตรียมไว้")
+    try:
+        result = analyze_song(str(source), meter)
+        with LOCK: JOBS[job_id]["analysis"] = result
+        return result
+    except Exception as e:
+        raise HTTPException(422, "วิเคราะห์เพลงไม่สำเร็จ: " + str(e))
 
 @app.get("/api/jobs/{job_id}")
 def job_status(job_id: str):
@@ -129,7 +195,7 @@ def export_pack(job_id: str, data: dict):
         except: raise HTTPException(400,f"{k} ไม่ถูกต้อง")
         if not lo <= v <= hi: raise HTTPException(400,f"{k} ต้องอยู่ระหว่าง {lo}–{hi}")
         return v
-    base = number("baseBpm",120,40,300); play = number("playBpm",base,40,300)
+    base = number("baseBpm",120,40,240); play = number("playBpm",base,40,240)
     try:
         meter = int(data.get("meter",4)); bars = int(data.get("bars",2))
     except (TypeError, ValueError):
@@ -137,9 +203,74 @@ def export_pack(job_id: str, data: dict):
     if meter not in (3,4) or bars not in (1,2,4): raise HTTPException(400,"Meter หรือ Count-in ไม่รองรับ")
     gains = data.get("gains",{})
     if not isinstance(gains, dict): raise HTTPException(400,"ข้อมูล Gain ไม่ถูกต้อง")
+    analysis = data.get("analysis") if isinstance(data.get("analysis"), dict) else None
+    if analysis:
+        beats = analysis.get("beatTimes")
+        try:
+            if not isinstance(beats, list) or len(beats) < 8:
+                raise ValueError()
+            analysis_bpm = float(analysis.get("bpm"))
+            analysis_meter = int(analysis.get("meter"))
+            beat_values = [float(value) for value in beats]
+            if not 40 <= analysis_bpm <= 240 or analysis_meter not in (3, 4) or analysis_meter != meter:
+                raise ValueError()
+            if any(not (0 <= value < float(analysis.get("duration", 0))) for value in beat_values):
+                raise ValueError()
+            if any(beat_values[i] >= beat_values[i + 1] for i in range(len(beat_values) - 1)):
+                raise ValueError()
+        except (TypeError, ValueError, OverflowError):
+            raise HTTPException(400, "ข้อมูล BPM / Meter / Beat Grid ไม่ถูกต้อง หรือไม่ตรงกับ Time Signature ที่เลือก")
+        analysis = {**analysis, "beatTimes": beat_values}
+    sections_in = data.get("sections", [])
+    if not isinstance(sections_in, list) or len(sections_in) > 100:
+        raise HTTPException(400, "ข้อมูล Section Marker ไม่ถูกต้อง")
+    sections = []
+    seen_ids = set()
+    for i, item in enumerate(sections_in):
+        if not isinstance(item, dict):
+            raise HTTPException(400, "Section Marker ต้องเป็น object")
+        try:
+            start_time = float(item.get("startTime", 0))
+            start_beat = int(item.get("startBeat", -1))
+            count_bars = int(item.get("countInBars", 0))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "ตำแหน่งหรือ Count In ของ Marker ไม่ถูกต้อง")
+        label = str(item.get("label") or f"ท่อน {i+1}").strip()[:80]
+        marker_id = str(item.get("id") or f"section-{i+1}")[:80]
+        if marker_id in seen_ids or not label or start_time < 0 or start_time > max(j["infos"][k]["duration"] for k in ("vocals","drums","bass","other")) or count_bars not in (0,1,2,4):
+            raise HTTPException(400, "ชื่อ, เวลา, ID หรือจำนวนห้อง Count In ของ Marker ไม่ถูกต้อง")
+        if i == 0 and count_bars:
+            raise HTTPException(400, "Count In ก่อนเริ่มเพลงให้ตั้งจากค่า Count-in หลัก ไม่ใช่ Section Marker")
+        if analysis and (start_beat < 0 or start_beat >= len(analysis["beatTimes"])):
+            raise HTTPException(400, "Marker ทุกจุดต้องผูกกับ Beat Grid ที่วิเคราะห์ได้")
+        if not analysis and i > 0 and start_beat < 0:
+            raise HTTPException(400, "Marker หลังจากจุดแรกต้องผูกกับ Beat Grid ที่วิเคราะห์ได้")
+        if count_bars and not analysis:
+            raise HTTPException(400, "ต้องวิเคราะห์ Beat Grid ก่อนตั้ง Count In ระหว่างท่อน")
+        if sections and (start_time <= sections[-1]["startTime"] or start_beat <= sections[-1]["startBeat"]):
+            raise HTTPException(400, "Marker ต้องเรียงตามเวลาและ Beat จากน้อยไปมาก")
+        if analysis and sections and count_bars:
+            previous_beat = int(sections[-1]["startBeat"])
+            if start_beat - count_bars * int(analysis.get("meter", meter)) <= previous_beat:
+                raise HTTPException(400, f"Count In ของ Marker {label} ทับช่วงก่อนหน้า กรุณาลดจำนวนห้อง")
+        seen_ids.add(marker_id)
+        sections.append({
+            "id": marker_id, "label": label, "startTime": round(start_time, 4),
+            "startBeat": start_beat, "startBar": int(item.get("startBar", 1)),
+            "countInBars": count_bars,
+        })
+    if analysis:
+        beats = analysis["beatTimes"]
+        for marker in sections:
+            expected = beats[marker["startBeat"]]
+            if abs(expected - marker["startTime"]) > 0.12:
+                raise HTTPException(400, "เวลา Marker ไม่ตรงกับ Beat Grid กรุณากดปรับตำแหน่งอีกครั้ง")
+            if marker["startBar"] != marker["startBeat"] // meter + 1:
+                raise HTTPException(400, "เลขห้องของ Marker ไม่ตรงกับ Beat Grid กรุณาปรับ Marker ใหม่")
     manifest = {"format":"StageMixAI","version":1,"title":title,"artist":str(data.get("artist") or "")[:160],"baseBpm":base,"playBpm":play,
-        "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),
-        "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),"stems":{}}
+        "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),"sectionCountOn":bool(data.get("sectionCountOn",True)),
+        "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),
+        "analysis": analysis, "sections": sections, "stems":{}}
     # Reject misaligned output instead of silently packaging stems that cannot play in sync.
     durations = [float(j["infos"][k]["duration"]) for k in ("vocals","drums","bass","other")]
     rates = [int(j["infos"][k]["sampleRate"]) for k in ("vocals","drums","bass","other")]

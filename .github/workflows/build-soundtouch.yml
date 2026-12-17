@@ -1,0 +1,131 @@
+name: Build SoundTouch AudioWorklet vendor bundle
+on:
+  push:
+    branches:
+      - stagemix-ai-analysis-countin-v1
+    paths:
+      - ".github/workflows/build-soundtouch.yml"
+      - "stagemix-ai-live-stream-v1/**"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout StageMix
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Checkout SoundTouchJS source
+        uses: actions/checkout@v4
+        with:
+          repository: cutterbl/SoundTouchJS
+          ref: d9e39a7ddcf74c7a145bbba45856f30068c82b79
+          path: soundtouch-source
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10 --activate
+      - name: Install and build AudioWorklet
+        working-directory: soundtouch-source
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm nx build audio-worklet
+      - name: Vendor browser modules and license
+        run: |
+          mkdir -p stagemix-ai-live-stream-v1/vendor/soundtouch
+          cp -R soundtouch-source/packages/audio-worklet/.dist/. stagemix-ai-live-stream-v1/vendor/soundtouch/
+          cp soundtouch-source/packages/audio-worklet/LICENSE stagemix-ai-live-stream-v1/vendor/soundtouch/LICENSE
+          cp soundtouch-source/LICENSE stagemix-ai-live-stream-v1/vendor/soundtouch/MPL-2.0.txt
+          cat > stagemix-ai-live-stream-v1/vendor/soundtouch/NOTICE.txt <<'EOF'
+          StageMix AI Live vendors @soundtouchjs/audio-worklet 2.1.1 and its bundled processor.
+          Upstream: https://github.com/cutterbl/SoundTouchJS
+          Pinned source commit: d9e39a7ddcf74c7a145bbba45856f30068c82b79
+          License: Mozilla Public License 2.0 (MPL-2.0). See LICENSE and MPL-2.0.txt.
+          EOF
+      - name: Preserve initial WSOLA configuration in generated worklet
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          NL = chr(10)
+          TAB = chr(9)
+          root = Path("stagemix-ai-live-stream-v1/vendor/soundtouch")
+          node = root / "SoundTouchNode.js"
+          source = node.read_text(encoding="utf-8")
+          old = "constructor({ context, sampleBufferType, interpolationStrategy, outputChannelCount, }) {"
+          new = "constructor({ context, sampleBufferType, interpolationStrategy, outputChannelCount, stretchParameters, }) {"
+          if old not in source:
+              raise SystemExit("SoundTouchNode constructor signature changed")
+          source = source.replace(old, new, 1)
+          old = "                interpolationStrategy," + NL + "            },"
+          new = "                interpolationStrategy," + NL + "                stretchParameters," + NL + "            },"
+          if old not in source:
+              raise SystemExit("SoundTouchNode processorOptions block changed")
+          node.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+          processor = root / "soundtouch-processor.js"
+          source = processor.read_text(encoding="utf-8")
+          old = TAB*3 + 'interpolationStrategy: SoundTouchProcessorBase.resolveStrategy(options?.processorOptions?.interpolationStrategy, "[SoundTouchProcessor]")' + NL + TAB*2 + "});"
+          new = old + NL + TAB*2 + "const initialStretchParameters = options?.processorOptions?.stretchParameters;" + NL + TAB*2 + 'if (initialStretchParameters && typeof initialStretchParameters === "object") this._pipe.setStretchParameters(initialStretchParameters);'
+          if old not in source:
+              raise SystemExit("SoundTouchProcessor constructor block changed")
+          processor.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+          offline = root / "processOffline.js"
+          source = offline.read_text(encoding="utf-8")
+          old = "        sampleBufferType," + NL + "    });"
+          new = "        sampleBufferType," + NL + "        stretchParameters," + NL + "    });"
+          if old not in source:
+              raise SystemExit("processOffline constructor options changed")
+          source = source.replace(old, new, 1)
+          old = "    if (stretchParameters) {" + NL + "        stNode.setStretchParameters(stretchParameters);" + NL + "    }" + NL
+          source = source.replace(old, "", 1)
+          offline.write_text(source, encoding="utf-8")
+          processor = root / "soundtouch-processor.js"
+          source = processor.read_text(encoding="utf-8")
+          old = TAB + "/** Cumulative count of render blocks where the output buffer ran short. */" + NL + TAB + "_underrunCount = 0;" + NL + TAB + "/** Total render blocks processed since construction. */" + NL + TAB + "_blockCount = 0;"
+          new = TAB + "/** Cumulative count of render blocks where the output buffer ran short after startup. */" + NL + TAB + "_underrunCount = 0;" + NL + TAB + "/** Total render blocks processed since construction. */" + NL + TAB + "_blockCount = 0;" + NL + TAB + "/** True after the first complete output block has been produced. */" + NL + TAB + "_startupComplete = false;"
+          if old not in source:
+              raise SystemExit("SoundTouchProcessor counter fields changed")
+          source = source.replace(old, new, 1)
+          old = TAB*2 + "this._blockCount++;" + NL + TAB*2 + "if (available < frameCount) this._underrunCount++;"
+          new = TAB*2 + "this._blockCount++;" + NL + TAB*2 + "if (this._startupComplete && available < frameCount) this._underrunCount++;"
+          if old not in source:
+              raise SystemExit("SoundTouchProcessor underrun counter block changed")
+          source = source.replace(old, new, 1)
+          old = TAB + "onProcessComplete(result) {" + NL + TAB*2 + "if (this._blockCount % 100 === 0) this.port.postMessage({"
+          new = TAB + "onProcessComplete(result) {" + NL + TAB*2 + "if (!this._startupComplete && result.toExtract >= result.frameCount) {" + NL + TAB*3 + "this._startupComplete = true;" + NL + TAB*3 + 'this.port.postMessage({ type: "ready", blockCount: this._blockCount });' + NL + TAB*2 + "}" + NL + TAB*2 + "if (this._blockCount % 20 === 0) this.port.postMessage({"
+          if old not in source:
+              raise SystemExit("SoundTouchProcessor onProcessComplete block changed")
+          source = source.replace(old, new, 1)
+          processor.write_text(source, encoding="utf-8")
+
+          node = root / "SoundTouchNode.js"
+          source = node.read_text(encoding="utf-8")
+          old = "            if (message?.type === 'metrics') {"
+          new = "            if (message?.type === 'ready') {" + NL + "                this.dispatchEvent(new CustomEvent('ready', { detail: { blockCount: message.blockCount } }));" + NL + "            } else if (message?.type === 'metrics') {"
+          if old not in source:
+              raise SystemExit("SoundTouchNode message handler changed")
+          source = source.replace(old, new, 1)
+          source = source.replace("Updated every 100 render blocks by the processor.", "Updated every 20 render blocks by the processor.", 1)
+          node.write_text(source, encoding="utf-8")
+          print("SoundTouch startup readiness and runtime underrun diagnostics are wired into generated worklet.")
+          print("Initial WSOLA parameters are wired before first render.")
+          PY
+      - name: Commit generated vendor files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stagemix-ai-live-stream-v1/vendor/soundtouch
+          if git diff --cached --quiet; then
+            echo "Vendor bundle is already current."
+          else
+            git commit -m "Vendor SoundTouch AudioWorklet for pitch-preserving tempo"
+            git push
+          fi

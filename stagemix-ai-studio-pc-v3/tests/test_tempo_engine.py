@@ -1,0 +1,40 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HTML = ROOT / "stagemix-ai-live-stream-v1" / "index.html"
+source = HTML.read_text(encoding="utf-8")
+PROCESSOR = ROOT / "stagemix-ai-live-stream-v1" / "vendor" / "soundtouch" / "soundtouch-processor.js"
+processor = PROCESSOR.read_text(encoding="utf-8")
+
+def require(fragment, description):
+    assert fragment in source, f"Missing tempo-engine invariant: {description}"
+
+def require_processor(fragment, description):
+    assert fragment in processor, f"Missing tempo-engine invariant: {description}"
+
+# The Live player applies the same tempo ratio to each media element and its
+# SoundTouch worklet, which compensates pitch in the render thread.
+require("a.playbackRate=rate", "media element receives tempo rate")
+require("soundtouchNodes[id].playbackRate.setValueAtTime(rate,ctx.currentTime)", "worklet receives matching tempo rate")
+require("mediaNodes[id].connect(soundtouchNodes[id])", "each stem routes through its SoundTouch node")
+require("soundtouchNodes[id].connect(gains[id])", "processed stem reaches its gain node")
+require("function tempoRate(bpm){return bpm/tempoBaseBpm();}", "tempo ratio derives from original BPM")
+require("function setTempoControlsLocked(locked)", "tempo controls can be locked during count-in")
+require("createSoundTouchNode(id,rate||1)", "seek rebuild restores the active tempo rate")
+require("underrunCount", "per-stem underrun diagnostics are exposed")
+require("addEventListener('metrics'", "AudioWorklet metrics are collected per stem")
+require_processor("Math.pow(2, pitchSemitones / 12) / playbackRate", "SoundTouch compensates pitch when the source rate changes")
+require("Number($('bpm').value)||120)-1", "BPM down button changes exactly one BPM")
+require("Number($('bpm').value)||120)+1", "BPM up button changes exactly one BPM")
+require("startAt+(beatTime-preTime)/rate", "section Count-in clicks follow the selected tempo")
+require("startAt+(target-preTime)/rate", "section Count-in resumes on the tempo-scaled target beat")
+require("lastSectionClock=offset", "section scheduler starts from the actual seek position")
+require("const LOW_LATENCY_STRETCH=Object.freeze({sequenceMs:80,seekWindowMs:20,overlapMs:8})", "live player selects the measured low-latency WSOLA profile")
+require("new SoundTouchNode({context:ctx,stretchParameters:LOW_LATENCY_STRETCH})", "every live stem receives the profile before its first render")
+require("activeCountInStart=preTime;await runSectionCountIn(sec,targetTime,bars,meter)", "section transition remembers the exact count-in restart position")
+require("ids.forEach(id=>audioEls[id]?.pause())", "all stems are silent throughout section Count-in")
+require("await Promise.all(list.map(async id=>{const el=audioEls[id];el.pause();el.playbackRate=rate", "all stems pause and seek to the same section boundary before restart")
+require("await Promise.all(list.map(id=>audioEls[id].play()))", "all stems restart together after the section Count-in")
+require("if(!playing||sectionTransitioning||!manifest||manifest.sectionCountOn===false)return", "section Count-in is gated by playback and pack setting")
+
+print("PASS: pitch compensation, 1-BPM controls, tempo-scaled section Count-in, 4-stem routing and underrun diagnostics")

@@ -1,0 +1,4 @@
+StageMix AI Live vendors @soundtouchjs/audio-worklet 2.1.1 and its bundled processor.
+Upstream: https://github.com/cutterbl/SoundTouchJS
+Pinned source commit: d9e39a7ddcf74c7a145bbba45856f30068c82b79
+License: Mozilla Public License 2.0 (MPL-2.0). See LICENSE and MPL-2.0.txt.

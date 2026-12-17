@@ -1,0 +1,55 @@
+name: StageMix AI analysis syntax and pack tests
+on:
+  push:
+    branches:
+      - stagemix-ai-analysis-countin-v1
+  pull_request:
+    branches:
+      - main
+jobs:
+  syntax-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Compile Python files
+        run: python -m py_compile stagemix-ai-studio-pc-v3/app.py stagemix-ai-studio-pc-v3/analyzer.py
+      - name: Check browser JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          for file in [Path("stagemix-ai-studio-pc-v3/index.html"), Path("stagemix-ai-live-stream-v1/index.html")]:
+              html = file.read_text(encoding="utf-8")
+              scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+              if not scripts:
+                  raise SystemExit(f"No inline script found: {file}")
+              Path("/tmp/" + file.parent.name + ".mjs").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/stagemix-ai-studio-pc-v3.mjs
+          node --check /tmp/stagemix-ai-live-stream-v1.mjs
+      - name: Install lightweight API test dependencies
+        run: python -m pip install "fastapi>=0.115,<1" "python-multipart>=0.0.9"
+      - name: Run StageMix four-stem pack export integration test
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_pack_export.py
+      - name: Verify pitch-preserving tempo engine wiring
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_tempo_engine.py
+      - name: Verify PC timeline editor and Count-in marker behavior
+        run: python stagemix-ai-studio-pc-v3/tests/test_timeline_editor.py
+      - name: Verify Windows launcher and isolated CUDA runtime setup
+        run: python stagemix-ai-studio-pc-v3/tests/test_windows_launcher.py
+      - name: Verify iPad tempo controls change by exactly one BPM
+        run: python stagemix-ai-live-stream-v1/tests/test_tempo_controls.py
+      - name: Install Playwright Chromium for offline audio test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test SoundTouch pitch and playback duration in Chromium
+        run: node stagemix-ai-live-stream-v1/tests/run_soundtouch_audio_test.mjs
