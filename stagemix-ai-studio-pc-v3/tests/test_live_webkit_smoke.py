@@ -79,7 +79,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as td:
         pack_path = Path(td) / "webkit-smoke.stagemix"
         create_pack(pack_path)
-        assert 150 * 1024 * 1024 <= pack_path.stat().st_size <= 160 * 1024 * 1024, pack_path.stat().st_size
+        assert 150_000_000 <= pack_path.stat().st_size <= 160_000_000, pack_path.stat().st_size
 
         handler = partial(QuietHandler, directory=str(live_root))
         server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
