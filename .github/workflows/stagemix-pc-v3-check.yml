@@ -25,6 +25,9 @@ jobs:
       - name: Verify PC timeline Count-in and BPM metadata
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_timeline_editor.py
+      - name: Verify Windows runtime storage and disk preflight
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_windows_launcher.py
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
