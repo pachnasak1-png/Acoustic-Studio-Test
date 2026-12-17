@@ -31,3 +31,21 @@ pc_html = source
 require('createMediaElementSource(audio)', "preview audio is routed through Web Audio")
 require('createGain()', "preview has a real gain stage")
 require('setTargetAtTime(value,previewContext.currentTime,.015)', "preview gain slider applies its full 0–150% range")
+
+# Musical key estimation, key labels, and half-semitone transposition are shared across PC and Live.
+pc_live = source
+require('id="baseKey"', "PC can set or override the original key")
+require('id="keyDown"', "PC has a half-semitone down control")
+require('id="keyUp"', "PC has a half-semitone up control")
+require("function changePCTranspose(delta)", "PC transpose range is controlled in semitone steps")
+require("pitch.pitchSemitones.setValueAtTime(transposeSemitones", "PC applies key shift to the SoundTouch processor")
+require("key:selectedKey.root", "PC exports the original key in Song Pack metadata")
+require("transposeSemitones,baseBpm", "PC exports the selected semitone offset")
+live_html = HTML.parents[2] / "stagemix-ai-live-stream-v1" / "index.html"
+live_source = live_html.read_text(encoding="utf-8")
+assert 'id="songKeyTitle"' in live_source, "iPad displays song title followed by current key"
+assert 'id="liveKeyDown"' in live_source and 'id="liveKeyUp"' in live_source, "iPad has half-semitone transpose controls"
+assert "function changeLiveKey(delta)" in live_source, "iPad transpose uses semitone steps"
+assert "node.pitchSemitones.setValueAtTime(transposeSemitones" in live_source, "iPad applies key shift to all SoundTouch stem nodes"
+assert "manifest.transposeSemitones" in live_source, "iPad restores PC Song Pack key offset"
+print("PASS: PC and iPad key detection metadata and semitone transpose controls")
