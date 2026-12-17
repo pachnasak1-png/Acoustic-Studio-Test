@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 
 
 def test_live_tempo_buttons_change_exactly_one_bpm():
@@ -65,8 +64,8 @@ def test_soundtouch_reports_startup_ready_and_runtime_underruns():
     processor = (root / "vendor/soundtouch/soundtouch-processor.js").read_text(encoding="utf-8")
     node = (root / "vendor/soundtouch/SoundTouchNode.js").read_text(encoding="utf-8")
     live = (root / "index.html").read_text(encoding="utf-8")
-    assert re.search(r"_startupComplete\\s*=\\s*false", processor), "SoundTouch startup state flag missing"
-    assert re.search(r"if\\s*\\(this\\._startupComplete\\s*&&\\s*available\\s*<\\s*frameCount\\)\\s*this\\._underrunCount\\+\\+", processor), "Runtime underrun counter missing"
+    assert "_startupComplete = false" in " ".join(processor.split()), "SoundTouch startup state flag missing"
+    assert "if (this._startupComplete && available < frameCount) this._underrunCount++" in " ".join(processor.split()), "Runtime underrun counter missing"
     assert "result.toExtract >= result.frameCount" in processor
     assert 'type: "ready"' in processor
     assert "this.dispatchEvent(new CustomEvent('ready'" in node
