@@ -49,6 +49,25 @@ def analyze_song(path: str, meter: int = 4) -> dict:
 
     # Chroma novelty suggests possible arrangement changes, not semantic labels.
     chroma = librosa.feature.chroma_stft(y=y, sr=sr, hop_length=hop)
+    # Estimate the musical key from the song-wide chroma profile; users can override it in PC.
+    key_names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+    major_profile = np.asarray([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], dtype=np.float64)
+    minor_profile = np.asarray([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17], dtype=np.float64)
+    chroma_profile = np.mean(chroma, axis=1).astype(np.float64)
+    centered_profile = chroma_profile - np.mean(chroma_profile)
+    key_candidates = []
+    for mode, template in (("major", major_profile), ("minor", minor_profile)):
+        for root in range(12):
+            rotated = np.roll(template, root)
+            centered_template = rotated - np.mean(rotated)
+            denom = float(np.linalg.norm(centered_profile) * np.linalg.norm(centered_template))
+            score = float(np.dot(centered_profile, centered_template) / denom) if denom > 1e-12 else 0.0
+            key_candidates.append((score, root, mode))
+    key_candidates.sort(reverse=True)
+    best_key_score, key_root, key_mode = key_candidates[0]
+    key_margin = max(0.0, best_key_score - key_candidates[1][0])
+    detected_key = key_names[key_root]
+    detected_key_label = f"{detected_key} {key_mode}"
     norm = chroma / (np.linalg.norm(chroma, axis=0, keepdims=True) + 1e-8)
     novelty = np.zeros(norm.shape[1], dtype=np.float32)
     if norm.shape[1] > 2:
@@ -117,6 +136,10 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         "firstBeatTime": round(float(beat_times[0]), 4),
         "downbeatOffset": round(float(beat_times[0]), 4),
         "tempoConfidence": round(stable, 2),
+        "key": detected_key,
+        "keyMode": key_mode,
+        "keyLabel": detected_key_label,
+        "keyConfidence": round(float(np.clip(key_margin * 4.0, 0, 1)), 2),
         "sections": sections,
         "note": "AI เสนอจังหวะและจุดเปลี่ยนเบื้องต้น กรุณาตรวจ Beat 1 และตำแหน่ง/ชื่อท่อนก่อนส่งออก",
     }
