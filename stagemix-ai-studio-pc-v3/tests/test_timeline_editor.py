@@ -19,6 +19,10 @@ require("let timelineZoom=34", "DAW timeline has a controllable zoom state")
 require("zoom.min=\"4\";zoom.max=\"120\"", "timeline zoom supports detailed editing and overview")
 require("fit.textContent=\"Fit\"", "timeline provides a fit-to-song overview")
 require("width=Math.max(320,Math.ceil(dur*timelineZoom))", "timeline Fit can shrink to the visible viewport")
+require("marker.onpointerdown=e=>{if(i===0)return", "section markers can be dragged on the DAW timeline")
+require("const bar=Math.max(minBar,Math.min(maxBar,Math.round(nearest/meter)))", "dragged section markers snap to a valid bar between neighbors")
+require("cue.onpointerdown=e=>{e.preventDefault()", "Count-in region can be dragged on the DAW timeline")
+require("const allowed=[0,1,2,4].filter(n=>n===0||n<=maxBars)", "Count-in drag only selects supported bar counts")
 print("PASS: PC timeline Count-in drag bounds and manual BPM beat-reference metadata")
 
 # Preview Gain uses Web Audio so values above 100% are audible, not silently capped
