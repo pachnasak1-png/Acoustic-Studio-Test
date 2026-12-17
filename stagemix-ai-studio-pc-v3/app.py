@@ -16,6 +16,7 @@ JOB_RETENTION_SECONDS = 24 * 60 * 60
 MIN_FREE_DISK_BYTES = 1024 * 1024 * 1024
 app = FastAPI(title="StageMix AI Studio PC")
 app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets") if (ROOT / "assets").exists() else None
+app.mount("/vendor", StaticFiles(directory=str(ROOT / "vendor")), name="vendor") if (ROOT / "vendor").exists() else None
 
 def cleanup_old_jobs():
     """Remove expired job folders; never touch a job still active in this process."""
