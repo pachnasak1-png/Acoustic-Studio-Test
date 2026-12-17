@@ -115,7 +115,7 @@ def main() -> None:
                     raise
                 import_status = page.locator("#importStatus").inner_text()
                 if "ไม่สำเร็จ" in import_status:
-                    print("WARN: Live playback is ready, but the browser storage quota did not accept the 155 MB library copy")
+                    print("WARN: Live playback is ready, but the 155 MB library copy was not persisted:", import_status)
                 assert page.locator("#playStatus").inner_text().find("พร้อมเล่น") >= 0
                 assert page.locator("#arrangementStatus").inner_text().find("Intro") >= 0
 
