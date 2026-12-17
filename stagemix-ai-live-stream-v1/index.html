@@ -86,7 +86,7 @@ async function parsePack(file){
  return {m,stems};
 }
 function setTempoControlsLocked(locked){['bpm','bpmDown','bpmUp'].forEach(id=>{if($(id))$(id).disabled=!!locked})}
-function tempoBaseBpm(){const candidates=[manifest&&manifest.analysis&&manifest.analysis.bpm,manifest&&manifest.baseBpm,manifest&&manifest.bpm];for(const value of candidates){const n=Number(value);if(Number.isFinite(n)&&n>=40&&n<=240)return n}return 120}
+function tempoBaseBpm(){const candidates=[manifest&&manifest.baseBpm,manifest&&manifest.analysis&&manifest.analysis.bpm,manifest&&manifest.bpm];for(const value of candidates){const n=Number(value);if(Number.isFinite(n)&&n>=40&&n<=240)return n}return 120}
 function tempoBounds(){const base=tempoBaseBpm();return {min:Math.max(40,Math.ceil(base*.5)),max:Math.min(240,Math.floor(base*2.5))};}
 function normalizeTempo(value){
  const bounds=tempoBounds(),requested=Number(value);
@@ -113,7 +113,7 @@ function masterAudio(){for(const id of ids)if(audioEls[id])return audioEls[id];r
 function playbackClock(){const master=masterAudio();return master&&Number.isFinite(master.currentTime)?master.currentTime:pausedAt}
 function updateTime(){const now=playbackClock();$('time').textContent=fmt(now)+' / '+fmt(duration);if(duration)$('seek').value=Math.round((now/duration)*1000)}
 function tick(){if(!playing)return;const active=ids.map(id=>audioEls[id]).filter(Boolean);if(active.length){pausedAt=playbackClock();updateTime();const allEnded=active.every(a=>a.ended||a.currentTime>=duration-.03);if(allEnded){const hasNext=currentQueueId!==null;stop();if(hasNext)advanceSetlist();else $('playStatus').textContent='เพลงจบแล้ว';return}}raf=requestAnimationFrame(tick)}
-function resetWorkletsForSeek(rate){if(!ctx||nativePitchTempo)return;for(const id of ids){if(!mediaNodes[id]||!soundtouchNodes[id]||!gains[id])continue;const old=soundtouchNodes[id];try{mediaNodes[id].disconnect(old)}catch(e){}try{old.disconnect()}catch(e){}const node=new SoundTouchNode({context:ctx});node.playbackRate.setValueAtTime(rate||1,ctx.currentTime);soundtouchNodes[id]=node;mediaNodes[id].connect(node);node.connect(gains[id])}}
+function resetWorkletsForSeek(rate){if(!ctx||nativePitchTempo)return;for(const id of ids){if(!mediaNodes[id]||!soundtouchNodes[id]||!gains[id])continue;const old=soundtouchNodes[id];try{mediaNodes[id].disconnect(old)}catch(e){}try{old.disconnect()}catch(e){}try{old.port.close()}catch(e){}const node=new SoundTouchNode({context:ctx});node.playbackRate.setValueAtTime(rate||1,ctx.currentTime);soundtouchNodes[id]=node;mediaNodes[id].connect(node);node.connect(gains[id])}}
 async function ensureAudio(){
  if(!ctx){
   ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
