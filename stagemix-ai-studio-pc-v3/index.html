@@ -114,12 +114,12 @@ function ensureTimeline(){
  const heading=document.createElement("div");heading.className="small";heading.textContent="DAW Timeline · ลาก Marker เพื่อย้ายจุดเริ่มท่อน (ระบบจะ Snap เข้าห้องเพลง)";
  const toolbar=document.createElement("div");toolbar.className="timeline-toolbar";
  const zoomLabel=document.createElement("label");zoomLabel.textContent="Zoom";
- const zoom=document.createElement("input");zoom.type="range";zoom.min="4";zoom.max="120";zoom.step="1";zoom.value=String(timelineZoom);zoom.setAttribute("aria-label","Timeline zoom");
+ const zoom=document.createElement("input");zoom.type="range";zoom.min="1";zoom.max="120";zoom.step="1";zoom.value=String(timelineZoom);zoom.setAttribute("aria-label","Timeline zoom");
  const zoomValue=document.createElement("output");zoomValue.textContent=timelineZoom+" px/s";
  const fit=document.createElement("button");fit.type="button";fit.className="alt";fit.textContent="Fit";
  const scroll=document.createElement("div");scroll.className="timeline-scroll";
  zoom.oninput=()=>{const oldMax=Math.max(1,scroll.scrollWidth-scroll.clientWidth),ratio=scroll.scrollLeft/oldMax;timelineZoom=Number(zoom.value);zoomValue.textContent=timelineZoom+" px/s";renderTimeline();scroll.scrollLeft=ratio*Math.max(0,scroll.scrollWidth-scroll.clientWidth)};
- fit.onclick=()=>{const dur=Math.max(1,Number(analysis&&analysis.duration)||1);timelineZoom=Math.max(4,Math.min(120,Math.floor((scroll.clientWidth-24)/dur)));zoom.value=String(timelineZoom);zoomValue.textContent=timelineZoom+" px/s";renderTimeline();scroll.scrollLeft=0};
+ fit.onclick=()=>{const dur=Math.max(1,Number(analysis&&analysis.duration)||1);timelineZoom=Math.max(1,Math.min(120,Math.floor((scroll.clientWidth-24)/dur)));zoom.value=String(timelineZoom);zoomValue.textContent=timelineZoom+" px/s";renderTimeline();scroll.scrollLeft=0};
  toolbar.append(zoomLabel,zoom,zoomValue,fit);
  const lane=document.createElement("div");lane.id="timelineLane";lane.className="timeline-lane";
  scroll.append(lane);host.append(heading,toolbar,scroll);$("markerEditor").parentNode.insertBefore(host,$("markerEditor"));return host;
