@@ -6,8 +6,11 @@ source = HTML.read_text(encoding="utf-8")
 PROCESSOR = ROOT / "stagemix-ai-live-stream-v1" / "vendor" / "soundtouch" / "soundtouch-processor.js"
 processor = PROCESSOR.read_text(encoding="utf-8")
 
-def require(fragment, description, text=source):
-    assert fragment in text, f"Missing tempo-engine invariant: {description}"
+def require(fragment, description):
+    assert fragment in source, f"Missing tempo-engine invariant: {description}"
+
+def require_processor(fragment, description):
+    assert fragment in processor, f"Missing tempo-engine invariant: {description}"
 
 # The Live player applies the same tempo ratio to each media element and its
 # SoundTouch worklet, which compensates pitch in the render thread.
@@ -20,7 +23,7 @@ require("function setTempoControlsLocked(locked)", "tempo controls can be locked
 require("createSoundTouchNode(id,rate||1)", "seek rebuild restores the active tempo rate")
 require("underrunCount", "per-stem underrun diagnostics are exposed")
 require("addEventListener('metrics'", "AudioWorklet metrics are collected per stem")
-require("Math.pow(2, pitchSemitones / 12) / playbackRate", "SoundTouch compensates pitch when the source rate changes", processor)
+require_processor("Math.pow(2, pitchSemitones / 12) / playbackRate", "SoundTouch compensates pitch when the source rate changes")
 require('Number($("bpm").value)||120)-1', "BPM down button changes exactly one BPM")
 require('Number($("bpm").value)||120)+1', "BPM up button changes exactly one BPM")
 require("startAt+(beatTime-preTime)/rate", "section Count-in clicks follow the selected tempo")
