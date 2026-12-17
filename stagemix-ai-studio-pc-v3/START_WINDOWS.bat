@@ -8,6 +8,15 @@ echo       StageMix AI Studio PC V3
 echo ==========================================
 echo.
 
+REM Keep Python packages and model weights beside this app folder.
+REM The first setup needs at least 10 GB free on this drive.
+set "VENV=%~dp0.runtime"
+set "PY=%VENV%\Scripts\python.exe"
+set "TORCH_HOME=%VENV%\torch-cache"
+set "PIP_NO_CACHE_DIR=1"
+
+if exist "%PY%" goto :check_gpu
+
 where py >nul 2>nul
 if errorlevel 1 goto :check_python_command
 
@@ -27,14 +36,6 @@ set "PY_CMD=py -3.11"
 
 :python_ready
 
-REM Keep Python packages and model weights beside this app folder.
-REM The first setup needs at least 10 GB free on this drive.
-set "VENV=%~dp0.runtime"
-set "PY=%VENV%\Scripts\python.exe"
-set "TORCH_HOME=%VENV%\torch-cache"
-set "PIP_NO_CACHE_DIR=1"
-
-if exist "%PY%" goto :check_gpu
 echo Checking free space on the app drive...
 %PY_CMD% -c "import shutil,sys; p=shutil.disk_usage('.'); print('Free space: %%.1f GB' %% (p.free/1024**3)); sys.exit(0 if p.free>=10*1024**3 else 2)"
 if errorlevel 1 goto :low_space
