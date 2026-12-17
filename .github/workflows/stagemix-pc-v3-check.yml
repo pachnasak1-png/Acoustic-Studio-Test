@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'stagemix-ai-studio-pc-v3/**'
+      - 'stagemix-ai-live-stream-v1/**'
       - '.github/workflows/stagemix-pc-v3-check.yml'
   workflow_dispatch:
 permissions:
