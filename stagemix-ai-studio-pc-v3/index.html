@@ -167,13 +167,13 @@ async function masterPlay(){
   const list=await ensureMasterAudio();masterTestToken++;const token=masterTestToken;
   const start=list[0].currentTime||0,rate=masterRate();list.forEach(a=>{a.pause();a.playbackRate=rate;a.preservesPitch=true;a.webkitPreservesPitch=true;a.currentTime=start});
   if(start===0&&$("countOn").checked){
-   masterCounting=true;$("transportStatus").textContent="Count-in "+$("bars").value+" ห้อง";
+   masterCounting=true;$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;$("transportStatus").textContent="Count-in "+$("bars").value+" ห้อง";
    const bars=Number($("bars").value)||2,meter=Number($("meter").value)||4,total=bars*meter,period=60/getMasterBpm(),vol=+$("countVol").value;
    for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(previewContext.currentTime+i*period,i%meter,vol)}
    await new Promise(resolve=>setTimeout(resolve,total*period*1000));if(token!==masterTestToken)return;masterCounting=false;
   }
   await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);startMasterSectionMonitor();updateMasterUI();
- }catch(e){masterPlaying=false;masterCounting=false;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
+ }catch(e){masterPlaying=false;masterCounting=false;$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
 }
 function masterPause(){masterTestToken++;masterPlaying=false;masterCounting=false;masterSectionBusy=false;stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
 function masterStop(){masterTestToken++;masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=0}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value="0";$("transportTime").textContent="00:00.0";$("transportStatus").textContent="หยุดแล้ว"}
