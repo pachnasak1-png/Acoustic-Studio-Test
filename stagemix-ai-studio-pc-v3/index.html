@@ -116,12 +116,12 @@ async function ensurePCSoundTouch(){
  if(!soundTouchRegistration)soundTouchRegistration=window.StageMixSoundTouchNode.register(previewContext,"/vendor/soundtouch/soundtouch-processor.js");
  await soundTouchRegistration;
 }
-async function connectPCTrack(id,a){
+async function connectPCTrack(id,audio){
  if(previewNodes[id])return;
  await ensurePCSoundTouch();ensureMasterBus();
- const source=previewContext.createMediaElementSource(a),pitch=new window.StageMixSoundTouchNode({context:previewContext,stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8}}),gain=previewContext.createGain();
+ const source=previewContext.createMediaElementSource(audio),pitch=new window.StageMixSoundTouchNode({context:previewContext,stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8}}),gain=previewContext.createGain();
  const rate=masterRate();pitch.playbackRate.setValueAtTime(rate,previewContext.currentTime);pitch.pitchSemitones.setValueAtTime(transposeSemitones,previewContext.currentTime);
- a.playbackRate=rate;a.preservesPitch=false;a.webkitPreservesPitch=false;
+ audio.playbackRate=rate;audio.preservesPitch=false;audio.webkitPreservesPitch=false;
  source.connect(pitch);pitch.connect(gain);gain.connect(masterBus);previewSources[id]=source;pitchNodes[id]=pitch;previewNodes[id]=gain;
 }
 async function setPreviewGain(id,value){
