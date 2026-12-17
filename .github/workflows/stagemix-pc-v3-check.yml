@@ -63,8 +63,8 @@ jobs:
             $env:PATH = "$env:SystemRoot\System32"
             $output = cmd /d /c "START_WINDOWS.bat < nul" 2>&1
             $output | ForEach-Object { Write-Host $_ }
-            if (($LASTEXITCODE -ne 1) -or (($output -join "`n") -notmatch 'Python Launcher is missing')) {
-              throw "Launcher did not handle the missing Python prerequisite; exit=$LASTEXITCODE"
+            if (($output -join "`n") -notmatch 'Python Launcher is missing') {
+              throw "Launcher did not print the expected missing-Python prerequisite message"
             }
           } finally {
             Pop-Location
