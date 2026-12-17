@@ -129,6 +129,23 @@ function renderMarkers(){
   box.append(row);
  });
 }
+function applyManualBaseBpm(){
+ if(!analysis||!Array.isArray(analysis.beatTimes)||!analysis.beatTimes.length)return;
+ const bpm=Number($("baseBpm").value),old=Number(analysis.bpm);
+ if(!Number.isFinite(bpm)||bpm<40||bpm>240){$("analysisSummary").textContent="BPM ต้นฉบับต้องอยู่ระหว่าง 40–240";return}
+ if(!Number.isFinite(old)||old<=0)return;
+ const beatSec=60/bpm,first=Number(analysis.firstBeatTime??analysis.beatTimes[0]),duration=Number(analysis.duration)||0;
+ if(!Number.isFinite(first)||first<0||first>=duration){$("analysisSummary").textContent="ตำแหน่ง Beat 1 ไม่ถูกต้อง";return}
+ const count=Math.max(1,Math.ceil((duration-first)/beatSec));
+ analysis.beatTimes=Array.from({length:count},(_,i)=>Number((first+i*beatSec).toFixed(4)));
+ analysis.bpm=bpm;analysis.tempoConfidence=0;
+ sections.forEach((m,i)=>{const beat=Number(m.startBeat);if(Number.isInteger(beat)&&analysis.beatTimes[beat]!=null)m.startTime=analysis.beatTimes[beat];else if(i===0)m.startTime=first});
+ sections.sort((a,b)=>a.startTime-b.startTime);
+ sections.forEach((m,i)=>{m.endTime=i+1<sections.length?sections[i+1].startTime:duration;m.startBar=Math.floor((Number(m.startBeat)||0)/(Number(analysis.meter)||4))+1});
+ renderMarkers();
+ $("analysisSummary").textContent="ตั้ง BPM ต้นฉบับเป็น "+bpm+" แล้ว · สร้าง Beat Grid ใหม่ตาม BPM นี้ · กรุณาตรวจ Beat 1 และ Marker ก่อน Export";
+}
+$("baseBpm").addEventListener("change",applyManualBaseBpm);
 $("analyze").onclick=async()=>{
  if(!jobId||!ready)return;
  $("analyze").disabled=true;$("analysisSummary").textContent="กำลังวิเคราะห์ Beat และโครงสร้าง…";
