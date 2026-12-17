@@ -20,7 +20,7 @@ try{
  const results=[];
  for(const rate of [.8,1,1.25]){
   const out=await processOffline({input,processorUrl:'../vendor/soundtouch/soundtouch-processor.js',playbackRate:rate});
-  const measured=analyze(out),expectedDuration:4/rate;
+  const measured=analyze(out),expectedDuration=4/rate;
   const frequencyError=Math.abs(measured.frequency-440)/440;
   const durationError=Math.abs(measured.duration-expectedDuration)/expectedDuration;
   if(!Number.isFinite(measured.frequency)||measured.rms<.01||frequencyError>.025||durationError>.002)
