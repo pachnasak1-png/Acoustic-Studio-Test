@@ -266,10 +266,10 @@ $("addMarker").onclick=()=>{
 $("importMoises").onclick=async()=>{
  const keys=["vocals","drums","bass","other"],fd=new FormData();
  for(const key of keys){const file=$("moises_"+key).files[0];if(!file){$("moisesStatus").className="status err";$("moisesStatus").textContent="กรุณาเลือกไฟล์ WAV ให้ครบทั้ง 4 Stem";return}fd.append(key,file)}
- const button=$("importMoises");button.disabled=true;$("moisesStatus").className="status";$("moisesStatus").textContent="กำลังตรวจสอบและจัดรูปแบบ WAV ทั้ง 4 แทร็ก…";
+ const trackTitle=$("moises_vocals").files[0].name.replace(/\.wav$/i,"").replace(/\s*\(?vocals?\)?\s*$/i,"");resetForNewTrack(trackTitle);const button=$("importMoises");button.disabled=true;$("moisesStatus").className="status";$("moisesStatus").textContent="กำลังตรวจสอบและจัดรูปแบบ WAV ทั้ง 4 แทร็ก…";
  try{
   const r=await fetch("/api/import-stems",{method:"POST",body:fd}),d=await r.json();if(!r.ok)throw Error(d.detail||"นำเข้า Stem ไม่สำเร็จ");
-  const trackTitle=$("moises_vocals").files[0].name.replace(/\.wav$/i,"").replace(/\s*\(?vocals?\)?\s*$/i,"");resetForNewTrack(trackTitle);jobId=d.jobId;const q=await fetch("/api/jobs/"+jobId),j=await q.json();if(j.state!=="done")throw Error(j.error||"เตรียม Stem ไม่สำเร็จ");
+  jobId=d.jobId;const q=await fetch("/api/jobs/"+jobId),j=await q.json();if(j.state!=="done")throw Error(j.error||"เตรียม Stem ไม่สำเร็จ");
   ready=true;$("bar").style.width="100%";$("export").disabled=false;$("analyze").disabled=false;$("separate").disabled=false;
   renderStems(j);$("job").className="status ok";$("job").textContent="นำเข้า Stem สำเร็จ · พร้อมตรวจฟังและสร้าง Song Pack";$("moisesStatus").className="status ok";$("moisesStatus").textContent="นำเข้าเรียบร้อย · 4 Stem ถูกแปลงเป็น WAV stereo 44.1 kHz แล้ว";
   
