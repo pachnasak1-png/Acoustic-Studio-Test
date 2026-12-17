@@ -107,23 +107,35 @@ section,section:nth-of-type(n){grid-column:1/-1}
 <script>
 // PC timeline regression coverage: test_timeline_editor.py
 const $=id=>document.getElementById(id);let jobId=null,jobTimer=null,ready=false,analysis=null,sections=[];const ids=["vocals","drums","bass","other"],names={vocals:"Vocals",drums:"Drums",bass:"Bass",other:"Other"},gains={vocals:1,drums:1,bass:1,other:1};
-let timelineZoom=34;let previewContext=null,masterBus=null,masterVolume=1,soloTrack=null;const previewNodes={},previewSources={},trackMuted={vocals:false,drums:false,bass:false,other:false};
-function setPreviewGain(id,value){
- const audio=$("preview_"+id);if(!audio)return;
- try{
-  if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
-  if(!previewNodes[id]){
-   const source=previewContext.createMediaElementSource(audio),gain=previewContext.createGain();
-   source.connect(gain);gain.connect(ensureMasterBus());previewSources[id]=source;previewNodes[id]=gain;
-  }
-  if(previewContext.state==="suspended")previewContext.resume();
-  audio.volume=1;applyMixerGains();
- }catch(error){
-  audio.volume=Math.min(1,value);
-  $("g_"+id+"_v").title="เบราว์เซอร์ไม่รองรับ Gain เกิน 100% สำหรับ Preview";
- }
+const KEY_NAMES=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];let transposeSemitones=0,soundTouchRegistration=null;
+let timelineZoom=34;let previewContext=null,masterBus=null,masterVolume=1,soloTrack=null;const previewNodes={},previewSources={},pitchNodes={},trackMuted={vocals:false,drums:false,bass:false,other:false};
+async function ensurePCSoundTouch(){
+ if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
+ if(!previewContext.audioWorklet)throw Error("เบราว์เซอร์นี้ไม่รองรับ AudioWorklet สำหรับเปลี่ยนคีย์โดยรักษา Tempo");
+ if(!window.StageMixSoundTouchNode)throw Error("โหลด SoundTouch AudioWorklet ไม่สำเร็จ กรุณารีเฟรชหน้า PC");
+ if(!soundTouchRegistration)soundTouchRegistration=window.StageMixSoundTouchNode.register(previewContext,"/vendor/soundtouch/soundtouch-processor.js");
+ await soundTouchRegistration;
 }
-
+async function connectPCTrack(id,a){
+ if(previewNodes[id])return;
+ await ensurePCSoundTouch();ensureMasterBus();
+ const source=previewContext.createMediaElementSource(a),pitch=new window.StageMixSoundTouchNode({context:previewContext,stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8}}),gain=previewContext.createGain();
+ const rate=masterRate();pitch.playbackRate.setValueAtTime(rate,previewContext.currentTime);pitch.pitchSemitones.setValueAtTime(transposeSemitones,previewContext.currentTime);
+ a.playbackRate=rate;a.preservesPitch=false;a.webkitPreservesPitch=false;
+ source.connect(pitch);pitch.connect(gain);gain.connect(masterBus);previewSources[id]=source;pitchNodes[id]=pitch;previewNodes[id]=gain;
+}
+async function setPreviewGain(id,value){
+ const audio=$("preview_"+id);if(!audio)return;
+ try{await connectPCTrack(id,audio);if(previewContext.state==="suspended")await previewContext.resume();applyMixerGains()}
+ catch(error){$("transportStatus").textContent="เปิดระบบเสียง DAW ไม่สำเร็จ: "+error.message}
+}
+function keyParts(value){const parts=String(value||"").split(" ");return {root:parts[0]||"",mode:parts[1]||""}}
+function shiftedKeyLabel(){const selected=$("baseKey").value;if(!selected)return "ยังไม่ระบุ";const p=keyParts(selected),index=KEY_NAMES.indexOf(p.root);if(index<0)return selected;return KEY_NAMES[(index+transposeSemitones+120)%12]+" "+p.mode}
+function updateKeyUI(){const title=$("title").value.trim()||"เพลงใหม่",base=$("baseKey").value,current=shiftedKeyLabel(),shift=transposeSemitones>0?"+"+transposeSemitones:String(transposeSemitones);$("keyTransposeLabel").textContent=shift+" st";$("keyTitlePreview").textContent=title+" — Key: "+(base?current+" ("+shift+" semitones)":current+(transposeSemitones?" ("+shift+" semitones)":""));$("keyDown").disabled=transposeSemitones<=-12;$("keyUp").disabled=transposeSemitones>=12;$("keyReset").disabled=transposeSemitones===0}
+function applyPCTranspose(){if(previewContext)Object.values(pitchNodes).forEach(node=>node.pitchSemitones.setTargetAtTime(transposeSemitones,previewContext.currentTime,.025));updateKeyUI()}
+function changePCTranspose(delta){transposeSemitones=Math.max(-12,Math.min(12,transposeSemitones+delta));applyPCTranspose()}
+function initializeKeySelector(){const select=$("baseKey");if(select.options.length>1)return;["major","minor"].forEach(mode=>KEY_NAMES.forEach(root=>{const option=document.createElement("option");option.value=root+" "+mode;option.textContent=root+" "+(mode==="major"?"Major":"Minor");select.append(option)}));select.onchange=updateKeyUI;$("keyDown").onclick=()=>changePCTranspose(-1);$("keyUp").onclick=()=>changePCTranspose(1);$("keyReset").onclick=()=>{transposeSemitones=0;applyPCTranspose()};$("title").addEventListener("input",updateKeyUI);updateKeyUI()}
+initializeKeySelector();
 let masterTimer=null,masterClickTimer=null,masterSectionTimer=null,masterPlaying=false,masterCounting=false,masterSectionBusy=false,masterLastClock=0,masterHandledSections=new Set(),masterTestToken=0,masterDuration=0,nextBeatIndex=0,clickBus=null,masterCueNodes=[],loopA=null,loopB=null,loopEnabled=false;
 function fmtTime(sec){sec=Math.max(0,Number(sec)||0);const m=Math.floor(sec/60),v=sec%60;return String(m).padStart(2,"0")+":"+v.toFixed(1).padStart(4,"0")}
 function getMasterAudio(){return ids.map(id=>$("preview_"+id)).filter(Boolean)}
