@@ -61,7 +61,7 @@ def create_pack(path: Path) -> None:
             },
             "sections": [
                 {"label": "Intro", "startTime": 0, "startBeat": 0, "startBar": 1, "countInBars": 0},
-                {"label": "Verse", "startTime": 6, "startBeat": 12, "startBar": 4, "countInBars": 1},
+                {"label": "Verse", "startTime": 7, "startBeat": 14, "startBar": 4, "countInBars": 1},
             ],
         }
         with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
@@ -105,6 +105,7 @@ def main() -> None:
 
                 bpm = page.locator("#bpm")
                 assert bpm.input_value() == "120"
+                page.wait_for_function("!document.querySelector('#bpmUp').disabled", timeout=5000)
                 page.locator("#bpmUp").click()
                 assert bpm.input_value() == "121"
                 page.locator("#bpmDown").click()
