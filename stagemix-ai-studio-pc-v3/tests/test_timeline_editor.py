@@ -16,3 +16,9 @@ require('Math.floor((Number(m.startBeat)-previousBeat-1)/meter)', "Count-in cann
 require('analysis.firstBeatTime=first;analysis.downbeatOffset=first', "Beat 1 and downbeat metadata stay synchronized")
 require('analysis.beatTimes=Array.from({length:count}', "manual BPM rebuilds the beat grid")
 print("PASS: PC timeline Count-in drag bounds and manual BPM beat-reference metadata")
+
+# Preview Gain uses Web Audio so values above 100% are audible, not silently capped
+pc_html = source
+require('createMediaElementSource(audio)', "preview audio is routed through Web Audio")
+require('createGain()', "preview has a real gain stage")
+require('setTargetAtTime(value,previewContext.currentTime,.015)', "preview gain slider applies its full 0–150% range")
