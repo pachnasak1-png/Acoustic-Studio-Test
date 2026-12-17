@@ -52,12 +52,19 @@ def main() -> None:
             assert info["channels"] == 2 and info["sampleRate"] == 44100, (stem, info)
             assert abs(info["duration"] - 12) < 0.03, (stem, info)
 
+        analysis = studio.analyze_song(str(root / "source_normalized.wav"), 4)
+        assert 40 <= analysis["bpm"] <= 240
+        assert len(analysis["beatTimes"]) >= 8
+        assert analysis["meter"] == 4
+
         pack = studio.export_pack(job_id, {
             "title": "Demucs CPU Smoke Test",
             "baseBpm": 120,
             "playBpm": 120,
             "meter": 4,
             "bars": 2,
+            "analysis": analysis,
+            "sections": analysis["sections"],
             "gains": {key: 1 for key in ("vocals", "drums", "bass", "other")},
         })
         with zipfile.ZipFile(pack.path) as archive:
@@ -69,8 +76,13 @@ def main() -> None:
                 "stems/bass.audio",
                 "stems/other.audio",
             }, names
+            import json
+            manifest = json.loads(archive.read("manifest.json"))
+            assert 40 <= manifest["analysis"]["bpm"] <= 240
+            assert len(manifest["analysis"]["beatTimes"]) >= 8
+            assert manifest["meter"] == 4
         studio.JOBS.pop(job_id, None)
-        print("PASS: actual Demucs HTDemucs CPU separation produced four aligned 44.1 kHz stereo stems and a valid Song Pack")
+        print("PASS: HTDemucs produced four aligned stems; BPM/Beat Grid analysis and Song Pack export passed")
 
 
 if __name__ == "__main__":
