@@ -39,13 +39,11 @@ export async function processOffline(options) {
         context: offlineCtx,
         interpolationStrategy,
         sampleBufferType,
+        stretchParameters,
     });
     stNode.pitch.value = pitch;
     stNode.pitchSemitones.value = pitchSemitones;
     stNode.playbackRate.value = playbackRate;
-    if (stretchParameters) {
-        stNode.setStretchParameters(stretchParameters);
-    }
     stNode.connect(offlineCtx.destination);
     const source = offlineCtx.createBufferSource();
     source.buffer = input;
