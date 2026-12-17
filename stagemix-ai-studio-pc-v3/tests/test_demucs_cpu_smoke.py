@@ -39,7 +39,7 @@ def main() -> None:
         root = Path(td)
         source = root / "synthetic_mix.wav"
         make_test_mix(source)
-        studio.JOBS[job_id] = {"state": "queued", "progress": "CPU integration test"}
+        studio.JOBS[job_id] = {"state": "queued", "progress": "CPU integration test", "folder": str(root)}
         studio.run_separation(job_id, source, root)
         job = studio.JOBS[job_id]
         assert job["state"] == "done", job.get("error") or job.get("progress")
