@@ -58,6 +58,9 @@ try{
    }
    const candidateSpread=Math.max(...lowLatency.map(s=>s.onsetMs))-Math.min(...lowLatency.map(s=>s.onsetMs));
    if(candidateSpread>30)throw new Error('low-latency four-stem onset alignment exceeded 30ms at '+sr+'Hz rate '+rate);
+   const startupSavedMs=stems[0].onsetMs-lowLatency[0].onsetMs;
+   if(startupSavedMs < -1)throw new Error('low-latency profile increased startup delay at '+sr+'Hz rate '+rate+': '+startupSavedMs.toFixed(2)+'ms');
+   if(rate<=1.25&&startupSavedMs<20)throw new Error('low-latency profile did not reduce startup delay by at least 20ms at '+sr+'Hz rate '+rate+': '+startupSavedMs.toFixed(2)+'ms');
    results.push({sampleRate:sr,rate,stems,onsetSpreadMs,lowLatencyCandidate:{stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8},stems:lowLatency,onsetSpreadMs:candidateSpread}});
   }
  }
