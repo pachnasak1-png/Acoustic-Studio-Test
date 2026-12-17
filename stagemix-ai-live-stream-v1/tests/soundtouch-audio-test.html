@@ -64,7 +64,11 @@ try{
    results.push({sampleRate:sr,rate,stems,onsetSpreadMs,startupSavedMs,lowLatencyCandidate:{stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8},stems:lowLatency,onsetSpreadMs:candidateSpread}});
   }
  }
- const maxOnsetSpreadMs=Math.max(...results.map(r=>Math.max(r.onsetSpreadMs,r.lowLatencyCandidate.onsetSpreadMs)));\n const minStartupSavedMs=Math.min(...results.map(r=>r.startupSavedMs));\n const maxFrequencyError=Math.max(...results.flatMap(r=>[...r.stems,...r.lowLatencyCandidate.stems].map(s=>s.frequencyError)));\n const maxSilentWindowMs=Math.max(...results.flatMap(r=>[...r.stems,...r.lowLatencyCandidate.stems].map(s=>s.maxSilentWindowMs)));\n window.__soundtouchTestResult={ok:true,method:'four independent mono stems at 44.1/48kHz and 0.5x–2.5x tempo; pitch, duration, dropouts and cross-stem onset alignment',summary:{cases:results.length,stemsPerCase:4,maxOnsetSpreadMs,minStartupSavedMs,maxFrequencyError,maxSilentWindowMs},results};
+ const maxOnsetSpreadMs=Math.max(...results.map(r=>Math.max(r.onsetSpreadMs,r.lowLatencyCandidate.onsetSpreadMs)));
+ const minStartupSavedMs=Math.min(...results.map(r=>r.startupSavedMs));
+ const maxFrequencyError=Math.max(...results.flatMap(r=>[...r.stems,...r.lowLatencyCandidate.stems].map(s=>s.frequencyError)));
+ const maxSilentWindowMs=Math.max(...results.flatMap(r=>[...r.stems,...r.lowLatencyCandidate.stems].map(s=>s.maxSilentWindowMs)));
+ window.__soundtouchTestResult={ok:true,method:'four independent mono stems at 44.1/48kHz and 0.5x–2.5x tempo; pitch, duration, dropouts and cross-stem onset alignment',summary:{cases:results.length,stemsPerCase:4,maxOnsetSpreadMs,minStartupSavedMs,maxFrequencyError,maxSilentWindowMs},results};
  result.textContent=JSON.stringify(window.__soundtouchTestResult,null,2);
 }catch(error){window.__soundtouchTestResult={ok:false,error:String(error),stack:error.stack};result.textContent=JSON.stringify(window.__soundtouchTestResult,null,2);throw error}
 </script></body></html>
