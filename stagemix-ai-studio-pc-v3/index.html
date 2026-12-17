@@ -169,8 +169,8 @@ async function masterPlay(){
   const start=list[0].currentTime||0,rate=masterRate();list.forEach(a=>{a.pause();a.playbackRate=rate;a.preservesPitch=true;a.webkitPreservesPitch=true;a.currentTime=start});
   if(start===0&&$("countOn").checked){
    masterCounting=true;$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;$("transportStatus").textContent="Count-in "+$("bars").value+" ห้อง";
-   const bars=Number($("bars").value)||2,meter=Number($("meter").value)||4,total=bars*meter,period=60/getMasterBpm(),vol=+$("countVol").value;
-   for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(previewContext.currentTime+i*period,i%meter,vol)}
+   const bars=Number($("bars").value)||2,meter=Number($("meter").value)||4,total=bars*meter,period=60/getMasterBpm(),vol=+$("countVol").value,cueStart=previewContext.currentTime+.08;
+   for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(cueStart+i*period,i%meter,vol)}
    await new Promise(resolve=>setTimeout(resolve,total*period*1000));if(token!==masterTestToken)return;masterCounting=false;
   }
   await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);startMasterSectionMonitor();updateMasterUI();
@@ -210,7 +210,7 @@ async function runMasterSectionCountIn(sec,pre,target,bars,meter){
 async function previewCue(countIn){
  if(!ready)return;
  try{await ensureMasterAudio();masterPause();const token=masterTestToken;const bars=countIn?(Number($("bars").value)||2):1,meter=Number($("meter").value)||4,total=countIn?bars*meter:meter,period=60/getMasterBpm(),vol=+(countIn?$("countVol").value:$("clickVol").value);$("transportStatus").textContent=countIn?"กำลังทดสอบ Count-in":"กำลังทดสอบ Click";
- for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(previewContext.currentTime+i*period,i%meter,vol)}
+ const cueStart=previewContext.currentTime+.08;for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(cueStart+i*period,i%meter,vol)}
  await new Promise(resolve=>setTimeout(resolve,total*period*1000));if(token===masterTestToken)$("transportStatus").textContent="ทดสอบเสร็จแล้ว";
  }catch(e){$("transportStatus").textContent="ทดสอบเสียงไม่สำเร็จ: "+e.message}
 }
