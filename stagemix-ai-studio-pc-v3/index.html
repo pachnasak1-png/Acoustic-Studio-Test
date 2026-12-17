@@ -128,6 +128,8 @@ function getMasterAudio(){return ids.map(id=>$("preview_"+id)).filter(Boolean)}
 function getMasterBpm(){const n=Number($("playBpm").value);return Number.isFinite(n)&&n>=40&&n<=240?n:120}
 function getBaseBpm(){const n=Number($("baseBpm").value);return Number.isFinite(n)&&n>=40&&n<=240?n:120}
 function masterRate(){return Math.max(.5,Math.min(2.5,getMasterBpm()/getBaseBpm()))}
+function updateTempoBounds(){const base=getBaseBpm(),min=Math.max(40,Math.ceil(base*.5)),max=Math.min(240,Math.floor(base*2.5)),input=$("playBpm");input.min=String(min);input.max=String(max);const requested=Number(input.value)||base,bounded=Math.max(min,Math.min(max,requested));if(bounded!==requested)input.value=String(bounded);return {min,max,bpm:bounded}}
+
 async function ensureMasterAudio(){
  const list=getMasterAudio();if(list.length!==4)throw Error("ต้องมี Stem ครบ 4 แทร็กก่อน");
  await Promise.all(list.map(a=>new Promise((resolve,reject)=>{if(a.readyState>=1)return resolve();const done=()=>{a.removeEventListener("loadedmetadata",done);a.removeEventListener("error",fail);resolve()};const fail=()=>{a.removeEventListener("loadedmetadata",done);a.removeEventListener("error",fail);reject(Error("โหลด Stem ไม่สำเร็จ"))};a.addEventListener("loadedmetadata",done,{once:true});a.addEventListener("error",fail,{once:true});a.load()})));
@@ -217,8 +219,8 @@ async function previewCue(countIn){
 $("masterPlay").onclick=masterPlay;$("masterPause").onclick=masterPause;$("masterStop").onclick=masterStop;
 $("testClick").onclick=()=>previewCue(false);$("testCountIn").onclick=()=>previewCue(true);
 $("masterSeek").onchange=()=>{const t=Math.max(0,Math.min(masterDuration,Number($("masterSeek").value)/1000));masterLastClock=t;getMasterAudio().forEach(a=>{try{a.currentTime=t}catch{}});updateMasterUI();if(masterPlaying){scheduleMasterClick()}};
-$("playBpm").addEventListener("change",()=>{getMasterAudio().forEach(a=>a.playbackRate=masterRate());$("studioTempo").textContent=getMasterBpm()+" BPM";if(masterPlaying)scheduleMasterClick()});
-$("baseBpm").addEventListener("change",()=>{getMasterAudio().forEach(a=>a.playbackRate=masterRate());if(masterPlaying)scheduleMasterClick()});
+$("playBpm").addEventListener("change",()=>{updateTempoBounds();getMasterAudio().forEach(a=>a.playbackRate=masterRate());$("studioTempo").textContent=getMasterBpm()+" BPM";if(masterPlaying)scheduleMasterClick()});
+$("baseBpm").addEventListener("change",()=>{updateTempoBounds();getMasterAudio().forEach(a=>a.playbackRate=masterRate());if(masterPlaying)scheduleMasterClick()});
 $("masterVolume").oninput=()=>{masterVolume=+$("masterVolume").value;$("masterVolumePct").textContent=Math.round(masterVolume*100)+"%";if(masterBus&&previewContext)masterBus.gain.setTargetAtTime(masterVolume,previewContext.currentTime,.015)};
 $("clickOn").addEventListener("change",()=>{if(masterPlaying){if($("clickOn").checked)scheduleMasterClick();else if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
 
@@ -228,6 +230,7 @@ function applyMixerGains(){ids.forEach(id=>{const node=previewNodes[id];if(!node
 function toggleTrackMute(id){trackMuted[id]=!trackMuted[id];applyMixerGains();const b=$("mute_"+id);if(b){b.classList.toggle("active",trackMuted[id]);b.textContent=trackMuted[id]?"UNMUTE":"MUTE"}}
 function toggleTrackSolo(id){soloTrack=soloTrack===id?null:id;applyMixerGains();ids.forEach(key=>{const b=$("solo_"+key);if(b){b.classList.toggle("active",soloTrack===key);b.textContent=soloTrack===key?"SOLO ON":"SOLO"}})}
 
+updateTempoBounds();
 async function health(){try{const r=await fetch("/api/health"),d=await r.json();$("health").className="status "+(d.ok?"ok":"err");$("health").textContent=d.ok?("Python AI runtime พร้อม\nPyTorch: "+d.torch+"\nอุปกรณ์ประมวลผล: "+d.gpu+"\nCUDA: "+(d.cuda?"พร้อมใช้งาน":"ไม่พบ — ใช้ CPU")):"ยังไม่พร้อม: "+d.error}catch(e){$("health").className="status err";$("health").textContent="เชื่อมต่อ PC service ไม่ได้: "+e.message}}
 $("healthBtn").onclick=health;health();
 $("clickVol").oninput=()=>$("clickPct").textContent=Math.round(+$("clickVol").value*100)+"%";$("countVol").oninput=()=>$("countPct").textContent=Math.round(+$("countVol").value*100)+"%";
@@ -240,7 +243,7 @@ function resetForNewTrack(trackTitle){
  $("export").disabled=true;$("analyze").disabled=true;$("masterPlay").disabled=true;$("masterPause").disabled=true;$("masterStop").disabled=true;$("testClick").disabled=true;$("testCountIn").disabled=true;$("masterSeek").disabled=true;
  $("stems").innerHTML='<div class="status">ยังไม่มีผลการแยกเสียง</div>';
  $("title").value=trackTitle||"เพลงใหม่";$("artist").value="";
- $("baseBpm").value="120";$("playBpm").value="120";$("meter").value="4";$("bars").value="2";
+ $("baseBpm").value="120";$("playBpm").value="120";updateTempoBounds();$("meter").value="4";$("bars").value="2";
  $("beatOffset").value="0";$("correctBpm").value="120";
  $("analysisSummary").textContent="ต้องแยกเสียงให้เสร็จก่อน";
  $("markerEditor").textContent="ยังไม่มีผลวิเคราะห์";
@@ -352,7 +355,7 @@ $("analyze").onclick=async()=>{
   const r=await fetch("/api/jobs/"+jobId+"/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({meter:+$("meter").value})});
   const d=await r.json();if(!r.ok)throw Error(d.detail||"วิเคราะห์ไม่สำเร็จ");
   analysis=d;$("beatOffset").value=Number(d.downbeatOffset||0).toFixed(2);sections=(d.sections||[]).map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1),countInBars:i===0?0:2}));
-  $("baseBpm").value=Math.round(d.bpm);$("correctBpm").value=Math.round(d.bpm);$("playBpm").value=Math.round(d.bpm);$("analysisSummary").textContent="ประมาณ "+d.bpm+" BPM · ความมั่นใจจังหวะ "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
+  $("baseBpm").value=Math.round(d.bpm);$("correctBpm").value=Math.round(d.bpm);$("playBpm").value=Math.round(d.bpm);updateTempoBounds();$("analysisSummary").textContent="ประมาณ "+d.bpm+" BPM · ความมั่นใจจังหวะ "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
   renderMarkers();
  }catch(e){$("analysisSummary").textContent=e.message}finally{$("analyze").disabled=false}
 };
@@ -365,7 +368,7 @@ $("applyBpm").onclick=()=>{
  analysis.beatTimes=beats;analysis.bpm=Number(bpm.toFixed(2));analysis.firstBeatTime=offset;analysis.downbeatOffset=offset;
  sections.forEach((m,i)=>{const oldBar=Number.isInteger(m.startBar)?m.startBar:(Math.floor(Number(m.startBeat||0)/meter)+1),bi=(oldBar-1)*meter;if(bi>=beats.length){m.startBeat=beats.length-1;m.startBar=Math.floor((beats.length-1)/meter)+1}else{m.startBeat=bi;m.startBar=oldBar}m.startTime=beats[m.startBeat]});
  sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((m,i)=>m.endTime=i+1<sections.length?sections[i+1].startTime:dur);
- $("baseBpm").value=String(bpm);$("correctBpm").value=String(bpm);$("analysisSummary").textContent="สร้าง Beat Grid ใหม่ที่ "+bpm+" BPM แล้ว · "+beats.length+" beats · ตรวจ Marker และ Click ก่อน Export";renderMarkers();
+ $("baseBpm").value=String(bpm);$("correctBpm").value=String(bpm);updateTempoBounds();$("analysisSummary").textContent="สร้าง Beat Grid ใหม่ที่ "+bpm+" BPM แล้ว · "+beats.length+" beats · ตรวจ Marker และ Click ก่อน Export";renderMarkers();
 };
 $("applyOffset").onclick=()=>{
  if(!analysis||!Array.isArray(analysis.beatTimes)||!analysis.beatTimes.length)return;
