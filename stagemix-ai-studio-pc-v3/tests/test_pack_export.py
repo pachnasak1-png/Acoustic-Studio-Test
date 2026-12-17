@@ -24,7 +24,7 @@ def main():
             {"id":"solo-return","label":"After Solo","startTime":4.1,"startBeat":8,"startBar":3,"countInBars":1},
         ]
         response=studio.export_pack(job, {
-            "title":"Integration Test","artist":"StageMix QA","baseBpm":120,"playBpm":96,
+            "title":"Integration Test","artist":"StageMix QA","key":"C","keyMode":"major","transposeSemitones":2,"baseBpm":120,"playBpm":96,
             "meter":4,"bars":2,"clickOn":True,"countOn":True,"sectionCountOn":True,
             "clickVol":0.65,"countVol":0.7,"analysis":analysis,"sections":sections,
             "gains":{"vocals":1.0,"drums":0.9,"bass":0.8,"other":0.7}})
@@ -36,6 +36,7 @@ def main():
             assert m["format"]=="StageMixAI" and m["version"]==1
             assert set(m["stems"])=={"vocals","drums","bass","other"}
             assert m["baseBpm"]==120 and m["playBpm"]==96 and m["meter"]==4 and m["bars"]==2
+            assert m["key"]=="C" and m["keyMode"]=="major" and m["transposeSemitones"]==2
             assert m["sectionCountOn"] is True
             assert m["analysis"]["bpm"]==120 and len(m["analysis"]["beatTimes"])==10
             assert m["sections"][1]["label"]=="After Solo"
