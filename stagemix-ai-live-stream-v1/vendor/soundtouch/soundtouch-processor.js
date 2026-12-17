@@ -2044,6 +2044,8 @@ var SoundTouchProcessor = class extends SoundTouchProcessorBase {
 			sampleBufferType: options?.processorOptions?.sampleBufferType ?? "circular",
 			interpolationStrategy: SoundTouchProcessorBase.resolveStrategy(options?.processorOptions?.interpolationStrategy, "[SoundTouchProcessor]")
 		});
+		const initialStretchParameters = options?.processorOptions?.stretchParameters;
+		if (initialStretchParameters && typeof initialStretchParameters === "object") this._pipe.setStretchParameters(initialStretchParameters);
 	}
 	onProcessComplete(result) {
 		if (this._blockCount % 100 === 0) this.port.postMessage({
