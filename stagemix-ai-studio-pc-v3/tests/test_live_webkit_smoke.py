@@ -1,5 +1,4 @@
 import json
-import math
 import tempfile
 import threading
 import wave
@@ -13,7 +12,7 @@ from playwright.sync_api import sync_playwright
 
 IDS = ("vocals", "drums", "bass", "other")
 RATE = 44100
-SECONDS = 8
+SECONDS = 220
 FRAMES = RATE * SECONDS
 
 
@@ -27,11 +26,11 @@ def create_pack(path: Path) -> None:
                 out.setnchannels(2)
                 out.setsampwidth(2)
                 out.setframerate(RATE)
-                frames = bytearray()
-                for n in range(FRAMES):
-                    sample = int(2500 * math.sin(2 * math.pi * (110 + index * 55) * n / RATE))
-                    frames.extend(sample.to_bytes(2, "little", signed=True) * 2)
-                out.writeframes(frames)
+                # 220 seconds of stereo PCM silence per stem keeps the 4-stem pack near 155 MB
+                # while testing that Live imports large audio Blobs without decoding them all into RAM.
+                one_second = b"\\x00\\x00\\x00\\x00" * RATE
+                for _ in range(SECONDS):
+                    out.writeframesraw(one_second)
             stems[stem] = {
                 "path": f"stems/{stem}.audio",
                 "frames": FRAMES,
@@ -57,7 +56,7 @@ def create_pack(path: Path) -> None:
                 "bpm": 120,
                 "meter": 4,
                 "duration": SECONDS,
-                "beatTimes": [i * 0.5 for i in range(16)],
+                "beatTimes": [i * 0.5 for i in range(SECONDS * 2)],
             },
             "sections": [
                 {"label": "Intro", "startTime": 0, "startBeat": 0, "startBar": 1, "countInBars": 0},
@@ -143,7 +142,7 @@ def main() -> None:
             server.shutdown()
             server.server_close()
 
-    print("PASS: WebKit imported a four-stem Song Pack, ran initial and section Count-ins, changed tempo by 1 BPM during playback, and ran all four SoundTouch AudioWorklets")
+    print("PASS: WebKit streamed a ~155 MB four-stem Song Pack, ran initial and section Count-ins, changed tempo by 1 BPM during playback, and ran all four SoundTouch AudioWorklets")
 
 
 if __name__ == "__main__":
