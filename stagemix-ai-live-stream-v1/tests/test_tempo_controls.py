@@ -55,7 +55,8 @@ def test_pause_and_stop_cancel_pending_section_count_in():
     assert "transportToken++" in stop_function
     assert "countingIn=false" in stop_function and "sectionTransitioning=false" in stop_function
     assert section.count("if(token!==transportToken)return") >= 3
-    assert "cancelScheduledClicks()" in pause_handler and "cancelScheduledClicks()" in stop_function
+    assert "scheduledCueNodes.forEach" in pause_handler and "scheduledCueNodes=[]" in pause_handler
+    assert "scheduledCueNodes.forEach" in stop_function and "scheduledCueNodes=[]" in stop_function
 
 
 if __name__ == "__main__":
