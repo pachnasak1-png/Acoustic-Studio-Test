@@ -47,7 +47,18 @@ try{
    }
    const onsets=stems.map(s=>s.onsetMs),onsetSpreadMs=Math.max(...onsets)-Math.min(...onsets);
    if(onsetSpreadMs>30)throw new Error('four-stem onset alignment exceeded 30ms at '+sr+'Hz rate '+rate+': '+JSON.stringify(stems));
-   results.push({sampleRate:sr,rate,stems,onsetSpreadMs});
+   const lowLatency=[];
+   for(const {frequency,input} of inputs){
+    const output=await processOffline({input,processorUrl:'../vendor/soundtouch/soundtouch-processor.js',playbackRate:rate,stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8}});
+    const measured=analyze(output,frequency),expectedDuration=duration/rate;
+    const durationError=Math.abs(measured.duration-expectedDuration)/expectedDuration;
+    if(!Number.isFinite(measured.frequency)||measured.rms<.01||measured.frequencyError>.025||durationError>.002||measured.onsetMs===null||measured.maxSilentWindowMs>80)
+     throw new Error('low-latency candidate failed at '+sr+'Hz rate '+rate+': '+JSON.stringify({measured,expectedDuration,durationError}));
+    lowLatency.push({frequency,...measured,durationError});
+   }
+   const candidateSpread=Math.max(...lowLatency.map(s=>s.onsetMs))-Math.min(...lowLatency.map(s=>s.onsetMs));
+   if(candidateSpread>30)throw new Error('low-latency four-stem onset alignment exceeded 30ms at '+sr+'Hz rate '+rate);
+   results.push({sampleRate:sr,rate,stems,onsetSpreadMs,lowLatencyCandidate:{stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8},stems:lowLatency,onsetSpreadMs:candidateSpread}});
   }
  }
  window.__soundtouchTestResult={ok:true,method:'four independent mono stems at 44.1/48kHz and 0.5x–2.5x tempo; pitch, duration, dropouts and cross-stem onset alignment',results};
