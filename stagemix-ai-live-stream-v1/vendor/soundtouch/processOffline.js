@@ -39,6 +39,7 @@ export async function processOffline(options) {
         context: offlineCtx,
         interpolationStrategy,
         sampleBufferType,
+        stretchParameters,
     });
     stNode.pitch.value = pitch;
     stNode.pitchSemitones.value = pitchSemitones;
