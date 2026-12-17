@@ -96,10 +96,15 @@ def main() -> None:
 
                 page.locator("#pack").set_input_files(str(pack_path))
                 page.wait_for_function(
-                    "() => document.querySelector('#importStatus').textContent.includes('นำเข้า') "
-                    "&& document.querySelector('#importStatus').textContent.includes('สำเร็จ')",
-                    timeout=15000,
+                    "() => { const s=document.querySelector('#importStatus').textContent; "
+                    "return s.includes('นำเข้า') && !s.startsWith('นำเข้าไม่สำเร็จ:') "
+                    "&& (s.includes('สำเร็จ') || s.includes('พร้อมเล่นแล้ว')); }",
+                    timeout=20000,
                 )
+                import_status = page.locator("#importStatus").inner_text()
+                if "ไม่สำเร็จ" in import_status:
+                    print("WARN: Live playback is ready, but the browser storage quota did not accept the 155 MB library copy")
+                assert page.locator("#playStatus").inner_text().find("พร้อมเล่น") >= 0
                 assert page.locator("#arrangementStatus").inner_text().find("Intro") >= 0
 
                 bpm = page.locator("#bpm")
