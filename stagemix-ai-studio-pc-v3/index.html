@@ -122,7 +122,7 @@ function setPreviewGain(id,value){
  }
 }
 
-let masterTimer=null,masterPlaying=false,masterCounting=false,masterTestToken=0,masterDuration=0,nextBeatIndex=0,clickBus=null;
+let masterTimer=null,masterClickTimer=null,masterPlaying=false,masterCounting=false,masterTestToken=0,masterDuration=0,nextBeatIndex=0,clickBus=null;
 function fmtTime(sec){sec=Math.max(0,Number(sec)||0);const m=Math.floor(sec/60),v=sec%60;return String(m).padStart(2,"0")+":"+v.toFixed(1).padStart(4,"0")}
 function getMasterAudio(){return ids.map(id=>$("preview_"+id)).filter(Boolean)}
 function getMasterBpm(){const n=Number($("playBpm").value);return Number.isFinite(n)&&n>=40&&n<=240?n:120}
@@ -144,13 +144,13 @@ function fireMasterClick(when,beat,volume){
  if(!previewContext||!clickBus)return;
  const osc=previewContext.createOscillator(),gain=previewContext.createGain();osc.type="sine";osc.frequency.value=beat===0?1320:920;gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume))*.32,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.055);osc.connect(gain);gain.connect(clickBus);osc.start(when);osc.stop(when+.06);
 }
-function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTimer=null}}
+function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTimer=null}if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}
 function scheduleMasterClick(){
- stopMasterClock();if(!$("clickOn").checked||!masterPlaying)return;
+ if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}if(!$("clickOn").checked||!masterPlaying)return;
  const beatTimes=analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:null;
  const bpm=getMasterBpm(),rate=masterRate(),period=60/bpm;
  nextBeatIndex=beatTimes?Math.max(0,beatTimes.findIndex(t=>t>=getMasterAudio()[0].currentTime-.01)):Math.max(0,Math.ceil(getMasterAudio()[0].currentTime/period));
- masterTimer=setInterval(()=>{
+ masterClickTimer=setInterval(()=>{
   if(!masterPlaying||!previewContext)return;
   const nowSong=getMasterAudio()[0]?.currentTime||0,lookAhead=.16*rate;
   if(beatTimes){while(nextBeatIndex<beatTimes.length&&beatTimes[nextBeatIndex]<nowSong+lookAhead){const t=beatTimes[nextBeatIndex];if(t>=nowSong-.025)fireMasterClick(previewContext.currentTime+Math.max(0,(t-nowSong)/rate),nextBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);nextBeatIndex++}}
@@ -172,7 +172,7 @@ async function masterPlay(){
    for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(previewContext.currentTime+i*period,i%meter,vol)}
    await new Promise(resolve=>setTimeout(resolve,total*period*1000));if(token!==masterTestToken)return;masterCounting=false;
   }
-  await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();stopMasterClock();masterTimer=setInterval(updateMasterUI,80);updateMasterUI();
+  await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);updateMasterUI();
  }catch(e){masterPlaying=false;masterCounting=false;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
 }
 function masterPause(){masterTestToken++;masterPlaying=false;masterCounting=false;stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
