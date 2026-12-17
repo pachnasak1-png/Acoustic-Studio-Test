@@ -160,13 +160,14 @@ async def separate(file: UploadFile = File(...)):
 
 
 @app.post("/api/import-moises")
+@app.post("/api/import-stems")
 async def import_moises(vocals: UploadFile = File(...), drums: UploadFile = File(...),
                         bass: UploadFile = File(...), other: UploadFile = File(...)):
-    """Import four aligned WAV stems exported by Moises without running Demucs."""
+    """Import four aligned WAV stems from an external stem-separation service without running Demucs."""
     uploads = {"vocals": vocals, "drums": drums, "bass": bass, "other": other}
     for key, upload in uploads.items():
         if not upload.filename or Path(upload.filename).suffix.lower() != ".wav":
-            raise HTTPException(400, f"ไฟล์ {key} ต้องเป็น WAV จาก Moises")
+            raise HTTPException(400, f"ไฟล์ {key} ต้องเป็นไฟล์ WAV")
     cleanup_old_jobs()
     if shutil.disk_usage(WORK).free < MIN_FREE_DISK_BYTES:
         raise HTTPException(507, "พื้นที่ไดรฟ์เหลือน้อยกว่า 1 GB กรุณาเพิ่มพื้นที่ก่อนนำเข้า Stem")
@@ -175,14 +176,14 @@ async def import_moises(vocals: UploadFile = File(...), drums: UploadFile = File
     with LOCK:
         if any(job.get("state") in {"uploading", "queued", "running"} for job in JOBS.values()):
             raise HTTPException(409, "มีงานประมวลผลกำลังทำงานอยู่ กรุณารอให้งานปัจจุบันเสร็จก่อน")
-        JOBS[job_id] = {"state":"uploading", "progress":"กำลังรับไฟล์ Stem จาก Moises",
-                        "folder":str(folder), "filename":"Moises stems", "source":""}
+        JOBS[job_id] = {"state":"uploading", "progress":"กำลังรับไฟล์ Stem จากแหล่งภายนอก",
+                        "folder":str(folder), "filename":"External stems", "source":""}
     try:
         folder.mkdir(parents=True, exist_ok=True)
         originals = {}
         total = 0
         for key, upload in uploads.items():
-            target = folder / f"moises_{key}_original.wav"
+            target = folder / f"external_{key}_original.wav"
             size = 0
             with target.open("wb") as out:
                 while True:
@@ -198,7 +199,7 @@ async def import_moises(vocals: UploadFile = File(...), drums: UploadFile = File
         original_infos = {key:wav_info(path) for key,path in originals.items()}
         durations = [info["duration"] for info in original_infos.values()]
         if max(durations) - min(durations) > 0.10:
-            raise HTTPException(422, "ความยาว Stem จาก Moises ต่างกันเกิน 0.10 วินาที กรุณาส่งออกใหม่ให้ทุกแทร็กเริ่มและจบตรงกัน")
+            raise HTTPException(422, "ความยาว Stem ต่างกันเกิน 0.10 วินาที กรุณาส่งออกใหม่ให้ทุกแทร็กเริ่มและจบตรงกัน")
         import imageio_ffmpeg
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         runtime_env = os.environ.copy()
@@ -226,9 +227,9 @@ async def import_moises(vocals: UploadFile = File(...), drums: UploadFile = File
         if mix.returncode or not source_mix.exists():
             raise HTTPException(422, "สร้างไฟล์รวมสำหรับวิเคราะห์ BPM ไม่สำเร็จ: " + (mix.stderr or "")[-1200:])
         with LOCK:
-            JOBS[job_id].update(state="done", progress="นำเข้า Moises สำเร็จ · 4 Stem พร้อมตรวจฟังและสร้าง Song Pack",
-                                stems=stems, infos=infos, device="moises", error="")
-        return {"jobId":job_id, "source":"Moises"}
+            JOBS[job_id].update(state="done", progress="นำเข้า Stem สำเร็จ · 4 Stem พร้อมตรวจฟังและสร้าง Song Pack",
+                                stems=stems, infos=infos, device="external", error="")
+        return {"jobId":job_id, "source":"External stems"}
     except Exception:
         shutil.rmtree(folder, ignore_errors=True)
         with LOCK: JOBS.pop(job_id, None)
