@@ -22,6 +22,9 @@ jobs:
       - name: Verify StageMix Live V2.34 compatible Song Pack
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_pack_export.py
+      - name: Verify PC timeline Count-in and BPM metadata
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_timeline_editor.py
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
