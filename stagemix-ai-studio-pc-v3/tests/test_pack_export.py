@@ -45,6 +45,17 @@ def main():
             assert abs(m["stems"]["vocals"]["duration"]-5)<0.001
             for key in m["stems"]:
                 assert z.read(m["stems"][key]["path"])[:4]==b"RIFF"
-        print("PASS: StageMix PC V2 exports StageMixAI v1 Pack with 4 WAV stems and Live V2.34 metadata")
+        # Reject a Count-in that reaches into the preceding section. A 2-bar
+        # pickup before beat 8 would start at beat 0 and overlap the Intro.
+        invalid_sections=[dict(sections[0]),dict(sections[1],countInBars=2)]
+        try:
+            studio.export_pack(job, {
+                "title":"Invalid Count In","baseBpm":120,"playBpm":96,"meter":4,"bars":2,
+                "analysis":analysis,"sections":invalid_sections,
+                "gains":{"vocals":1,"drums":1,"bass":1,"other":1}})
+            raise AssertionError("Overlapping section Count-in was incorrectly accepted")
+        except studio.HTTPException as exc:
+            assert exc.status_code == 400 and "ทับช่วงก่อนหน้า" in str(exc.detail)
+        print("PASS: 4-stem export, Beat Grid, after-solo Count-in and overlap rejection")
 
 if __name__=="__main__": main()
