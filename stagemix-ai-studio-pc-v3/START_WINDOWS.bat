@@ -9,10 +9,23 @@ echo ==========================================
 echo.
 
 where py >nul 2>nul
-if errorlevel 1 goto :no_python
+if errorlevel 1 goto :check_python_command
 
 py -3.11 --version >nul 2>nul
+if not errorlevel 1 goto :use_py_launcher
+
+:check_python_command
+where python >nul 2>nul
+if errorlevel 1 goto :no_python
+python -c "import sys; sys.exit(0 if sys.version_info[:2] == (3,11) else 1)" >nul 2>nul
 if errorlevel 1 goto :no_python311
+set "PY_CMD=python"
+goto :python_ready
+
+:use_py_launcher
+set "PY_CMD=py -3.11"
+
+:python_ready
 
 REM Keep Python packages and model weights beside this app folder.
 REM The first setup needs at least 10 GB free on this drive.
@@ -23,10 +36,10 @@ set "PIP_NO_CACHE_DIR=1"
 
 if exist "%PY%" goto :check_gpu
 echo Checking free space on the app drive...
-py -3.11 -c "import shutil,sys; p=shutil.disk_usage('.'); print('Free space: %%.1f GB' %% (p.free/1024**3)); sys.exit(0 if p.free>=10*1024**3 else 2)"
+%PY_CMD% -c "import shutil,sys; p=shutil.disk_usage('.'); print('Free space: %%.1f GB' %% (p.free/1024**3)); sys.exit(0 if p.free>=10*1024**3 else 2)"
 if errorlevel 1 goto :low_space
 if not exist "%VENV%" mkdir "%VENV%"
-py -3.11 -m venv "%VENV%"
+%PY_CMD% -m venv "%VENV%"
 if errorlevel 1 goto :fail
 
 :check_gpu
@@ -62,7 +75,7 @@ if errorlevel 1 goto :runtime_failed
 goto :launch
 
 :no_python
-echo Python Launcher is missing.
+echo Python 3.11 x64 was not found.
 echo Install Python 3.11 x64 from https://www.python.org/downloads/release/python-3119/
 goto :fail
 
