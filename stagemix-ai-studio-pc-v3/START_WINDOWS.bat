@@ -31,7 +31,7 @@ set "PIP_NO_CACHE_DIR=1"
 
 if not exist "%PY%" (
   echo Checking free space on the app drive...
-  py -3.11 -c "import shutil,sys; p=shutil.disk_usage(sys.argv[1]); print(f\x27Free space: {p.free/1024**3:.1f} GB\x27); sys.exit(0 if p.free>=10*1024**3 else 2)" "%~dp0"
+  py -3.11 -c "import shutil,sys; p=shutil.disk_usage(sys.argv[1]); print('Free space: %.1f GB' % (p.free/1024**3)); sys.exit(0 if p.free>=10*1024**3 else 2)" "%~dp0"
   if errorlevel 1 (
     echo At least 10 GB free space is required. Move this app folder to a roomier drive and try again.
     goto :fail
