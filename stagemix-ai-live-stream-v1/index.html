@@ -6,7 +6,7 @@
 <h1>StageMix Live</h1><div class="sub">Streaming Player · iPad Low-RAM Edition · PC Song Pack compatible</div>
 <section class="card"><h2>1. นำเข้าเพลง</h2><input id="pack" type="file" ><div id="importStatus" class="status">เลือกไฟล์ .stagemix จาก PC ได้โดยตรง ไม่ต้องเปลี่ยนนามสกุลหรือแตก ZIP</div><p class="small">รุ่นนี้อ่านเฉพาะหัว ZIP และ Manifest แล้วอ้างอิงไฟล์เสียงเป็นช่วงข้อมูล (Blob) ไม่อ่าน WAV ทั้ง 4 ไฟล์เข้า RAM และไม่ถอดรหัสเป็น AudioBuffer ทั้งเพลง</p></section>
 <section class="card"><h2>2. มิกซ์เสียง</h2><div id="tracks"></div><label class="small">Master</label><input id="master" type="range" min="0" max="1" step=".01" value=".85" style="width:100%"><div class="row" style="margin-top:12px"><button id="play">▶ เล่น</button><button class="alt" id="pause" disabled>พัก</button><button class="stop" id="stop" disabled>หยุด</button></div><input id="seek" class="progress" type="range" min="0" max="1000" value="0"><div id="time" class="small">00:00 / 00:00</div><div id="playStatus" class="status">ยังไม่มีเพลง</div></section>
-<section class="card"><h2>3. Tempo / Click</h2><div class="row"><label class="small">BPM</label><button class="alt tempo-btn" id="bpmDown" type="button">−</button><input id="bpm" type="number" min="40" max="240" step="1" value="120"><button class="alt tempo-btn" id="bpmUp" type="button">+</button><label class="small"><input id="clickOn" type="checkbox" style="width:auto" checked> Click</label><label class="small">Click volume</label><input id="clickVol" type="range" min="0" max="1" step=".01" value=".55" style="width:100px"></div><div class="small">Tempo ใช้ SoundTouch ปรับความเร็วโดยรักษาระดับเสียงร้อง/เครื่องดนตรี · Click ซิงก์กับ Beat Grid</div><div id="tempoStatus" class="small">ปรับ Tempo ระหว่างเล่นได้ · ระบบรักษา Pitch ตามความสามารถของ Safari · ปุ่มเพิ่ม/ลดครั้งละ 1 BPM</div></section>
+<section class="card"><h2>3. Tempo / Click</h2><div class="row"><label class="small">BPM</label><button class="alt tempo-btn" id="bpmDown" type="button">−</button><input id="bpm" type="number" min="40" max="240" step="1" value="120"><button class="alt tempo-btn" id="bpmUp" type="button">+</button><label class="small"><input id="clickOn" type="checkbox" style="width:auto" checked> Click</label><label class="small">Click volume</label><input id="clickVol" type="range" min="0" max="1" step=".01" value=".55" style="width:100px"></div><div class="small">Tempo ใช้ AudioWorklet + SoundTouch กับทุก Stem เพื่อเปลี่ยนความเร็วพร้อมชดเชย Pitch · Click ซิงก์กับ Beat Grid</div><div id="tempoStatus" class="small">ปรับ Tempo ระหว่างเล่นได้ · ระบบรักษา Pitch ตามความสามารถของ Safari · ปุ่มเพิ่ม/ลดครั้งละ 1 BPM</div></section>
 <section class="card"><h2>4. Count In / โครงสร้างเพลง</h2><div id="arrangementStatus" class="status">Song Pack รุ่นเก่า: ไม่มีข้อมูล Marker</div></section>
 <section class="card"><h2>5. Setlist / คิวเพลง</h2><div class="small">จัดลำดับเพลงไว้ล่วงหน้า · เล่นต่อเพลงถัดไปอัตโนมัติเมื่อเพลงจบ</div><div id="setlistStatus" class="status">กำลังเปิด Setlist…</div><div id="setlist"></div></section>
 <section class="card"><h2>6. คลังเพลงใน iPad</h2><div id="libraryStatus" class="status">กำลังเปิดคลัง…</div><div id="library"></div></section>
@@ -117,8 +117,9 @@ function resetWorkletsForSeek(rate){if(!ctx||nativePitchTempo)return;for(const i
 async function ensureAudio(){
  if(!ctx){
   ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
-  nativePitchTempo=ids.filter(id=>audioEls[id]).every(id=>('preservesPitch' in audioEls[id])||('webkitPreservesPitch' in audioEls[id]));
-  if(!nativePitchTempo){if(!ctx.audioWorklet)throw Error('อุปกรณ์นี้ไม่รองรับการรักษา Pitch ขณะเปลี่ยน Tempo');await SoundTouchNode.register(ctx,'./vendor/soundtouch/soundtouch-processor.js');workletReady=true;}
+  nativePitchTempo=false;
+  if(!ctx.audioWorklet)throw Error('Safari รุ่นนี้ไม่รองรับ AudioWorklet สำหรับปรับ Tempo โดยรักษา Pitch');
+  await SoundTouchNode.register(ctx,'./vendor/soundtouch/soundtouch-processor.js');workletReady=true;
   const limiter=ctx.createDynamicsCompressor();backingBus=ctx.createGain();
   clickGain=ctx.createGain();masterGain=ctx.createGain();backingBus.connect(masterGain);clickGain.connect(masterGain);masterGain.connect(limiter);limiter.threshold.value=-6;limiter.knee.value=6;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.15;limiter.connect(ctx.destination);masterGain.gain.value=+$('master').value;
   $('master').oninput=()=>{if(masterGain)masterGain.gain.setTargetAtTime(+$('master').value,ctx.currentTime,.03)};
@@ -128,8 +129,9 @@ async function ensureAudio(){
   if(!audioEls[id]||mediaNodes[id])continue;
   mediaNodes[id]=ctx.createMediaElementSource(audioEls[id]);
   gains[id]=ctx.createGain();gains[id].gain.value=muted[id]?0:+$('v_'+id).value;
-  if(nativePitchTempo){audioEls[id].preservesPitch=true;audioEls[id].webkitPreservesPitch=true;mediaNodes[id].connect(gains[id]);}
-  else{soundtouchNodes[id]=new SoundTouchNode({context:ctx});audioEls[id].preservesPitch=false;audioEls[id].webkitPreservesPitch=false;mediaNodes[id].connect(soundtouchNodes[id]);soundtouchNodes[id].connect(gains[id]);}
+  soundtouchNodes[id]=new SoundTouchNode({context:ctx});
+  audioEls[id].preservesPitch=false;audioEls[id].webkitPreservesPitch=false;audioEls[id].mozPreservesPitch=false;
+  mediaNodes[id].connect(soundtouchNodes[id]);soundtouchNodes[id].connect(gains[id]);
   gains[id].connect(backingBus);
  }
 }
