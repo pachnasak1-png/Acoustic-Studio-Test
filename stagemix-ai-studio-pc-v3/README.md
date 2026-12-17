@@ -44,7 +44,7 @@ This matches the Live V2.34 pack validator and decoder. The exporter checks that
 ## AI arrangement analysis limits
 - BPM/beat estimates can be ambiguous for half-time/double-time grooves, pickups, swing, tempo drift and songs with weak percussion.
 - Chroma novelty only suggests arrangement changes. It does not reliably classify Verse, Chorus, Bridge or Solo. Review and edit each marker before export.
-- The development live player now routes each streaming stem through a SoundTouch AudioWorklet processor. The source element playback rate and worklet playback-rate compensation are paired so tempo can change while playing without intentionally shifting pitch. This implementation has passed syntax checks and its vendor bundle build, but actual sound quality, drift, dropouts, and iPad Safari CPU/memory behavior are not yet verified on hardware.
+- The development live player routes each streaming stem through a SoundTouch AudioWorklet processor. The source element playback rate and worklet playback-rate compensation are paired so tempo can change while playing without intentionally shifting pitch. GitHub Actions now runs a WebKit browser smoke test that imports a ~155 MB four-stem pack, runs initial and section Count-ins, changes tempo by 1 BPM during playback, and confirms all four AudioWorklets. This is WebKit on a hosted runner, not a physical iPad; sound quality, long-session drift, dropouts and iPad Safari CPU/memory behavior still need device verification.
 
 ## Disk space and cleanup
 - The AI workspace is stored in `stagemix-ai-studio-pc-v3/workspace` and retains source audio, normalized audio, separated WAV stems and exported Song Packs for each job.
@@ -58,7 +58,7 @@ Automated Python compilation and JavaScript syntax checks run in GitHub Actions.
 ## Current development verification
 - The PC editor and API are checked in GitHub Actions for Python compilation, embedded JavaScript syntax, and a V2.34-compatible Song Pack export/validation path.
 - The iPad tempo +/- controls are regression-checked to change exactly 1 BPM per click (within the active song's allowed tempo range).
-- The iPad player is checked for JavaScript syntax and the SoundTouch AudioWorklet vendor build. These checks do not execute the browser audio graph or verify timing on Safari hardware.
+- The iPad player is checked for JavaScript syntax and the SoundTouch AudioWorklet vendor build. A Playwright WebKit smoke test also exercises large Song Pack import, four AudioWorklets, BPM changes and both initial/section Count-ins. This does not replace a physical iPad Safari test.
 - The iPad Setlist stores song references rather than duplicate Song Pack blobs, to avoid keeping extra copies of large audio files in JavaScript memory.
 - The PC timeline shows four labeled lanes, beat/bar grid lines, section markers and shaded Count-in lead-in regions. Marker movement is snapped to the nearest bar beat.
 
