@@ -74,7 +74,7 @@ jobs:
               for (int i = 0; i < args.Length; i++) {
                 if (i == 0 && args[i] == "-3.11") continue;
                 if (command.Length > 0) command.Append(' ');
-                command.Append('"').Append(args[i].Replace("\\", "\\\\").Replace("\"", "\\\"")).Append('"');
+                command.Append('"').Append(args[i].Replace("\"", "\\\"")).Append('"');
               }
               start.Arguments = command.ToString();
               using (var process = Process.Start(start)) {
