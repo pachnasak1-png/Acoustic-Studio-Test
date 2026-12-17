@@ -3,7 +3,7 @@
 Windows-local PC application for real 4-stem AI separation and Song Pack export for StageMix AI Live V2.34.
 
 ## What it does
-- Runs Demucs HTDemucs to separate an original song into Vocals, Drums, Bass and Other.
+- Runs Demucs HTDemucs to separate an original song or the audio track from a video into Vocals, Drums, Bass and Other. Supports WAV, MP3, FLAC, M4A, OGG, AIFF, MP4, MOV, MKV and WEBM source files; video is processed with FFmpeg using `-vn` so only audio is extracted.
 - Requires NVIDIA driver tooling and runs with NVIDIA CUDA. The Windows launcher stops if the CUDA runtime or GPU is unavailable; it does not silently fall back to CPU.
 - Provides browser preview of each WAV stem and per-stem gain values.
 - Runs PC-side librosa analysis for BPM, beat times and likely arrangement-change points; section labels and boundaries remain editable suggestions that require human verification.
