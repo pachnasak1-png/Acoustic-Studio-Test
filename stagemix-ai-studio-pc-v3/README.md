@@ -4,7 +4,7 @@ Windows-local PC application for real 4-stem AI separation and Song Pack export 
 
 ## What it does
 - Runs Demucs HTDemucs to separate an original song into Vocals, Drums, Bass and Other.
-- Uses NVIDIA CUDA when the installed PyTorch build and NVIDIA driver support it; otherwise runs on CPU.
+- Requires NVIDIA driver tooling and runs with NVIDIA CUDA. The Windows launcher stops if the CUDA runtime or GPU is unavailable; it does not silently fall back to CPU.
 - Provides browser preview of each WAV stem and per-stem gain values.
 - Runs PC-side librosa analysis for BPM, beat times and likely arrangement-change points; section labels and boundaries remain editable suggestions that require human verification.
 - Stores the beat grid, downbeat estimate, meter, section markers and per-section count-in bars in the Song Pack manifest for the iPad player.
@@ -30,7 +30,7 @@ If winget is unavailable or blocked, install Python 3.11 x64 manually from https
 ## GPU and performance
 - The launcher requires `nvidia-smi` and installs PyTorch 2.5.1 + CUDA 12.1 wheels.
 - It deliberately stops if NVIDIA tooling or CUDA PyTorch installation fails; it does not silently fall back to CPU.
-- CUDA is only considered active when `torch.cuda.is_available()` returns true. The health panel reports the actual runtime device.
+- CUDA is required for this PC build. The launcher verifies `torch.cuda.is_available()` and reports the actual GPU; it stops rather than switching to CPU.
 - RTX 4060 operation has not yet been physically tested on this PC.
 - HTDemucs separation quality depends on the source mix and may include bleed or artifacts. Always audition stems.
 
