@@ -6,7 +6,7 @@
 <h1>StageMix Live</h1><div class="sub">Streaming Player · iPad Low-RAM Edition · PC Song Pack compatible</div>
 <section class="card"><h2>1. นำเข้าเพลง</h2><input id="pack" type="file" ><div id="importStatus" class="status">เลือกไฟล์ .stagemix จาก PC ได้โดยตรง ไม่ต้องเปลี่ยนนามสกุลหรือแตก ZIP</div><p class="small">รุ่นนี้อ่านเฉพาะหัว ZIP และ Manifest แล้วอ้างอิงไฟล์เสียงเป็นช่วงข้อมูล (Blob) ไม่อ่าน WAV ทั้ง 4 ไฟล์เข้า RAM และไม่ถอดรหัสเป็น AudioBuffer ทั้งเพลง</p></section>
 <section class="card"><h2>2. มิกซ์เสียง</h2><div id="tracks"></div><label class="small">Master</label><input id="master" type="range" min="0" max="1" step=".01" value=".85" style="width:100%"><div class="row" style="margin-top:12px"><button id="play">▶ เล่น</button><button class="alt" id="pause" disabled>พัก</button><button class="stop" id="stop" disabled>หยุด</button></div><input id="seek" class="progress" type="range" min="0" max="1000" value="0"><div id="time" class="small">00:00 / 00:00</div><div id="playStatus" class="status">ยังไม่มีเพลง</div></section>
-<section class="card"><h2>3. Tempo / Click</h2><div class="row"><label class="small">BPM</label><button class="alt tempo-btn" id="bpmDown" type="button">−</button><input id="bpm" type="number" min="40" max="240" step="1" value="120"><button class="alt tempo-btn" id="bpmUp" type="button">+</button><label class="small"><input id="clickOn" type="checkbox" style="width:auto" checked> Click</label><label class="small">Click volume</label><input id="clickVol" type="range" min="0" max="1" step=".01" value=".55" style="width:100px"></div><div class="small">Tempo ใช้ SoundTouch ปรับความเร็วโดยรักษาระดับเสียงร้อง/เครื่องดนตรี · Click ซิงก์กับ Beat Grid</div><div id="tempoStatus" class="small">ปรับ Tempo ระหว่างเล่นได้ · SoundTouch ชดเชย Pitch ให้คงเดิม · ช่วงความเร็วขึ้นกับ BPM ต้นฉบับ</div></section>
+<section class="card"><h2>3. Tempo / Click</h2><div class="row"><label class="small">BPM</label><button class="alt tempo-btn" id="bpmDown" type="button">−</button><input id="bpm" type="number" min="40" max="240" step="1" value="120"><button class="alt tempo-btn" id="bpmUp" type="button">+</button><label class="small"><input id="clickOn" type="checkbox" style="width:auto" checked> Click</label><label class="small">Click volume</label><input id="clickVol" type="range" min="0" max="1" step=".01" value=".55" style="width:100px"></div><div class="small">Tempo ใช้ SoundTouch ปรับความเร็วโดยรักษาระดับเสียงร้อง/เครื่องดนตรี · Click ซิงก์กับ Beat Grid</div><div id="tempoStatus" class="small">ปรับ Tempo ระหว่างเล่นได้ · ระบบรักษา Pitch ตามความสามารถของ Safari · ปุ่มเพิ่ม/ลดครั้งละ 1 BPM</div></section>
 <section class="card"><h2>4. Count In / โครงสร้างเพลง</h2><div id="arrangementStatus" class="status">Song Pack รุ่นเก่า: ไม่มีข้อมูล Marker</div></section>
 <section class="card"><h2>5. Setlist / คิวเพลง</h2><div class="small">จัดลำดับเพลงไว้ล่วงหน้า · เล่นต่อเพลงถัดไปอัตโนมัติเมื่อเพลงจบ</div><div id="setlistStatus" class="status">กำลังเปิด Setlist…</div><div id="setlist"></div></section>
 <section class="card"><h2>6. คลังเพลงใน iPad</h2><div id="libraryStatus" class="status">กำลังเปิดคลัง…</div><div id="library"></div></section>
@@ -86,18 +86,13 @@ async function parsePack(file){
  return {m,stems};
 }
 function setTempoControlsLocked(locked){['bpm','bpmDown','bpmUp'].forEach(id=>{if($(id))$(id).disabled=!!locked})}
-function tempoBounds(){
- const base=Number(manifest&&manifest.baseBpm)||120;
- return {min:Math.max(40,Math.ceil(base*.5)),max:Math.min(240,Math.floor(base*2.5))};
-}
+function tempoBaseBpm(){const candidates=[manifest&&manifest.baseBpm,manifest&&manifest.analysis&&manifest.analysis.bpm,manifest&&manifest.bpm];for(const value of candidates){const n=Number(value);if(Number.isFinite(n)&&n>=40&&n<=240)return n}return 120}
+function tempoBounds(){const base=tempoBaseBpm();return {min:Math.max(40,Math.ceil(base*.5)),max:Math.min(240,Math.floor(base*2.5))};}
 function normalizeTempo(value){
  const bounds=tempoBounds(),requested=Number(value);
  return Math.max(bounds.min,Math.min(bounds.max,Number.isFinite(requested)?requested:playbackBpm));
 }
-function tempoRate(bpm){
- const base=Number(manifest&&manifest.baseBpm)||bpm||120;
- return bpm/base;
-}
+function tempoRate(bpm){return bpm/tempoBaseBpm();}
 function fmt(s){s=Math.max(0,Math.floor(s||0));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 async function seekAudioTo(a,time){
  const target=Math.max(0,Math.min(time,Number.isFinite(a.duration)?a.duration:time));
@@ -130,7 +125,7 @@ async function ensureAudio(){
  }
  if(ctx.state!=='running')await ctx.resume();
  for(const id of ids){
-  if(!audioEls[id]||soundtouchNodes[id])continue;
+  if(!audioEls[id]||mediaNodes[id])continue;
   mediaNodes[id]=ctx.createMediaElementSource(audioEls[id]);
   gains[id]=ctx.createGain();gains[id].gain.value=muted[id]?0:+$('v_'+id).value;
   if(nativePitchTempo){audioEls[id].preservesPitch=true;audioEls[id].webkitPreservesPitch=true;mediaNodes[id].connect(gains[id]);}
@@ -138,7 +133,7 @@ async function ensureAudio(){
   gains[id].connect(backingBus);
  }
 }
-async function prepare(parsed){releaseAudio();manifest=parsed.m;workletReady=false;const stems=parsed.stems;duration=0;const packBpm=Number(manifest.baseBpm),requestedPlayBpm=Number(manifest.playBpm??packBpm);if(Number.isFinite(packBpm)&&packBpm>=40&&packBpm<=240){const initialBpm=normalizeTempo(requestedPlayBpm);$('bpm').value=String(initialBpm);$('tempoStatus').textContent='Tempo เริ่มต้นจาก Song Pack '+initialBpm+' BPM · รักษา Pitch'+(initialBpm!==requestedPlayBpm?' · ปรับให้อยู่ในช่วง SoundTouch ที่รองรับ':'')}$('clickOn').checked=manifest.clickOn!==false;const packClickVol=Number(manifest.clickVol);if(Number.isFinite(packClickVol))$('clickVol').value=String(Math.max(0,Math.min(1,packClickVol)));
+async function prepare(parsed){releaseAudio();manifest=parsed.m;workletReady=false;const stems=parsed.stems;duration=0;const packBpm=tempoBaseBpm(),requestedPlayBpm=Number(manifest.playBpm??packBpm);const initialBpm=normalizeTempo(Number.isFinite(requestedPlayBpm)&&requestedPlayBpm>=40&&requestedPlayBpm<=240?requestedPlayBpm:packBpm);$('bpm').value=String(initialBpm);$('tempoStatus').textContent='BPM ต้นฉบับ '+packBpm+' · เริ่มเล่น '+initialBpm+' BPM · ปรับความเร็วเสียงจริงและรักษา Pitch'$('clickOn').checked=manifest.clickOn!==false;const packClickVol=Number(manifest.clickVol);if(Number.isFinite(packClickVol))$('clickVol').value=String(Math.max(0,Math.min(1,packClickVol)));
  for(const id of ids){if(!stems[id])continue;const url=URL.createObjectURL(stems[id]);objectUrls.push(url);const a=new Audio();a.preload='metadata';a.playsInline=true;a.src=url;audioEls[id]=a;const meta=manifest.stems[id];duration=Math.max(duration,Number(meta.duration)||0);const rawGain=Number(meta.gain);const g=Math.max(0,Math.min(3,Number.isFinite(rawGain)?rawGain:1));$('v_'+id).value=g;$('p_'+id).textContent=Math.round(g*100)+'%';muted[id]=false;$('m_'+id).textContent='Mute';$('m_'+id).classList.remove('on')}
  const ready=Object.entries(audioEls).map(([id,a])=>new Promise((resolve,reject)=>{if(a.readyState>=1&&Number.isFinite(a.duration))return resolve();let timer;const done=()=>{clearTimeout(timer);resolve()};const fail=()=>{clearTimeout(timer);reject(new Error('อ่านไฟล์เสียง '+id+' ไม่ได้'))};a.addEventListener('loadedmetadata',done,{once:true});a.addEventListener('error',fail,{once:true});timer=setTimeout(()=>{a.removeEventListener('loadedmetadata',done);a.removeEventListener('error',fail);reject(new Error('รออ่านข้อมูลเสียง '+id+' นานเกินไป'))},12000)}));await Promise.all(ready);
  const lengths=Object.values(audioEls).map(a=>a.duration);if(lengths.some(x=>!Number.isFinite(x))||Math.max(...lengths)-Math.min(...lengths)>.1)throw Error('ความยาว Stem ไม่ตรงกันเกิน 0.1 วินาที');duration=Math.max(...lengths);
