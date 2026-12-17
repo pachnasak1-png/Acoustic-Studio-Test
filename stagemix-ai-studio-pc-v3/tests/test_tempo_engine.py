@@ -1,17 +1,16 @@
 from pathlib import Path
 
-HTML = Path(__file__).resolve().parents[1] / "index.html"
+ROOT = Path(__file__).resolve().parents[2]
+HTML = ROOT / "stagemix-ai-live-stream-v1" / "index.html"
 source = HTML.read_text(encoding="utf-8")
 
 def require(fragment, description):
     assert fragment in source, f"Missing tempo-engine invariant: {description}"
 
-# Each stem must be processed independently by SoundTouch while its media
-# element advances at the requested rate. The worklet compensates pitch using
-# the same rate parameter (documented in SoundTouchNode.js).
+# The Live player applies the same tempo ratio to each media element and its
+# SoundTouch worklet, which compensates pitch in the render thread.
 require("a.playbackRate=rate", "media element receives tempo rate")
 require("soundtouchNodes[id].playbackRate.setValueAtTime(rate,ctx.currentTime)", "worklet receives matching tempo rate")
-require("this", "HTML source loaded") if False else None
 require("mediaNodes[id].connect(soundtouchNodes[id])", "each stem routes through its SoundTouch node")
 require("soundtouchNodes[id].connect(gains[id])", "processed stem reaches its gain node")
 require("function tempoRate(bpm){return bpm/tempoBaseBpm();}", "tempo ratio derives from original BPM")
