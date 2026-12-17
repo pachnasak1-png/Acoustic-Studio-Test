@@ -96,6 +96,8 @@ def main() -> None:
                 response = page.goto(f"http://127.0.0.1:{server.server_port}/", wait_until="load")
                 assert response and response.status == 200
                 assert page.locator("#pack").count() == 1
+                storage_estimate = page.evaluate("async () => navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null")
+                print("WEBKIT STORAGE ESTIMATE:", storage_estimate)
 
                 page.locator("#pack").set_input_files(str(pack_path))
                 try:
