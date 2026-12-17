@@ -47,7 +47,7 @@ def test_pause_and_stop_cancel_pending_section_count_in():
     stop_end = source.index("function masterAudio()", stop_start)
     stop_function = source[stop_start:stop_end]
     section_start = source.index("async function runSectionCountIn(")
-    section_end = source.index("\\nfunction scheduleClickBeat", section_start)
+    section_end = source.index("\nfunction scheduleClickBeat", section_start)
     section = source[section_start:section_end]
     assert "transportToken++" in pause_handler
     assert "countingIn=false" in pause_handler and "sectionTransitioning=false" in pause_handler
