@@ -256,7 +256,8 @@ function ensureTimeline(){
  fit.onclick=()=>{const dur=Math.max(1,Number(analysis&&analysis.duration)||1);timelineZoom=Math.max(1,Math.min(120,Math.floor((scroll.clientWidth-24)/dur)));zoom.value=String(timelineZoom);zoomValue.textContent=timelineZoom+" px/s";renderTimeline();scroll.scrollLeft=0};
  toolbar.append(zoomLabel,zoom,zoomValue,fit);
  const lane=document.createElement("div");lane.id="timelineLane";lane.className="timeline-lane";
- scroll.append(lane);host.append(heading,toolbar,scroll);$("markerEditor").parentNode.insertBefore(host,$("markerEditor"));return host;
+ lane.addEventListener("click",e=>{if(e.target.closest(".timeline-marker,.timeline-countin"))return;const rect=lane.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width)),at=ratio*(Number(analysis&&analysis.duration)||0);getMasterAudio().forEach(a=>{try{a.currentTime=at}catch{}});updateMasterUI();if(masterPlaying)scheduleMasterClick()});
+ scroll.append(lane);host.append(heading,toolbar,scroll);$("stems").parentNode.insertBefore(host,$("stems").nextSibling);return host;
 }
 function renderTimeline(){
  ensureTimeline();const lane=$("timelineLane");lane.innerHTML="";
