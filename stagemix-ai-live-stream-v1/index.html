@@ -115,19 +115,22 @@ function updateTime(){const now=playbackClock();$('time').textContent=fmt(now)+'
 function tick(){if(!playing)return;const active=ids.map(id=>audioEls[id]).filter(Boolean);if(active.length){pausedAt=playbackClock();updateTime();const allEnded=active.every(a=>a.ended||a.currentTime>=duration-.03);if(allEnded){const hasNext=currentQueueId!==null;stop();if(hasNext)advanceSetlist();else $('playStatus').textContent='เพลงจบแล้ว';return}}raf=requestAnimationFrame(tick)}
 // Lower WSOLA buffering reduces startup silence while keeping all four stems on the same processing profile.
 const LOW_LATENCY_STRETCH=Object.freeze({sequenceMs:80,seekWindowMs:20,overlapMs:8});
-const workletMetrics={};
+const workletMetrics={},workletStartupReady={};
 function showWorkletMetrics(){
  const rows=ids.filter(id=>workletMetrics[id]).map(id=>{const m=workletMetrics[id];return id+': underrun '+m.underrunCount+'/'+m.blockCount+' · buffer '+m.framesBuffered+'f'});
- $('runtime').textContent=rows.length?'SoundTouch AudioWorklet · '+rows.join(' | '):'Audio Engine พร้อม · รอข้อมูลวัดผลจาก AudioWorklet';
+ const ready=ids.filter(id=>workletStartupReady[id]).length;
+ $('runtime').textContent=rows.length?'SoundTouch AudioWorklet · DSP ready '+ready+'/4 · '+rows.join(' | '):'Audio Engine พร้อม · DSP ready '+ready+'/4 · รอข้อมูลวัดผลจาก AudioWorklet';
 }
 function createSoundTouchNode(id,rate=1){
+ delete workletMetrics[id];workletStartupReady[id]=false;
  const node=new SoundTouchNode({context:ctx,stretchParameters:LOW_LATENCY_STRETCH});
  node.playbackRate.setValueAtTime(rate,ctx.currentTime);
+ node.addEventListener('ready',()=>{workletStartupReady[id]=true;showWorkletMetrics()});
  node.addEventListener('metrics',event=>{workletMetrics[id]=event.detail;showWorkletMetrics()});
  soundtouchNodes[id]=node;
  return node;
 }
-function resetWorkletsForSeek(rate){if(!ctx||nativePitchTempo)return;for(const id of ids){if(!mediaNodes[id]||!soundtouchNodes[id]||!gains[id])continue;const old=soundtouchNodes[id];try{mediaNodes[id].disconnect(old)}catch(e){}try{old.disconnect()}catch(e){}try{old.port.close()}catch(e){}const node=createSoundTouchNode(id,rate||1);mediaNodes[id].connect(node);node.connect(gains[id])}}
+function resetWorkletsForSeek(rate){if(!ctx||nativePitchTempo)return;for(const id of ids){delete workletMetrics[id];workletStartupReady[id]=false}showWorkletMetrics();for(const id of ids){if(!mediaNodes[id]||!soundtouchNodes[id]||!gains[id])continue;const old=soundtouchNodes[id];try{mediaNodes[id].disconnect(old)}catch(e){}try{old.disconnect()}catch(e){}try{old.port.close()}catch(e){}const node=createSoundTouchNode(id,rate||1);mediaNodes[id].connect(node);node.connect(gains[id])}}
 async function ensureAudio(){
  if(!ctx){
   ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
