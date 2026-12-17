@@ -344,7 +344,18 @@ def export_pack(job_id: str, data: dict):
                 raise HTTPException(400, "เวลา Marker ไม่ตรงกับ Beat Grid กรุณากดปรับตำแหน่งอีกครั้ง")
             if marker["startBar"] != marker["startBeat"] // meter + 1:
                 raise HTTPException(400, "เลขห้องของ Marker ไม่ตรงกับ Beat Grid กรุณาปรับ Marker ใหม่")
+    base_key = str(data.get("key") or "")[:20]
+    key_mode = str(data.get("keyMode") or "")[:8]
+    try:
+        transpose_semitones = int(data.get("transposeSemitones", 0))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "ค่าเปลี่ยนคีย์ไม่ถูกต้อง")
+    if transpose_semitones < -12 or transpose_semitones > 12:
+        raise HTTPException(400, "เปลี่ยนคีย์ได้ตั้งแต่ -12 ถึง +12 ครึ่งเสียง")
+    if key_mode not in ("", "major", "minor"):
+        raise HTTPException(400, "รูปแบบคีย์ไม่ถูกต้อง")
     manifest = {"format":"StageMixAI","version":1,"title":title,"artist":str(data.get("artist") or "")[:160],"baseBpm":base,"playBpm":play,
+        "key":base_key,"keyMode":key_mode,"transposeSemitones":transpose_semitones,
         "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),"sectionCountOn":bool(data.get("sectionCountOn",True)),
         "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),
         "analysis": analysis, "sections": sections, "stems":{}}
