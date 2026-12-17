@@ -183,8 +183,13 @@ async function runSectionCountIn(sec,targetTime,bars,meter){
  try{
   const beats=manifest.analysis&&manifest.analysis.beatTimes,startBeat=Number(sec.startBeat),total=bars*meter,preBeat=startBeat-total;
   if(!Array.isArray(beats)||preBeat<0||!Number.isFinite(Number(beats[startBeat]))||!Number.isFinite(Number(beats[preBeat])))throw Error('Beat Grid สำหรับ Count In ไม่ครบ');
-  const preTime=Number(beats[preBeat]),target=Number(beats[startBeat]),startAt=ctx.currentTime+.12;
+  const preTime=Number(beats[preBeat]),target=Number(beats[startBeat]),resumeAt=Math.max(0,Math.min(duration,targetTime));
   if(!(target>preTime))throw Error('ช่วง Count In ใน Beat Grid ไม่ถูกต้อง');
+  // Seek and prepare every stem before starting the section Count-in.
+  resetWorkletsForSeek(rate);
+  await Promise.all(list.map(async id=>{const el=audioEls[id];el.pause();el.playbackRate=rate;if(soundtouchNodes[id])soundtouchNodes[id].playbackRate.setValueAtTime(rate,ctx.currentTime);await seekAudioTo(el,resumeAt)}));
+  if(token!==transportToken)return;
+  const startAt=ctx.currentTime+.12;
   for(let i=0;i<total;i++){
    if(token!==transportToken)return;
    const beatTime=Number(beats[preBeat+i]);if(!Number.isFinite(beatTime))throw Error('Beat Grid มีตำแหน่งไม่ถูกต้อง');
@@ -192,10 +197,6 @@ async function runSectionCountIn(sec,targetTime,bars,meter){
   }
   const resumeClock=startAt+(target-preTime)/rate;
   while(ctx.currentTime<resumeClock&&token===transportToken)await new Promise(resolve=>setTimeout(resolve,8));
-  if(token!==transportToken)return;
-  const resumeAt=Math.max(0,Math.min(duration,targetTime));
-  resetWorkletsForSeek(rate);
-  await Promise.all(list.map(async id=>{const el=audioEls[id];el.playbackRate=rate;if(soundtouchNodes[id])soundtouchNodes[id].playbackRate.setValueAtTime(rate,ctx.currentTime);await seekAudioTo(el,resumeAt)}));
   if(token!==transportToken)return;
   await Promise.all(list.map(id=>audioEls[id].play()));
   if(token!==transportToken){ids.forEach(id=>audioEls[id]?.pause());return}
