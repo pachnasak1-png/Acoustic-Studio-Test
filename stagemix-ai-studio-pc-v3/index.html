@@ -75,7 +75,7 @@ footer{padding:8px 3px;color:#7486a2}
 <div class="grid" style="margin-top:8px"><div><label>Click Volume <span id="clickPct">65%</span></label><input id="clickVol" type="range" min="0" max="1" step=".01" value=".65"></div><div><label>Count-in Volume <span id="countPct">65%</span></label><input id="countVol" type="range" min="0" max="1" step=".01" value=".65"></div></div><div class="grid"><label><input id="clickOn" type="checkbox" checked> เปิด Click ระหว่างเพลง</label><label><input id="countOn" type="checkbox" checked> Count In ก่อนเริ่มเพลง</label><label><input id="sectionCountOn" type="checkbox" checked> Count In ก่อนเปลี่ยนท่อน / หลัง Solo</label></div><div id="gainSettings" class="muted">Gain เริ่มต้นแต่ละ Stem: 100%</div></section>
 <section class="card"><h2>4. AI วิเคราะห์จังหวะและโครงสร้างเพลง</h2>
 <p class="muted">วิเคราะห์ BPM, Beat Grid และจุดเปลี่ยนท่อนจากไฟล์ต้นฉบับบน PC จากนั้นตรวจแก้ชื่อและตำแหน่ง Marker ก่อนส่งไป iPad</p>
-<div class="row"><button id="analyze" class="alt" disabled>วิเคราะห์เพลงด้วย AI</button><span id="analysisSummary" class="small">ต้องแยกเสียงให้เสร็จก่อน</span></div><div class="row" style="margin-top:10px"><label style="margin:0;min-width:170px">ปรับตำแหน่ง Beat 1 (วินาที)</label><input id="beatOffset" type="number" step="0.01" value="0" style="max-width:130px"><button id="applyOffset" class="alt" type="button">ปรับ Beat Grid</button></div>
+<div class="row"><button id="analyze" class="alt" disabled>วิเคราะห์เพลงด้วย AI</button><span id="analysisSummary" class="small">ต้องแยกเสียงให้เสร็จก่อน</span></div><div class="row" style="margin-top:10px"><label style="margin:0;min-width:170px">ปรับตำแหน่ง Beat 1 (วินาที)</label><input id="beatOffset" type="number" step="0.01" value="0" style="max-width:130px"><button id="applyOffset" class="alt" type="button">ปรับ Beat Grid</button></div><div class="row" style="margin-top:10px"><label style="margin:0;min-width:170px">แก้ BPM ต้นฉบับ</label><input id="correctBpm" type="number" min="40" max="240" step="0.1" value="120" style="max-width:130px"><button id="applyBpm" class="alt" type="button">สร้าง Beat Grid จาก BPM นี้</button></div><div class="small">ใช้เมื่อ AI ตรวจ BPM ผิด เช่น ได้ครึ่งจังหวะหรือสองเท่า ระบบจะสร้าง Beat Grid ใหม่จาก Beat 1 และจัด Marker ตามเลขห้องเดิม</div>
 <div id="markerEditor" class="status">ยังไม่มีผลวิเคราะห์</div><button id="addMarker" class="alt" type="button">เพิ่ม Marker ท่อนใหม่</button><div class="small">Count In ของแต่ละ Marker จะหยุด Stem ก่อนถึงท่อน นับตาม BPM ในช่วงเงียบ แล้วเริ่ม Stem พร้อมกันตรง Marker ของท่อนนั้น</div>
 <div class="small warn">AI เสนอจุดเปลี่ยนและชื่อท่อนเบื้องต้นเท่านั้น ไม่รับประกันการจำแนก Verse / Chorus / Solo ถูกทุกเพลง กรุณาตรวจและแก้ Marker</div>
 </section>
@@ -153,9 +153,20 @@ $("analyze").onclick=async()=>{
   const r=await fetch("/api/jobs/"+jobId+"/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({meter:+$("meter").value})});
   const d=await r.json();if(!r.ok)throw Error(d.detail||"วิเคราะห์ไม่สำเร็จ");
   analysis=d;$("beatOffset").value=Number(d.downbeatOffset||0).toFixed(2);sections=(d.sections||[]).map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1),countInBars:i===0?0:2}));
-  $("baseBpm").value=Math.round(d.bpm);$("playBpm").value=Math.round(d.bpm);$("analysisSummary").textContent="ประมาณ "+d.bpm+" BPM · ความมั่นใจจังหวะ "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
+  $("baseBpm").value=Math.round(d.bpm);$("correctBpm").value=Math.round(d.bpm);$("playBpm").value=Math.round(d.bpm);$("analysisSummary").textContent="ประมาณ "+d.bpm+" BPM · ความมั่นใจจังหวะ "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
   renderMarkers();
  }catch(e){$("analysisSummary").textContent=e.message}finally{$("analyze").disabled=false}
+};
+$("applyBpm").onclick=()=>{
+ if(!analysis||!Array.isArray(analysis.beatTimes)||!analysis.beatTimes.length){$("analysisSummary").textContent="กรุณาวิเคราะห์เพลงก่อนแก้ BPM";return}
+ const bpm=Number($("correctBpm").value),meter=Number(analysis.meter)||Number($("meter").value)||4,dur=Number(analysis.duration),offset=Number(analysis.downbeatOffset??analysis.firstBeatTime??0);
+ if(!Number.isFinite(bpm)||bpm<40||bpm>240||!Number.isFinite(dur)||dur<=0){$("analysisSummary").textContent="BPM ต้องอยู่ระหว่าง 40–240";return}
+ const period=60/bpm,beats=[];for(let t=offset,i=0;t<dur&&i<100000;i++,t=offset+i*period)beats.push(Number(t.toFixed(4)));
+ if(beats.length<8){$("analysisSummary").textContent="BPM นี้สร้าง Beat Grid ได้ไม่เพียงพอ";return}
+ analysis.beatTimes=beats;analysis.bpm=Number(bpm.toFixed(2));analysis.firstBeatTime=offset;analysis.downbeatOffset=offset;
+ sections.forEach((m,i)=>{const oldBar=Number.isInteger(m.startBar)?m.startBar:(Math.floor(Number(m.startBeat||0)/meter)+1),bi=(oldBar-1)*meter;if(bi>=beats.length){m.startBeat=beats.length-1;m.startBar=Math.floor((beats.length-1)/meter)+1}else{m.startBeat=bi;m.startBar=oldBar}m.startTime=beats[m.startBeat]});
+ sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((m,i)=>m.endTime=i+1<sections.length?sections[i+1].startTime:dur);
+ $("baseBpm").value=String(bpm);$("correctBpm").value=String(bpm);$("analysisSummary").textContent="สร้าง Beat Grid ใหม่ที่ "+bpm+" BPM แล้ว · "+beats.length+" beats · ตรวจ Marker และ Click ก่อน Export";renderMarkers();
 };
 $("applyOffset").onclick=()=>{
  if(!analysis||!Array.isArray(analysis.beatTimes)||!analysis.beatTimes.length)return;
