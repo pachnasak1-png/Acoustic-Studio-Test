@@ -41,3 +41,9 @@ jobs:
       - name: Verify pitch-preserving tempo engine wiring
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_tempo_engine.py
+      - name: Install Playwright Chromium for offline audio test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test SoundTouch pitch and playback duration in Chromium
+        run: node stagemix-ai-live-stream-v1/tests/run_soundtouch_audio_test.mjs
