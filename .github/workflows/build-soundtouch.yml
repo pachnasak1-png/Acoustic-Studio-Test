@@ -87,6 +87,35 @@ jobs:
           old = "    if (stretchParameters) {" + NL + "        stNode.setStretchParameters(stretchParameters);" + NL + "    }" + NL
           source = source.replace(old, "", 1)
           offline.write_text(source, encoding="utf-8")
+          processor = root / "soundtouch-processor.js"
+          source = processor.read_text(encoding="utf-8")
+          old = TAB + "/** Cumulative count of render blocks where the output buffer ran short. */" + NL + TAB + "_underrunCount = 0;" + NL + TAB + "/** Total render blocks processed since construction. */" + NL + TAB + "_blockCount = 0;"
+          new = TAB + "/** Cumulative count of render blocks where the output buffer ran short after startup. */" + NL + TAB + "_underrunCount = 0;" + NL + TAB + "/** Total render blocks processed since construction. */" + NL + TAB + "_blockCount = 0;" + NL + TAB + "/** True after the first complete output block has been produced. */" + NL + TAB + "_startupComplete = false;"
+          if old not in source:
+              raise SystemExit("SoundTouchProcessor counter fields changed")
+          source = source.replace(old, new, 1)
+          old = TAB*2 + "this._blockCount++;" + NL + TAB*2 + "if (available < frameCount) this._underrunCount++;"
+          new = TAB*2 + "this._blockCount++;" + NL + TAB*2 + "if (this._startupComplete && available < frameCount) this._underrunCount++;"
+          if old not in source:
+              raise SystemExit("SoundTouchProcessor underrun counter block changed")
+          source = source.replace(old, new, 1)
+          old = TAB + "onProcessComplete(result) {" + NL + TAB*2 + "if (this._blockCount % 100 === 0) this.port.postMessage({"
+          new = TAB + "onProcessComplete(result) {" + NL + TAB*2 + "if (!this._startupComplete && result.toExtract >= result.frameCount) {" + NL + TAB*3 + "this._startupComplete = true;" + NL + TAB*3 + 'this.port.postMessage({ type: "ready", blockCount: this._blockCount });' + NL + TAB*2 + "}" + NL + TAB*2 + "if (this._blockCount % 20 === 0) this.port.postMessage({"
+          if old not in source:
+              raise SystemExit("SoundTouchProcessor onProcessComplete block changed")
+          source = source.replace(old, new, 1)
+          processor.write_text(source, encoding="utf-8")
+
+          node = root / "SoundTouchNode.js"
+          source = node.read_text(encoding="utf-8")
+          old = "            if (message?.type === 'metrics') {"
+          new = "            if (message?.type === 'ready') {" + NL + "                this.dispatchEvent(new CustomEvent('ready', { detail: { blockCount: message.blockCount } }));" + NL + "            } else if (message?.type === 'metrics') {"
+          if old not in source:
+              raise SystemExit("SoundTouchNode message handler changed")
+          source = source.replace(old, new, 1)
+          source = source.replace("Updated every 100 render blocks by the processor.", "Updated every 20 render blocks by the processor.", 1)
+          node.write_text(source, encoding="utf-8")
+          print("SoundTouch startup readiness and runtime underrun diagnostics are wired into generated worklet.")
           print("Initial WSOLA parameters are wired before first render.")
           PY
       - name: Commit generated vendor files
