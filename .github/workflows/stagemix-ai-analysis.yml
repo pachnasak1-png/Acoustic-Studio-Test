@@ -41,6 +41,10 @@ jobs:
       - name: Verify pitch-preserving tempo engine wiring
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_tempo_engine.py
+      - name: Verify PC timeline editor and Count-in marker behavior
+        run: python stagemix-ai-studio-pc-v3/tests/test_timeline_editor.py
+      - name: Verify Windows launcher and isolated CUDA runtime setup
+        run: python stagemix-ai-studio-pc-v3/tests/test_windows_launcher.py
       - name: Verify iPad tempo controls change by exactly one BPM
         run: python stagemix-ai-live-stream-v1/tests/test_tempo_controls.py
       - name: Install Playwright Chromium for offline audio test
