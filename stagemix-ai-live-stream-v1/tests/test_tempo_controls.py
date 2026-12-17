@@ -21,3 +21,18 @@ def test_initial_count_in_runs_after_all_stems_are_seek_ready():
     play_all = play_from.index("await Promise.all(list.map(id=>audioEls[id].play()))")
     assert seek_all < count_in < play_all
     assert "resetWorkletsForSeek(rate)" in play_from
+
+
+def test_section_count_in_prepares_all_stems_before_count_starts():
+    source = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
+    start = source.index("async function runSectionCountIn(")
+    end = source.index("\\nfunction scheduleClickBeat", start)
+    section = source[start:end]
+    reset = section.index("resetWorkletsForSeek(rate)")
+    seek_all = section.index("await Promise.all(list.map(async id=>")
+    count_start = section.index("const startAt=ctx.currentTime+.12")
+    schedule_clicks = section.index("scheduleClickBeat(")
+    wait_count = section.index("while(ctx.currentTime<resumeClock")
+    play_all = section.index("await Promise.all(list.map(id=>audioEls[id].play()))")
+    assert reset < seek_all < count_start < schedule_clicks < wait_count < play_all
+    assert "await seekAudioTo(el,resumeAt)" in section
