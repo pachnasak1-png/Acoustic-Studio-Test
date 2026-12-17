@@ -136,6 +136,28 @@ jobs:
           } finally {
             Pop-Location
           }
+      - name: Verify existing .venv is reused without a base Python on PATH
+        shell: pwsh
+        run: |
+          $testRoot = Join-Path $env:RUNNER_TEMP 'StageMix (Existing Venv Test)'
+          New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
+          Copy-Item 'stagemix-ai-studio-pc-v3/START_WINDOWS.bat' $testRoot
+          $python = (Get-Command python).Source
+          & $python -m venv (Join-Path $testRoot '.venv')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the existing .venv test fixture' }
+          Push-Location $testRoot
+          try {
+            $PSNativeCommandUseErrorActionPreference = $false
+            $env:PATH = "$env:SystemRoot\System32"
+            $output = cmd /d /c "START_WINDOWS.bat < nul" 2>&1
+            $output | ForEach-Object { Write-Host $_ }
+            if (($output -join "`n") -notmatch 'NVIDIA driver utility nvidia-smi was not found') {
+              throw "Launcher did not reuse the existing .venv before Python discovery"
+            }
+            $global:LASTEXITCODE = 0
+          } finally {
+            Pop-Location
+          }
       - name: Install Windows CUDA 12.1 PyTorch build
         run: python -m pip install --no-cache-dir torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
       - name: Install StageMix dependencies on Windows
