@@ -122,7 +122,7 @@ function setPreviewGain(id,value){
  }
 }
 
-let masterTimer=null,masterClickTimer=null,masterPlaying=false,masterCounting=false,masterTestToken=0,masterDuration=0,nextBeatIndex=0,clickBus=null;
+let masterTimer=null,masterClickTimer=null,masterSectionTimer=null,masterPlaying=false,masterCounting=false,masterSectionBusy=false,masterLastClock=0,masterHandledSections=new Set(),masterTestToken=0,masterDuration=0,nextBeatIndex=0,clickBus=null;
 function fmtTime(sec){sec=Math.max(0,Number(sec)||0);const m=Math.floor(sec/60),v=sec%60;return String(m).padStart(2,"0")+":"+v.toFixed(1).padStart(4,"0")}
 function getMasterAudio(){return ids.map(id=>$("preview_"+id)).filter(Boolean)}
 function getMasterBpm(){const n=Number($("playBpm").value);return Number.isFinite(n)&&n>=40&&n<=240?n:120}
@@ -172,11 +172,40 @@ async function masterPlay(){
    for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(previewContext.currentTime+i*period,i%meter,vol)}
    await new Promise(resolve=>setTimeout(resolve,total*period*1000));if(token!==masterTestToken)return;masterCounting=false;
   }
-  await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);updateMasterUI();
+  await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);startMasterSectionMonitor();updateMasterUI();
  }catch(e){masterPlaying=false;masterCounting=false;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
 }
-function masterPause(){masterTestToken++;masterPlaying=false;masterCounting=false;stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
-function masterStop(){masterTestToken++;masterPlaying=false;masterCounting=false;stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=0}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value="0";$("transportTime").textContent="00:00.0";$("transportStatus").textContent="หยุดแล้ว"}
+function masterPause(){masterTestToken++;masterPlaying=false;masterCounting=false;masterSectionBusy=false;stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
+function masterStop(){masterTestToken++;masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=0}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value="0";$("transportTime").textContent="00:00.0";$("transportStatus").textContent="หยุดแล้ว"}
+
+function stopMasterSectionMonitor(){if(masterSectionTimer){clearInterval(masterSectionTimer);masterSectionTimer=null}}
+function startMasterSectionMonitor(){
+ stopMasterSectionMonitor();masterLastClock=getMasterAudio()[0]?.currentTime||0;
+ masterSectionTimer=setInterval(()=>{
+  if(!masterPlaying||masterSectionBusy||!$("sectionCountOn").checked||!analysis||!Array.isArray(analysis.beatTimes))return;
+  const beats=analysis.beatTimes,now=getMasterAudio()[0]?.currentTime||0,previous=masterLastClock,meter=Number(analysis.meter)||Number($("meter").value)||4;masterLastClock=now;
+  for(const sec of sections){const bars=Number(sec.countInBars)||0,startBeat=Number(sec.startBeat);if(bars<1||!Number.isInteger(startBeat)||masterHandledSections.has(sec.id||sec))continue;
+   const preBeat=startBeat-bars*meter;if(preBeat<0||startBeat>=beats.length)continue;const pre=Number(beats[preBeat]),target=Number(beats[startBeat]);if(!Number.isFinite(pre)||!Number.isFinite(target)||target<=pre)continue;
+   if((previous<=pre&&now>=pre||previous>=pre&&previous<target)&&now<target){masterHandledSections.add(sec.id||sec);runMasterSectionCountIn(sec,pre,target,bars,meter);break}
+  }
+ },25);
+}
+async function runMasterSectionCountIn(sec,pre,target,bars,meter){
+ if(masterSectionBusy||!masterPlaying)return;masterSectionBusy=true;masterPlaying=false;
+ if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}
+ const token=masterTestToken,rate=masterRate(),beats=analysis.beatTimes,startBeat=Number(sec.startBeat),preBeat=startBeat-bars*meter,total=bars*meter,list=getMasterAudio();
+ list.forEach(a=>a.pause());masterCounting=true;$("transportStatus").textContent="Count-in ก่อน "+(sec.label||"ท่อนถัดไป")+" · "+bars+" ห้อง";
+ try{
+  const startAt=previewContext.currentTime+.1;
+  for(let i=0;i<total;i++){if(token!==masterTestToken)return;const beatTime=Number(beats[preBeat+i]);fireMasterClick(startAt+(beatTime-pre)/rate,i%meter,+$("countVol").value)}
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,(target-pre)/rate*1000)));
+  if(token!==masterTestToken)return;
+  list.forEach(a=>{a.currentTime=target;a.playbackRate=rate});
+  await Promise.all(list.map(a=>a.play()));if(token!==masterTestToken){list.forEach(a=>a.pause());return}
+  masterCounting=false;masterSectionBusy=false;masterPlaying=true;masterLastClock=target;$("transportStatus").textContent="กำลังเล่น · เข้าท่อน "+(sec.label||"ถัดไป");scheduleMasterClick();startMasterSectionMonitor();
+ }catch(e){if(token===masterTestToken){masterCounting=false;masterSectionBusy=false;masterPlaying=false;list.forEach(a=>a.pause());$("transportStatus").textContent="Count-in ท่อนถัดไปไม่สำเร็จ: "+e.message}}
+}
+
 async function previewCue(countIn){
  if(!ready)return;
  try{await ensureMasterAudio();masterPause();const token=masterTestToken;const bars=countIn?(Number($("bars").value)||2):1,meter=Number($("meter").value)||4,total=countIn?bars*meter:meter,period=60/getMasterBpm(),vol=+(countIn?$("countVol").value:$("clickVol").value);$("transportStatus").textContent=countIn?"กำลังทดสอบ Count-in":"กำลังทดสอบ Click";
