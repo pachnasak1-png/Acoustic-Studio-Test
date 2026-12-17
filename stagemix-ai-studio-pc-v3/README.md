@@ -57,6 +57,7 @@ Automated Python compilation and JavaScript syntax checks run in GitHub Actions.
 
 ## Current development verification
 - The PC editor and API are checked in GitHub Actions for Python compilation, embedded JavaScript syntax, and a V2.34-compatible Song Pack export/validation path.
+- The iPad tempo +/- controls are regression-checked to change exactly 1 BPM per click (within the active song's allowed tempo range).
 - The iPad player is checked for JavaScript syntax and the SoundTouch AudioWorklet vendor build. These checks do not execute the browser audio graph or verify timing on Safari hardware.
 - The iPad Setlist stores song references rather than duplicate Song Pack blobs, to avoid keeping extra copies of large audio files in JavaScript memory.
 - The PC timeline shows four labeled lanes, beat/bar grid lines, section markers and shaded Count-in lead-in regions. Marker movement is snapped to the nearest bar beat.
