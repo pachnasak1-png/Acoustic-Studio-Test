@@ -96,5 +96,3 @@ jobs:
           } finally {
             Pop-Location
           }
-            Pop-Location
-          }
