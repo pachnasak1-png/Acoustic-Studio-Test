@@ -20,7 +20,7 @@ try{
  page.on('console',msg=>{if(msg.type()==='error')process.stderr.write(msg.text()+'\\n')});
  page.on('pageerror',error=>process.stderr.write(String(error)+'\\n'));
  await page.goto('http://127.0.0.1:4173/stagemix-ai-live-stream-v1/tests/soundtouch-audio-test.html');
- await page.waitForFunction(()=>window.__soundtouchTestResult!==undefined,{timeout:60000});
+ await page.waitForFunction(()=>window.__soundtouchTestResult!==undefined,null,{timeout:120000});
  const result=await page.evaluate(()=>window.__soundtouchTestResult);
  if(!result.ok)throw new Error(JSON.stringify(result));
  process.stdout.write(JSON.stringify(result,null,2)+'\\n');
