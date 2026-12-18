@@ -557,6 +557,19 @@ def main() -> None:
                 page.locator("#bpmDown").click()
                 assert bpm.input_value() == "120"
 
+                # Capture the Live master output node when its AudioContext is created.
+                # Module-scoped variables are intentionally not exposed on window.
+                page.evaluate("""() => {
+                    window.__liveMasterOutput = null;
+                    window.__originalAudioNodeConnect = AudioNode.prototype.connect;
+                    AudioNode.prototype.connect = function(destination, ...args) {
+                        if (this.constructor.name === "GainNode" &&
+                            destination && destination.constructor.name === "DynamicsCompressorNode") {
+                            window.__liveMasterOutput = this;
+                        }
+                        return window.__originalAudioNodeConnect.call(this, destination, ...args);
+                    };
+                }""")
                 page.locator("#play").click()
                 page.wait_for_function(
                     "() => document.querySelector('#playStatus').textContent.includes('Count In · 1 ห้อง')",
@@ -600,10 +613,13 @@ def main() -> None:
                     timeout=10000,
                 )
                 live_audio_measurement = page.evaluate("""async () => {
-                    const analyser = ctx.createAnalyser();
+                    const output = window.__liveMasterOutput;
+                    if (!output) throw new Error("Live master audio output was not captured");
+                    const audioContext = output.context;
+                    const analyser = audioContext.createAnalyser();
                     analyser.fftSize = 32768;
-                    masterGain.connect(analyser);
-                    analyser.connect(ctx.destination);
+                    output.connect(analyser);
+                    analyser.connect(audioContext.destination);
                     await new Promise(resolve => setTimeout(resolve, 1800));
                     const spectrum = new Float32Array(analyser.frequencyBinCount);
                     analyser.getFloatFrequencyData(spectrum);
@@ -612,7 +628,7 @@ def main() -> None:
                         if (spectrum[i] > peak) { peak = spectrum[i]; peakBin = i; }
                     }
                     analyser.disconnect();
-                    return {frequency: peakBin * ctx.sampleRate / analyser.fftSize, peakDb: peak};
+                    return {frequency: peakBin * audioContext.sampleRate / analyser.fftSize, peakDb: peak};
                 }""")
                 expected_live_hz = 440 * (2 ** (3 / 12))
                 print("LIVE SOUNDTOUCH OUTPUT:", live_audio_measurement)
