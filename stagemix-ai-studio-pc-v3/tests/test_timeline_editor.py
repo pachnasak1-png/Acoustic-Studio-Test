@@ -24,6 +24,7 @@ assert "span_intervals = (beat_times[span:] - beat_times[:-span]) / float(span)"
 assert "refined_grid_tempo_and_phase(" in analyzer_source and "period_candidates = np.arange(period_guess * 0.99" in analyzer_source, "half-time BPM and phase are refined jointly below the onset frame resolution"
 assert "smoothed_onset = np.maximum.reduce(" in analyzer_source and "best_phase = float(phases[phase_index])" in analyzer_source, "half-time pulse phase is aligned against the complete onset envelope"
 assert '"tempoHalfCandidateOffset": round(half_time_candidate_offset, 4)' in analyzer_source, "AI exports the refined half-time grid phase"
+assert "suggested_song_start - previous_grid_beat <= 0.12" in analyzer_source, "Song Start snaps to Beat 1 when the first audible onset is within 120 ms"
 require("Number.isFinite(Number(analysis.tempoHalfCandidateOffset))", "manual half-time selection uses the phase-refined grid from the original song")
 require("const period=60/bpm;for(let i=0,t=gridOffset;t<dur", "half-time correction creates a stable beat grid at the refined pulse period")
 require("analysis.firstBeatTime=gridOffset;analysis.downbeatOffset=gridOffset", "corrected half-time grid updates Beat 1 and downbeat metadata together")
