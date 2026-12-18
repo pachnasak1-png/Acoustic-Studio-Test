@@ -83,6 +83,8 @@ def test_live_app_shell_is_cached_for_offline_launch():
     assert manifest["scope"] == "./"
     assert 'rel="manifest" href="./manifest.webmanifest"' in source
     assert 'navigator.serviceWorker.register("./sw.js")' in source
+    assert 'id="offlineStatus"' in source
+    assert "พร้อมใช้งานออฟไลน์" in source
     assert 'cache.addAll(APP_SHELL)' in worker
     assert '"./vendor/soundtouch/SoundTouchNode.js"' in worker
     assert '"./vendor/soundtouch/constants.js"' in worker
