@@ -250,10 +250,6 @@ def main() -> None:
                     "&& [...document.querySelectorAll('#stems audio')].every(a => a.readyState >= 1 && a.duration === 12)",
                     timeout=15000,
                 )
-                # A tiny nonzero media clock at the beginning must still trigger Count-in.
-                pc_page.evaluate("""() => {
-                    document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = 0.02; });
-                }""")
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_function(
                     "() => document.querySelector('#transportStatus').textContent.includes('Count-in 2 ห้อง')",
@@ -282,6 +278,23 @@ def main() -> None:
                     })"""))
                     print("PC PAGE ERRORS:", errors)
                     raise
+                # A tiny nonzero media clock at the beginning must still trigger Count-in
+                # and normalize the four stems to the same true song start.
+                pc_page.locator("#masterPause").click()
+                pc_page.evaluate("""() => {
+                    document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = 0.02; });
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('Count-in 2 ห้อง')",
+                    timeout=10000,
+                )
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('กำลังเล่น 4 Stem พร้อมกัน')",
+                    timeout=10000,
+                )
+                pc_page.locator("#masterPause").click()
+
                 # The first beat at t=0 must not be skipped just because media.currentTime
                 # has advanced a few milliseconds by the time the scheduler starts.
                 pc_page.evaluate("""() => {
