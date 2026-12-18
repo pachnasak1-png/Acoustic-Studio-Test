@@ -14,11 +14,11 @@ set "CURL=%SystemRoot%\System32\curl.exe"
 if exist "%CURL%" goto :curl_health
 goto :powershell_health
 :curl_health
-"%CURL%" --noproxy "*" --fail --silent --max-time 2 http://127.0.0.1:8765/api/ping 2>nul | findstr /i /c:"true" >nul
+"%CURL%" --noproxy "*" --fail --silent --max-time 2 http://127.0.0.1:8765/api/ping 2>nul | findstr /i /c:"StageMix-PC-V3-20261218-BPM-OFFLINE-2" >nul
 if not errorlevel 1 goto :already_running
 :powershell_health
 if not exist "%POWERSHELL%" goto :python_setup
-"%POWERSHELL%" -NoProfile -Command "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/ping' -TimeoutSec 2; if ($r.ok -eq $true) { exit 0 } } catch {}; exit 1" >nul 2>nul
+"%POWERSHELL%" -NoProfile -Command "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/ping' -TimeoutSec 2; if ($r.ok -eq $true -and $r.build -eq 'StageMix-PC-V3-20261218-BPM-OFFLINE-2') { exit 0 } } catch {}; exit 1" >nul 2>nul
 if not errorlevel 1 goto :already_running
 if not exist "%POWERSHELL%" goto :python_setup
 "%POWERSHELL%" -NoProfile -Command "$c = New-Object System.Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1',8765); exit 0 } catch { exit 1 } finally { $c.Close() }" >nul 2>nul
@@ -137,8 +137,8 @@ exit /b 0
 
 :port_in_use
 echo.
-echo Port 8765 is already in use by another program, but it is not responding as StageMix.
-echo StageMix did not start a second server. Close the other program or wait for StageMix to finish starting, then retry.
+echo Port 8765 is already in use by another or incompatible StageMix version.
+echo StageMix did not start a second server. Close the old StageMix terminal or other program, then retry.
 if defined STAGEMIX_TEST_NO_BROWSER exit /b 1
 pause
 exit /b 1
