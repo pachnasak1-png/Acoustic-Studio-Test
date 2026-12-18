@@ -182,7 +182,7 @@ function createSoundTouchNode(id,rate=1){
  soundtouchNodes[id]=node;
  return node;
 }
-function resetWorkletsForSeek(rate){if(!ctx||nativePitchTempo)return;for(const id of ids){delete workletMetrics[id];workletStartupReady[id]=false}showWorkletMetrics();for(const id of ids){if(!mediaNodes[id]||!soundtouchNodes[id]||!gains[id])continue;const old=soundtouchNodes[id];try{mediaNodes[id].disconnect(old)}catch(e){}try{old.disconnect()}catch(e){}try{old.port.close()}catch(e){}const node=createSoundTouchNode(id,rate||1);mediaNodes[id].connect(node);node.connect(gains[id])}}
+function resetWorkletsForSeek(rate){if(!ctx)return;for(const id of ids){delete workletMetrics[id];workletStartupReady[id]=false}showWorkletMetrics();for(const id of ids){if(!mediaNodes[id]||!soundtouchNodes[id]||!gains[id])continue;const old=soundtouchNodes[id];try{mediaNodes[id].disconnect(old)}catch(e){}try{old.disconnect()}catch(e){}try{old.port.close()}catch(e){}const node=createSoundTouchNode(id,nativePitchTempo?1:(rate||1));mediaNodes[id].connect(node);node.connect(gains[id])}}
 async function ensureAudio(){
  if(!ctx){
   ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
