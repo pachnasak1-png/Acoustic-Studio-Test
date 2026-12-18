@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, os, re, shutil, struct, subprocess, sys, threading, time, uuid, wave, zipfile
+import json, math, os, re, shutil, struct, subprocess, sys, threading, time, uuid, wave, zipfile
 from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -74,6 +74,36 @@ def validated_wav_infos(paths: dict[str, Path]) -> dict[str, dict[str, Any]]:
     return infos
 
 
+def run_cancellable_process(job_id: str, command: list[str], *, env: dict[str, str], cwd: str, log_path: Path) -> tuple[int, str]:
+    """Run FFmpeg or Demucs with one cancellation path and bounded process cleanup."""
+    cancel_event = CANCEL_EVENTS.get(job_id)
+    if cancel_event is None or cancel_event.is_set():
+        raise InterruptedError("ผู้ใช้ยกเลิกงาน")
+    with log_path.open("w", encoding="utf-8", errors="replace") as log:
+        proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, text=True, cwd=cwd, env=env)
+        with LOCK:
+            JOB_PROCESSES[job_id] = proc
+        try:
+            while proc.poll() is None:
+                if cancel_event.wait(0.2):
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+                    raise InterruptedError("ผู้ใช้ยกเลิกงาน")
+            return_code = proc.returncode
+        finally:
+            with LOCK:
+                if JOB_PROCESSES.get(job_id) is proc:
+                    JOB_PROCESSES.pop(job_id, None)
+    if cancel_event.is_set():
+        raise InterruptedError("ผู้ใช้ยกเลิกงาน")
+    output = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+    return return_code, output
+
+
 def run_separation(job_id: str, source: Path, workdir: Path):
     cancel_event = CANCEL_EVENTS.setdefault(job_id, threading.Event())
     try:
@@ -93,13 +123,14 @@ def run_separation(job_id: str, source: Path, workdir: Path):
         ffmpeg_check = subprocess.run([ffmpeg, "-version"], capture_output=True, text=True, env=runtime_env)
         if ffmpeg_check.returncode != 0:
             raise RuntimeError("เรียกใช้ FFmpeg จาก imageio-ffmpeg ไม่สำเร็จ: " + (ffmpeg_check.stderr or ffmpeg_check.stdout or "")[-1500:])
-        conv = subprocess.run(
+        conv_code, conv_log = run_cancellable_process(
+            job_id,
             [ffmpeg, "-y", "-i", str(source), "-vn", "-map_metadata", "-1",
              "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", str(converted)],
-            capture_output=True, text=True, env=runtime_env
+            env=runtime_env, cwd=str(ROOT), log_path=workdir / "ffmpeg-convert.log"
         )
-        if conv.returncode != 0 or not converted.exists() or converted.stat().st_size < 44:
-            raise RuntimeError("แปลงไฟล์ต้นฉบับเป็น WAV stereo 44.1 kHz ไม่สำเร็จ: " + (conv.stderr or conv.stdout or "")[-2500:])
+        if conv_code != 0 or not converted.exists() or converted.stat().st_size < 44:
+            raise RuntimeError("แปลงไฟล์ต้นฉบับเป็น WAV stereo 44.1 kHz ไม่สำเร็จ: " + (conv_log or "")[-2500:])
         input_audio = converted
         if cancel_event.is_set():
             raise InterruptedError("ผู้ใช้ยกเลิกงาน")
@@ -109,24 +140,10 @@ def run_separation(job_id: str, source: Path, workdir: Path):
         with LOCK: JOBS[job_id].update(device=device, progress=f"กำลังแยก 4 Stem ด้วย Demucs HTDemucs ({device.upper()}) — อาจใช้เวลาหลายนาที")
         cmd = [sys.executable, "-m", "demucs", "-n", "htdemucs", "--device", device, "--out", str(workdir / "separated"), str(input_audio)]
         log_path = workdir / "demucs.log"
-        with log_path.open("w", encoding="utf-8", errors="replace") as log:
-            proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, text=True, cwd=str(ROOT), env=runtime_env)
-            with LOCK: JOB_PROCESSES[job_id] = proc
-            while proc.poll() is None:
-                if cancel_event.wait(0.25):
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait()
-                    raise InterruptedError("ผู้ใช้ยกเลิกงาน")
-            return_code = proc.returncode
-        with LOCK: JOB_PROCESSES.pop(job_id, None)
-        if cancel_event.is_set():
-            raise InterruptedError("ผู้ใช้ยกเลิกงาน")
+        return_code, log_text = run_cancellable_process(
+            job_id, cmd, env=runtime_env, cwd=str(ROOT), log_path=log_path
+        )
         if return_code:
-            log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
             raise RuntimeError((log_text or "Demucs failed")[-5000:])
         candidates = list((workdir / "separated").glob("htdemucs/*"))
         if not candidates:
@@ -415,6 +432,46 @@ async def import_pack(file: UploadFile = File(...)):
         infos = validated_wav_infos({key: Path(path) for key, path in stems.items()})
         durations = [infos[key]["duration"] for key in stems]
         rates = [infos[key]["sampleRate"] for key in stems]
+        song_duration = min(durations)
+        sections = []
+        seen_section_ids = set()
+        previous_section_time = -1.0
+        previous_section_beat = -1
+        for index, item in enumerate(sections_in):
+            try:
+                section_time = float(item.get("startTime", 0))
+                raw_beat, raw_bar, raw_count = item.get("startBeat", -1), item.get("startBar", 1), item.get("countInBars", 0)
+                if any(isinstance(value, bool) or not isinstance(value, (int, float))
+                       or not math.isfinite(float(value)) or not float(value).is_integer()
+                       for value in (raw_beat, raw_bar, raw_count)):
+                    raise ValueError()
+                section_beat, section_bar, count_bars = int(raw_beat), int(raw_bar), int(raw_count)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise HTTPException(422, "ตำแหน่ง Beat, ห้อง หรือ Count In ของ Section Marker ไม่ถูกต้อง") from exc
+            section_id = item.get("id", f"section-{index + 1}")
+            section_label = item.get("label", f"ท่อน {index + 1}")
+            if (not isinstance(section_id, str) or not section_id.strip() or len(section_id) > 80
+                    or not isinstance(section_label, str) or not section_label.strip() or len(section_label) > 80
+                    or section_id in seen_section_ids or not math.isfinite(section_time)
+                    or not 0 <= section_time <= song_duration or section_bar < 1
+                    or count_bars not in (0, 1, 2, 4) or section_time <= previous_section_time):
+                raise HTTPException(422, "ข้อมูลชื่อ, ID, เวลา หรือ Count In ของ Section Marker ไม่ถูกต้อง")
+            if analysis_in is not None:
+                if (section_beat < 0 or section_beat >= len(beat_values)
+                        or abs(beat_values[section_beat] - section_time) > 0.12
+                        or section_bar != section_beat // meter + 1
+                        or section_beat <= previous_section_beat
+                        or (index == 0 and count_bars > 0)
+                        or (count_bars and section_beat - count_bars * meter <= previous_section_beat)):
+                    raise HTTPException(422, "Section Marker ไม่ตรงกับ Beat Grid หรือ Count In ทับท่อนก่อนหน้า")
+            elif section_beat < (-1 if index == 0 else 0) or count_bars:
+                raise HTTPException(422, "Section Marker ที่มี Count In ต้องมี Beat Grid ที่ถูกต้อง")
+            sections.append({**item, "id": section_id, "label": section_label,
+                             "startTime": section_time, "startBeat": section_beat,
+                             "startBar": section_bar, "countInBars": count_bars})
+            seen_section_ids.add(section_id)
+            previous_section_time = section_time
+            previous_section_beat = section_beat
         if max(durations) - min(durations) > 0.10:
             raise HTTPException(422, "ความยาว Stem ใน Song Pack ไม่ตรงกันเกิน 0.10 วินาที")
         if len(set(rates)) != 1:
@@ -442,6 +499,7 @@ async def import_pack(file: UploadFile = File(...)):
         mix = subprocess.run(args, capture_output=True, text=True, env=runtime_env)
         if mix.returncode or not source_mix.exists() or source_mix.stat().st_size < 44:
             raise HTTPException(422, "สร้างไฟล์รวมสำหรับวิเคราะห์เพลงจาก Pack ไม่สำเร็จ")
+        manifest["sections"] = sections
         with LOCK:
             JOBS[job_id].update(state="done", progress="เปิด Song Pack สำเร็จ · พร้อมแก้ไขและส่งออกใหม่",
                                 source=str(source_mix), stems=stems, infos=infos, device="pack",
