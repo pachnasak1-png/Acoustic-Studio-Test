@@ -16,6 +16,7 @@ JOB_PROCESSES: dict[str, subprocess.Popen] = {}
 LOCK = threading.Lock()
 JOB_RETENTION_SECONDS = 24 * 60 * 60
 MIN_FREE_DISK_BYTES = 1024 * 1024 * 1024
+APP_BUILD_ID = "StageMix-PC-V3-20261218-BPM-OFFLINE-2"
 app = FastAPI(title="StageMix AI Studio PC")
 app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets") if (ROOT / "assets").exists() else None
 app.mount("/vendor", StaticFiles(directory=str(ROOT / "vendor")), name="vendor") if (ROOT / "vendor").exists() else None
@@ -184,7 +185,7 @@ def home():
 
 @app.get("/api/ping")
 def ping():
-    return {"ok": True, "service": "StageMix AI Studio"}
+    return {"ok": True, "service": "StageMix AI Studio", "build": APP_BUILD_ID}
 
 
 @app.get("/api/health")
