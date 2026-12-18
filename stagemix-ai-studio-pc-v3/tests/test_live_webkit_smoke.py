@@ -1,4 +1,6 @@
 import json
+import math
+import struct
 import tempfile
 import threading
 import wave
@@ -163,9 +165,13 @@ def main() -> None:
                     out.setnchannels(2)
                     out.setsampwidth(2)
                     out.setframerate(RATE)
-                    silence = b"\x00\x00\x00\x00" * RATE
+                    tone = bytearray()
+                    for sample_index in range(RATE):
+                        sample = int(7000 * math.sin(2 * math.pi * 440 * sample_index / RATE))
+                        tone.extend(struct.pack("<hh", sample, sample))
+                    tone_bytes = bytes(tone)
                     for _ in range(12):
-                        out.writeframesraw(silence)
+                        out.writeframesraw(tone_bytes)
                 pc_wav_bytes = pc_wav_path.read_bytes()
                 pc_page.route(
                     "**/api/jobs/null/stem/*",
@@ -192,6 +198,10 @@ def main() -> None:
                 )
                 pc_page.wait_for_function(
                     "() => document.querySelector('#transportStatus').textContent.includes('กำลังเล่น 4 Stem พร้อมกัน')",
+                    timeout=10000,
+                )
+                pc_page.wait_for_function(
+                    "() => pitchNodes.vocals && pitchNodes.vocals.metrics && pitchNodes.vocals.metrics.outputRms > 0.01",
                     timeout=10000,
                 )
                 pc_page.locator("#playBpm").fill("132")
