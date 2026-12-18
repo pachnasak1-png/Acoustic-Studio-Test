@@ -65,7 +65,7 @@ require('className="timeline-waveform"', "each stem has a waveform display")
 require("a.currentTime=start", "PC seeks all four stems to the selected Song Start")
 require('async function speakStartCue(token)', "PC can speak START before Count-in")
 require('await speakStartCue(token)', "spoken START is awaited before Count-in")
-require('"songStartSeconds":song_start_seconds', "Song Pack preserves the selected Song Start")
+assert '"songStartSeconds":song_start_seconds' in pc_api, "Song Pack preserves the selected Song Start"
 assert 'get_waveform(job_id: str, stem: str)' in pc_api, "PC exposes actual stem waveform peak data"
 live_source = live_html.read_text(encoding="utf-8")
 assert "targetOffset=offset<=0?Math.max(0,Number(manifest&&manifest.songStartSeconds)||0):offset" in live_source, "iPad Live starts all stems at exported Song Start"
