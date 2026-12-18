@@ -25,7 +25,7 @@ def cleanup_old_jobs():
     cutoff = time.time() - JOB_RETENTION_SECONDS
     with LOCK:
         active_ids = {job_id for job_id, job in JOBS.items()
-                      if job.get("state") in {"uploading", "queued", "running"}}
+                      if job.get("state") in {"uploading", "queued", "running", "cancelling"}}
     for folder in WORK.iterdir():
         if not folder.is_dir() or not re.fullmatch(r"[0-9a-f]{12}", folder.name):
             continue
@@ -62,6 +62,17 @@ def wav_info(p: Path):
     with wave.open(str(p), "rb") as w:
         return {"duration": round(w.getnframes()/w.getframerate(), 6), "sampleRate": w.getframerate(),
                 "channels": w.getnchannels(), "frames": w.getnframes()}
+
+def validated_wav_infos(paths: dict[str, Path]) -> dict[str, dict[str, Any]]:
+    try:
+        infos = {key: wav_info(path) for key, path in paths.items()}
+    except (wave.Error, EOFError, OSError, ZeroDivisionError) as exc:
+        raise HTTPException(400, "ไฟล์ Stem ต้องเป็น WAV ที่อ่านได้และมีข้อมูลเสียงครบถ้วน") from exc
+    if any(info["frames"] <= 0 or info["sampleRate"] <= 0 or info["channels"] <= 0
+           for info in infos.values()):
+        raise HTTPException(400, "ไฟล์ Stem มีข้อมูล WAV ไม่สมบูรณ์หรือไม่มีเสียง")
+    return infos
+
 
 def run_separation(job_id: str, source: Path, workdir: Path):
     cancel_event = CANCEL_EVENTS.setdefault(job_id, threading.Event())
@@ -216,7 +227,7 @@ async def import_moises(vocals: UploadFile = File(...), drums: UploadFile = File
     job_id = uuid.uuid4().hex[:12]
     folder = WORK / job_id
     with LOCK:
-        if any(job.get("state") in {"uploading", "queued", "running"} for job in JOBS.values()):
+        if any(job.get("state") in {"uploading", "queued", "running", "cancelling"} for job in JOBS.values()):
             raise HTTPException(409, "มีงานประมวลผลกำลังทำงานอยู่ กรุณารอให้งานปัจจุบันเสร็จก่อน")
         JOBS[job_id] = {"state":"uploading", "progress":"กำลังรับไฟล์ Stem จากแหล่งภายนอก",
                         "folder":str(folder), "filename":"External stems", "source":""}
@@ -238,12 +249,7 @@ async def import_moises(vocals: UploadFile = File(...), drums: UploadFile = File
                     out.write(chunk)
             if size < 44: raise HTTPException(400, f"ไฟล์ {key} ว่างหรือไม่ใช่ WAV ที่สมบูรณ์")
             originals[key] = target
-        try:
-            original_infos = {key:wav_info(path) for key,path in originals.items()}
-        except (wave.Error, EOFError, OSError, ZeroDivisionError) as exc:
-            raise HTTPException(400, "ไฟล์ Stem ต้องเป็น WAV ที่อ่านได้และมีข้อมูลเสียงครบถ้วน") from exc
-        if any(info["frames"] <= 0 or info["sampleRate"] <= 0 or info["channels"] <= 0 for info in original_infos.values()):
-            raise HTTPException(400, "ไฟล์ Stem มีข้อมูล WAV ไม่สมบูรณ์หรือไม่มีเสียง")
+        original_infos = validated_wav_infos(originals)
         durations = [info["duration"] for info in original_infos.values()]
         if max(durations) - min(durations) > 0.10:
             raise HTTPException(422, "ความยาว Stem ต่างกันเกิน 0.10 วินาที กรุณาส่งออกใหม่ให้ทุกแทร็กเริ่มและจบตรงกัน")
