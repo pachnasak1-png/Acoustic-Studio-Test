@@ -191,11 +191,11 @@ function fireMasterClick(when,beat,volume){
 function cancelMasterClicks(){masterCueNodes.forEach(n=>{try{n.stop()}catch{}});masterCueNodes=[]}
 function cancelFutureMasterClicks(){if(!previewContext)return;const cutoff=previewContext.currentTime+.012;masterCueNodes.slice().forEach(n=>{if(Number(n._stageMixWhen)>cutoff){try{n.stop()}catch{}}})}
 function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTimer=null}if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}
-function scheduleMasterClick(){
+function scheduleMasterClick(firstBeatIndex=null){
  cancelFutureMasterClicks();if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}if(!$("clickOn").checked||!masterPlaying)return;
  const beatTimes=analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:null;
  const rate=masterRate(),period=60/getBaseBpm();
- const currentSongTime=Math.max(songStartSeconds,getMasterAudio()[0]?.currentTime||0);nextBeatIndex=beatTimes?Math.max(0,beatTimes.findIndex(t=>t>=currentSongTime-.06)):Math.max(0,Math.ceil((currentSongTime-songStartSeconds-.06)/period));if(beatTimes&&nextBeatIndex===0&&beatTimes.every(t=>t<currentSongTime-.02))nextBeatIndex=beatTimes.length;
+ const currentSongTime=Math.max(songStartSeconds,getMasterAudio()[0]?.currentTime||0),detectedNext=beatTimes?Math.max(0,beatTimes.findIndex(t=>t>=currentSongTime-.06)):Math.max(0,Math.ceil((currentSongTime-songStartSeconds-.06)/period));nextBeatIndex=Number.isInteger(firstBeatIndex)?Math.max(firstBeatIndex,detectedNext):detectedNext;if(beatTimes&&nextBeatIndex===0&&beatTimes.every(t=>t<currentSongTime-.02))nextBeatIndex=beatTimes.length;
  masterClickTimer=setInterval(()=>{
   if(!masterPlaying||!previewContext)return;
   const nowSong=getMasterAudio()[0]?.currentTime||0,lookAhead=.30*rate;
@@ -221,8 +221,13 @@ async function masterPlay(){
    for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(cueStart+i*period,i%meter,vol)}
    const countInEnd=cueStart+total*period,countInWait=Math.max(0,(countInEnd-previewContext.currentTime)*1000);await new Promise(resolve=>setTimeout(resolve,countInWait));if(token!==masterTestToken)return;masterCounting=false;
   }
-  await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);startMasterSectionMonitor();updateMasterUI();
- }catch(e){masterPlaying=false;masterCounting=false;$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
+  const firstBeatIndex=$("clickOn").checked&&analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes.findIndex(t=>Math.abs(Number(t)-start)<=.06):-1;
+  const playPromises=list.map(a=>a.play());masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;
+  scheduleMasterClick(firstBeatIndex>=0?firstBeatIndex+1:null);
+  if(firstBeatIndex>=0)fireMasterClick(previewContext.currentTime+.02,firstBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);
+  await Promise.all(playPromises);if(token!==masterTestToken){list.forEach(a=>a.pause());return}
+  if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);startMasterSectionMonitor();updateMasterUI();
+ }catch(e){masterPlaying=false;masterCounting=false;cancelMasterClicks();stopMasterClock();$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
 }
 function masterPause(){masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
 function masterStop(){masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=songStartSeconds}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value=String(Math.round(songStartSeconds*1000));$("transportTime").textContent=fmtTime(songStartSeconds);$("transportStatus").textContent="หยุดแล้ว"}
