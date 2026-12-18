@@ -613,6 +613,34 @@ def main() -> None:
                     analysis = null;
                 }""")
 
+                # Selecting a detected half-time alternative must update the source BPM,
+                # playback BPM and Beat Grid together before exporting to iPad.
+                pc_page.evaluate("""() => {
+                    analysis = {
+                        duration: 20, bpm: 156.6, meter: 4, firstBeatTime: .2, downbeatOffset: .2,
+                        beatTimes: Array.from({length: 52}, (_, i) => .2 + i * 60 / 156.6),
+                        tempoHalfCandidateBpm: 78.3
+                    };
+                    sections = [];
+                    $("baseBpm").value = "156.6";
+                    $("playBpm").value = "156.6";
+                    updateTempoCandidateButton();
+                }""")
+                assert "78.30" in pc_page.locator("#useTempoCandidate").inner_text()
+                pc_page.locator("#useTempoCandidate").click()
+                candidate_tempo = pc_page.evaluate("""() => ({
+                    base: Number($("baseBpm").value),
+                    play: Number($("playBpm").value),
+                    analysis: analysis.bpm,
+                    beatInterval: analysis.beatTimes[1] - analysis.beatTimes[0],
+                    playbackRate: $("preview_vocals").playbackRate
+                })""")
+                assert abs(candidate_tempo["base"] - 78.3) < .01, candidate_tempo
+                assert abs(candidate_tempo["play"] - 78.3) < .01, candidate_tempo
+                assert abs(candidate_tempo["analysis"] - 78.3) < .01, candidate_tempo
+                assert abs(candidate_tempo["beatInterval"] - 60 / 78.3) < .001, candidate_tempo
+                assert abs(candidate_tempo["playbackRate"] - 1) < .01, candidate_tempo
+
                 # Correcting the detected source BPM must not invert the playback-rate
                 # relationship. If playback was following the old base, it follows the
                 # corrected base; an independently selected playback tempo is preserved.
