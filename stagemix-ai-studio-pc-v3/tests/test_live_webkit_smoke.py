@@ -793,6 +793,9 @@ def main() -> None:
                     "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
                     timeout=15000,
                 )
+                # Let the section scheduler observe the new seek position before
+                # starting the slow-tempo clock measurement.
+                page.wait_for_timeout(1000)
                 slower_measurement = page.evaluate("""async () => {
                     const audio = window.__liveAudioElements[0], before = audio.currentTime, wallStart = performance.now();
                     await new Promise(resolve => setTimeout(resolve, 1000));
