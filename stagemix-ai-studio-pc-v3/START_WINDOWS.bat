@@ -131,6 +131,7 @@ exit /b 0
 echo.
 echo Port 8765 is already in use by another program, but it is not responding as StageMix.
 echo StageMix did not start a second server. Close the other program or wait for StageMix to finish starting, then retry.
+if defined STAGEMIX_TEST_NO_BROWSER exit /b 1
 pause
 exit /b 1
 
