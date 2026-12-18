@@ -693,9 +693,12 @@ def main() -> None:
                 )
                 faster_measurement = page.evaluate("""async () => {
                     const audios = window.__liveAudioElements, before = audios.map(a => a.currentTime);
+                    const wallStart = performance.now();
                     await new Promise(resolve => setTimeout(resolve, 1000));
+                    const wallElapsed = (performance.now() - wallStart) / 1000;
                     const elapsed = audios.map((a, i) => a.currentTime - before[i]);
                     const rates = audios.map(a => a.playbackRate), paused = audios.map(a => a.paused);
+                    const pitchPreservation = audios.map(a => ({preservesPitch: a.preservesPitch, webkitPreservesPitch: a.webkitPreservesPitch}));
                     const output = window.__liveMasterOutput, context = output.context;
                     const analyser = context.createAnalyser(); analyser.fftSize = 32768;
                     output.connect(analyser); analyser.connect(context.destination);
@@ -705,10 +708,10 @@ def main() -> None:
                     let peak = -Infinity, index = 0;
                     for (let i = 1; i < bins.length; i++) if (bins[i] > peak) { peak = bins[i]; index = i; }
                     analyser.disconnect();
-                    return {elapsed, rates, paused, frequency: index * context.sampleRate / analyser.fftSize, peakDb: peak};
+                    return {elapsed, wallElapsed, ratios: elapsed.map(value => value / wallElapsed), rates, paused, pitchPreservation, keyShift: document.querySelector("#liveKeyShift").textContent, frequency: index * context.sampleRate / analyser.fftSize, peakDb: peak};
                 }""")
                 print("LIVE +10 BPM MEASUREMENT:", faster_measurement)
-                assert all(1.03 <= value <= 1.17 for value in faster_measurement["elapsed"]), faster_measurement
+                assert all(1.03 <= value <= 1.17 for value in faster_measurement["ratios"]), faster_measurement
                 assert all(abs(value - 1.1) < 0.01 for value in faster_measurement["rates"]), faster_measurement
                 assert not any(faster_measurement["paused"]), faster_measurement
                 assert abs(faster_measurement["frequency"] - 440) / 440 < 0.04, faster_measurement
