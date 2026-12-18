@@ -283,7 +283,7 @@ def main() -> None:
                         sample = int(7000 * math.sin(2 * math.pi * 440 * sample_index / RATE))
                         tone.extend(struct.pack("<hh", sample, sample))
                     tone_bytes = bytes(tone)
-                    for _ in range(12):
+                    for _ in range(60):
                         out.writeframesraw(tone_bytes)
                 pc_wav_bytes = pc_wav_path.read_bytes()
                 def fulfill_pc_audio(route):
@@ -319,7 +319,7 @@ def main() -> None:
                     ready = true;
                     const infos = Object.fromEntries(
                         ["vocals", "drums", "bass", "other"].map(id => [
-                            id, {duration: 12, channels: 2, sampleRate: 44100}
+                            id, {duration: 60, channels: 2, sampleRate: 44100}
                         ])
                     );
                     renderStems({infos});
@@ -327,7 +327,7 @@ def main() -> None:
                 }""")
                 pc_page.wait_for_function(
                     "() => [...document.querySelectorAll('#stems audio')].length === 4 "
-                    "&& [...document.querySelectorAll('#stems audio')].every(a => a.readyState >= 1 && a.duration === 12)",
+                    "&& [...document.querySelectorAll('#stems audio')].every(a => a.readyState >= 1 && a.duration === 60)",
                     timeout=15000,
                 )
                 pc_page.locator("#masterPlay").click()
@@ -668,6 +668,53 @@ def main() -> None:
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__pcHalfTimeOriginalFire; }")
 
+                # 12-second real-audio soak: keep all four stems playing while the
+                # production oscillator Click scheduler runs at the corrected 78 BPM.
+                # Capture actual Web Audio oscillator start times and compare them to
+                # the source Beat Grid, then verify nodes are released on pause.
+                pc_page.evaluate("""() => {
+                    window.__pcActualClickEvents = [];
+                    window.__pcOriginalOscillatorStartForSoak = OscillatorNode.prototype.start;
+                    OscillatorNode.prototype.start = function(when) {
+                        if (window.__pcCaptureActualClick) {
+                            window.__pcActualClickEvents.push({
+                                when, contextNow: previewContext.currentTime,
+                                audioNow: getMasterAudio()[0].currentTime,
+                                beatIndex: nextBeatIndex
+                            });
+                        }
+                        return window.__pcOriginalOscillatorStartForSoak.call(this, when);
+                    };
+                    window.__pcCaptureActualClick = true;
+                    $("clickOn").checked = true;
+                    $("countOn").checked = false;
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_timeout(12000)
+                pc_soak = pc_page.evaluate("""() => ({
+                    playing: masterPlaying,
+                    paused: getMasterAudio().map(a => a.paused),
+                    times: window.__pcActualClickEvents.map(x => x.when),
+                    events: window.__pcActualClickEvents,
+                    pendingNodes: masterCueNodes.length,
+                    currentTimes: getMasterAudio().map(a => a.currentTime)
+                })""")
+                assert pc_soak["playing"] and not any(pc_soak["paused"]), pc_soak
+                assert min(pc_soak["currentTimes"]) > 15, pc_soak
+                assert len(pc_soak["events"]) >= 12, pc_soak
+                soak_intervals = [b - a for a, b in zip(pc_soak["times"], pc_soak["times"][1:])]
+                assert all(abs(value - 60 / 78.0) < .07 for value in soak_intervals), soak_intervals
+                for event in pc_soak["events"]:
+                    beat_time = candidate_tempo["firstBeatTime"] + event["beatIndex"] * 60 / 78.0
+                    expected_delay = max(0, beat_time - event["audioNow"])
+                    assert abs((event["when"] - event["contextNow"]) - expected_delay) < .07, event
+                assert pc_soak["pendingNodes"] <= 2, pc_soak
+                pc_page.locator("#masterPause").click()
+                pc_page.wait_for_function("() => masterCueNodes.length === 0", timeout=3000)
+                pc_page.evaluate("""() => {
+                    window.__pcCaptureActualClick = false;
+                    OscillatorNode.prototype.start = window.__pcOriginalOscillatorStartForSoak;
+                }""")
 
                 # Correcting the detected source BPM must not invert the playback-rate
                 # relationship. If playback was following the old base, it follows the
