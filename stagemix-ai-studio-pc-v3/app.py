@@ -330,8 +330,11 @@ async def import_pack(file: UploadFile = File(...)):
                 names = [item.filename for item in members]
                 if len(names) != len(expected) or set(names) != expected:
                     raise HTTPException(422, "โครงสร้าง Song Pack ไม่ถูกต้อง หรือมีไฟล์ที่ไม่รองรับ")
-                if sum(item.file_size for item in members) > 1500 * 1024 * 1024:
+                unpacked_total = sum(item.file_size for item in members)
+                if unpacked_total > 1500 * 1024 * 1024:
                     raise HTTPException(422, "ขนาดข้อมูลภายใน Song Pack ใหญ่เกินกำหนด (สูงสุด 1.5 GB)")
+                if shutil.disk_usage(WORK).free < MIN_FREE_DISK_BYTES + unpacked_total:
+                    raise HTTPException(507, "พื้นที่ไดรฟ์ไม่พอสำหรับแตกข้อมูล Song Pack โดยยังเหลือพื้นที่สำรอง 1 GB")
                 manifest_info = archive.getinfo("manifest.json")
                 if manifest_info.file_size > 2 * 1024 * 1024:
                     raise HTTPException(422, "ไฟล์ Manifest ใหญ่เกินกำหนด")
@@ -401,6 +404,9 @@ async def import_pack(file: UploadFile = File(...)):
             raise HTTPException(422, "ตำแหน่ง Song Start ใน Pack ไม่ถูกต้อง") from exc
         if not 0 <= song_start <= min(durations):
             raise HTTPException(422, "ตำแหน่ง Song Start ใน Pack เกินความยาว Stem")
+        pack_path.unlink(missing_ok=True)
+        if shutil.disk_usage(WORK).free < MIN_FREE_DISK_BYTES + max(info.file_size for info in members if info.filename.startswith("stems/")):
+            raise HTTPException(507, "พื้นที่ไดรฟ์ไม่พอสำหรับสร้างไฟล์รวมจาก Stem")
         import imageio_ffmpeg
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         runtime_env = os.environ.copy()
@@ -415,7 +421,6 @@ async def import_pack(file: UploadFile = File(...)):
         mix = subprocess.run(args, capture_output=True, text=True, env=runtime_env)
         if mix.returncode or not source_mix.exists() or source_mix.stat().st_size < 44:
             raise HTTPException(422, "สร้างไฟล์รวมสำหรับวิเคราะห์เพลงจาก Pack ไม่สำเร็จ")
-        pack_path.unlink(missing_ok=True)
         with LOCK:
             JOBS[job_id].update(state="done", progress="เปิด Song Pack สำเร็จ · พร้อมแก้ไขและส่งออกใหม่",
                                 source=str(source_mix), stems=stems, infos=infos, device="pack",
