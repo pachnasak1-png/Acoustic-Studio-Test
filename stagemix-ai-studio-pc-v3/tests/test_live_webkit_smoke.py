@@ -186,6 +186,7 @@ def main() -> None:
                 pc_page.locator("#keyChoose").click()
                 pc_page.locator("#pcKeyOptions button").filter(has_text="F# Major").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
+                pc_page.locator("#pcKeyClose").click()
                 pc_page.locator("#keyUp").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: G major"
                 pc_page.locator("#keyReset").click()
