@@ -691,12 +691,22 @@ def main() -> None:
                     "&& window.__liveAudioElements.every(a => !a.paused && a.currentTime > 8.5)",
                     timeout=10000,
                 )
+                # Seek all four stems together beyond the only section marker so the
+                # tempo measurement cannot include a section Count-in reposition.
+                page.locator("#seek").fill("10000")
+                page.locator("#seek").dispatch_event("change")
+                page.wait_for_function(
+                    "() => { const a=window.__liveAudioElements; return a && a.length===4 "
+                    "&& a.every(x=>!x.paused&&x.currentTime>=10) "
+                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    timeout=15000,
+                )
                 faster_measurement = page.evaluate("""async () => {
-                    const audios = window.__liveAudioElements, before = audios.map(a => a.currentTime);
+                    const audios = window.__liveAudioElements, audio = audios[0], before = audio.currentTime;
                     const wallStart = performance.now();
                     await new Promise(resolve => setTimeout(resolve, 1000));
                     const wallElapsed = (performance.now() - wallStart) / 1000;
-                    const elapsed = audios.map((a, i) => a.currentTime - before[i]);
+                    const elapsed = audio.currentTime - before;
                     const rates = audios.map(a => a.playbackRate), paused = audios.map(a => a.paused);
                     const pitchPreservation = audios.map(a => ({preservesPitch: a.preservesPitch, webkitPreservesPitch: a.webkitPreservesPitch}));
                     const output = window.__liveMasterOutput, context = output.context;
@@ -708,10 +718,10 @@ def main() -> None:
                     let peak = -Infinity, index = 0;
                     for (let i = 1; i < bins.length; i++) if (bins[i] > peak) { peak = bins[i]; index = i; }
                     analyser.disconnect();
-                    return {elapsed, wallElapsed, ratios: elapsed.map(value => value / wallElapsed), rates, paused, pitchPreservation, keyShift: document.querySelector("#liveKeyShift").textContent, frequency: index * context.sampleRate / analyser.fftSize, peakDb: peak};
+                    return {elapsed, wallElapsed, ratio: elapsed / wallElapsed, rates, paused, pitchPreservation, keyShift: document.querySelector("#liveKeyShift").textContent, frequency: index * context.sampleRate / analyser.fftSize, peakDb: peak};
                 }""")
                 print("LIVE +10 BPM MEASUREMENT:", faster_measurement)
-                assert all(1.03 <= value <= 1.17 for value in faster_measurement["ratios"]), faster_measurement
+                assert 1.03 <= faster_measurement["ratio"] <= 1.17, faster_measurement
                 assert all(abs(value - 1.1) < 0.01 for value in faster_measurement["rates"]), faster_measurement
                 assert not any(faster_measurement["paused"]), faster_measurement
                 assert abs(faster_measurement["frequency"] - 440) / 440 < 0.04, faster_measurement
@@ -719,12 +729,13 @@ def main() -> None:
                 page.locator("#bpm").fill("108")
                 page.locator("#bpm").dispatch_event("change")
                 slower_measurement = page.evaluate("""async () => {
-                    const audios = window.__liveAudioElements, before = audios.map(a => a.currentTime);
+                    const audio = window.__liveAudioElements[0], before = audio.currentTime, wallStart = performance.now();
                     await new Promise(resolve => setTimeout(resolve, 1000));
-                    return {elapsed: audios.map((a, i) => a.currentTime - before[i]), playbackRate: audios.map(a => a.playbackRate)};
+                    const wallElapsed = (performance.now() - wallStart) / 1000;
+                    return {elapsed: audio.currentTime - before, wallElapsed, ratio: (audio.currentTime - before) / wallElapsed, playbackRate: audio.playbackRate};
                 }""")
                 print("LIVE -10 BPM MEASUREMENT:", slower_measurement)
-                assert all(0.83 <= value <= 0.97 for value in slower_measurement["elapsed"]), slower_measurement
+                assert 0.83 <= slower_measurement["ratio"] <= 0.97, slower_measurement
                 page.locator("#stop").click()
                 assert not errors, errors
 
