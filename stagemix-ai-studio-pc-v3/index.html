@@ -427,13 +427,16 @@ $("applyBpm").onclick=()=>{
  const previousBaseBpm=Number(analysis.bpm),playTempoFollowsBase=Math.abs(getMasterBpm()-previousBaseBpm)<.05;
  if(!Number.isFinite(bpm)||bpm<40||bpm>240||!Number.isFinite(dur)||dur<=0){$("analysisSummary").textContent="BPM ต้องอยู่ระหว่าง 40–240";return}
  const originalBeats=analysis.beatTimes.map(Number),halfTimeCorrection=originalBeats.length>1&&Math.abs(bpm-previousBaseBpm/2)<.5,doubleTimeCorrection=originalBeats.length>1&&Math.abs(bpm-previousBaseBpm*2)<1;
- let beats=[];
- if(halfTimeCorrection)beats=originalBeats.filter((_,i)=>i%2===0&&Number.isFinite(originalBeats[i])&&originalBeats[i]<dur);
+ let beats=[],gridOffset=offset;
+ if(halfTimeCorrection&&Number.isFinite(Number(analysis.tempoHalfCandidateOffset))){
+  gridOffset=Number(analysis.tempoHalfCandidateOffset);
+  const period=60/bpm;for(let i=0,t=gridOffset;t<dur&&i<100000;i++,t=gridOffset+i*period)beats.push(Number(t.toFixed(4)));
+ }else if(halfTimeCorrection)beats=originalBeats.filter((_,i)=>i%2===0&&Number.isFinite(originalBeats[i])&&originalBeats[i]<dur);
  else if(doubleTimeCorrection){for(let i=0;i<originalBeats.length-1;i++){beats.push(originalBeats[i],Number(((originalBeats[i]+originalBeats[i+1])/2).toFixed(4)))}beats.push(originalBeats[originalBeats.length-1]);beats=beats.filter(t=>Number.isFinite(t)&&t<dur)}
  else{const period=60/bpm;for(let t=offset,i=0;t<dur&&i<100000;i++,t=offset+i*period)beats.push(Number(t.toFixed(4)))}
  if(beats.length<8){$("analysisSummary").textContent="BPM นี้สร้าง Beat Grid ได้ไม่เพียงพอ";return}
- sections.forEach(m=>{const oldBeat=Number(m.startBeat);let nextBeat;if(halfTimeCorrection&&Number.isInteger(oldBeat))nextBeat=Math.round(oldBeat/2);else if(doubleTimeCorrection&&Number.isInteger(oldBeat))nextBeat=oldBeat*2;else{const oldTime=Number(m.startTime)||offset;nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[best]-oldTime)?i:best,0)}m.startBeat=Math.max(0,Math.min(beats.length-1,nextBeat));m.startBar=Math.floor(m.startBeat/meter)+1;m.startTime=beats[m.startBeat]});
- analysis.beatTimes=beats;analysis.bpm=Number(bpm.toFixed(2));analysis.firstBeatTime=offset;analysis.downbeatOffset=offset;analysis.tempoConfidence=0;analysis.tempoHalfCandidateBpm=null;analysis.tempoDoubleCandidateBpm=null;updateTempoCandidateButton();
+ sections.forEach(m=>{const oldBeat=Number(m.startBeat),oldTime=Number(m.startTime)||originalBeats[oldBeat]||offset;let nextBeat;if(halfTimeCorrection&&Number.isFinite(Number(analysis.tempoHalfCandidateOffset))||!Number.isInteger(oldBeat))nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[best]-oldTime)?i:best,0);else if(halfTimeCorrection)nextBeat=Math.round(oldBeat/2);else if(doubleTimeCorrection)nextBeat=oldBeat*2;else nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[best]-oldTime)?i:best,0);m.startBeat=Math.max(0,Math.min(beats.length-1,nextBeat));m.startBar=Math.floor(m.startBeat/meter)+1;m.startTime=beats[m.startBeat]});
+ analysis.beatTimes=beats;analysis.bpm=Number(bpm.toFixed(2));analysis.firstBeatTime=gridOffset;analysis.downbeatOffset=gridOffset;analysis.tempoConfidence=0;analysis.tempoHalfCandidateBpm=null;analysis.tempoHalfCandidateOffset=null;analysis.tempoDoubleCandidateBpm=null;updateTempoCandidateButton();
  sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((m,i)=>m.endTime=i+1<sections.length?sections[i+1].startTime:dur);
  $("baseBpm").value=String(bpm);$("correctBpm").value=String(bpm);if(playTempoFollowsBase)$("playBpm").value=String(bpm);
  updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick();$("studioTempo").textContent=getMasterBpm()+" BPM";
