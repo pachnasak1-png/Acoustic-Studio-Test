@@ -150,6 +150,19 @@ def main() -> None:
                         }
                     });
                 }""")
+                # Capture the Live master output node when its AudioContext is created.
+                # Module-scoped variables are intentionally not exposed on window.
+                page.evaluate("""() => {
+                    window.__liveMasterOutput = null;
+                    window.__originalAudioNodeConnect = AudioNode.prototype.connect;
+                    AudioNode.prototype.connect = function(destination, ...args) {
+                        if (this.constructor.name === "GainNode" &&
+                            destination && destination.constructor.name === "DynamicsCompressorNode") {
+                            window.__liveMasterOutput = this;
+                        }
+                        return window.__originalAudioNodeConnect.call(this, destination, ...args);
+                    };
+                }""")
                 page.locator("#setlist .song button").filter(has_text="เล่น").click()
                 page.wait_for_function(
                     "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
@@ -557,19 +570,6 @@ def main() -> None:
                 page.locator("#bpmDown").click()
                 assert bpm.input_value() == "120"
 
-                # Capture the Live master output node when its AudioContext is created.
-                # Module-scoped variables are intentionally not exposed on window.
-                page.evaluate("""() => {
-                    window.__liveMasterOutput = null;
-                    window.__originalAudioNodeConnect = AudioNode.prototype.connect;
-                    AudioNode.prototype.connect = function(destination, ...args) {
-                        if (this.constructor.name === "GainNode" &&
-                            destination && destination.constructor.name === "DynamicsCompressorNode") {
-                            window.__liveMasterOutput = this;
-                        }
-                        return window.__originalAudioNodeConnect.call(this, destination, ...args);
-                    };
-                }""")
                 page.locator("#play").click()
                 page.wait_for_function(
                     "() => document.querySelector('#playStatus').textContent.includes('Count In · 1 ห้อง')",
