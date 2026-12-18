@@ -576,6 +576,43 @@ def main() -> None:
                 )
                 pc_page.locator("#masterStop").click()
 
+                # Verify the PC Click scheduler follows the actual tempo-scaled beat
+                # timeline, then re-anchors cleanly when BPM changes during playback.
+                pc_page.evaluate("""() => {
+                    analysis = {
+                        duration: 220, bpm: 120, meter: 4, firstBeatTime: 0, downbeatOffset: 0,
+                        beatTimes: Array.from({length: 440}, (_, i) => i * .5)
+                    };
+                    $("baseBpm").value = "120";
+                    $("playBpm").value = "132";
+                    $("countOn").checked = false;
+                    $("clickOn").checked = true;
+                    getMasterAudio().forEach(audio => { audio.currentTime = 2; });
+                    window.__pcClickSchedule = [];
+                    window.__pcOriginalFireForTempoTest = fireMasterClick;
+                    fireMasterClick = (when, beat) => window.__pcClickSchedule.push({when, beat});
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_function("() => window.__pcClickSchedule.length >= 4", timeout=7000)
+                faster_clicks = pc_page.evaluate("""() => window.__pcClickSchedule.map(x => x.when)""")
+                faster_click_intervals = [b - a for a, b in zip(faster_clicks, faster_clicks[1:])]
+                assert all(abs(value - 60 / 132) < .07 for value in faster_click_intervals[:3]), faster_click_intervals
+
+                pc_page.evaluate("""() => {
+                    window.__pcClickSchedule = [];
+                    $("playBpm").value = "108";
+                    commitTempoChange();
+                }""")
+                pc_page.wait_for_function("() => window.__pcClickSchedule.length >= 3", timeout=7000)
+                slower_clicks = pc_page.evaluate("""() => window.__pcClickSchedule.map(x => x.when)""")
+                slower_click_intervals = [b - a for a, b in zip(slower_clicks, slower_clicks[1:])]
+                assert all(abs(value - 60 / 108) < .08 for value in slower_click_intervals[:2]), slower_click_intervals
+                pc_page.evaluate("""() => {
+                    masterPause();
+                    fireMasterClick = window.__pcOriginalFireForTempoTest;
+                    analysis = null;
+                }""")
+
                 # Correcting the detected source BPM must not invert the playback-rate
                 # relationship. If playback was following the old base, it follows the
                 # corrected base; an independently selected playback tempo is preserved.
