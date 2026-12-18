@@ -150,6 +150,67 @@ def main() -> None:
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
                 pc_page.locator("#keyDown").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F major"
+
+                # Exercise the actual PC 4-track transport, SoundTouch tempo path,
+                # and audible Click / Count-in schedulers using short synthetic WAVs.
+                pc_wav_path = Path(td) / "pc-preview.wav"
+                with wave.open(str(pc_wav_path), "wb") as out:
+                    out.setnchannels(2)
+                    out.setsampwidth(2)
+                    out.setframerate(RATE)
+                    silence = b"\\x00\\x00\\x00\\x00" * RATE
+                    for _ in range(12):
+                        out.writeframesraw(silence)
+                pc_wav_bytes = pc_wav_path.read_bytes()
+                pc_page.route(
+                    "**/api/jobs/null/stem/*",
+                    lambda route: route.fulfill(status=200, content_type="audio/wav", body=pc_wav_bytes),
+                )
+                pc_page.evaluate("""() => {
+                    ready = true;
+                    const infos = Object.fromEntries(
+                        ["vocals", "drums", "bass", "other"].map(id => [
+                            id, {duration: 12, channels: 2, sampleRate: 44100}
+                        ])
+                    );
+                    renderStems({infos});
+                }""")
+                pc_page.wait_for_function(
+                    "() => [...document.querySelectorAll('#stems audio')].length === 4 "
+                    "&& [...document.querySelectorAll('#stems audio')].every(a => a.readyState >= 1 && a.duration === 12)",
+                    timeout=15000,
+                )
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('Count-in 2 ห้อง')",
+                    timeout=10000,
+                )
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('กำลังเล่น 4 Stem พร้อมกัน')",
+                    timeout=10000,
+                )
+                pc_page.locator("#playBpm").fill("132")
+                pc_page.locator("#playBpm").dispatch_event("change")
+                tempo_state = pc_page.evaluate("""() => ({
+                    sourceRate: document.querySelector('#preview_vocals').playbackRate,
+                    workletRate: pitchNodes.vocals.playbackRate.value,
+                    status: document.querySelector('#studioTempo').textContent
+                })""")
+                assert abs(tempo_state["sourceRate"] - 1.1) < 0.01, tempo_state
+                assert abs(tempo_state["workletRate"] - 1.1) < 0.01, tempo_state
+                assert tempo_state["status"] == "132 BPM", tempo_state
+                pc_page.locator("#masterPause").click()
+                pc_page.locator("#testClick").click()
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('ทดสอบเสร็จแล้ว')",
+                    timeout=10000,
+                )
+                pc_page.locator("#testCountIn").click()
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('ทดสอบเสร็จแล้ว')",
+                    timeout=10000,
+                )
+                pc_page.locator("#masterStop").click()
                 pc_page.close()
 
                 bpm = page.locator("#bpm")
