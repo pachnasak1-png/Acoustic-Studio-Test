@@ -365,7 +365,6 @@ def main() -> None:
                 assert pc_page.locator("#playBpm").input_value() == "133"
                 pc_page.locator("#tempoDown").click()
                 assert pc_page.locator("#playBpm").input_value() == "132"
-                pc_page.locator("#masterPause").click()
                 pc_page.locator("#testClick").click()
                 pc_page.wait_for_function(
                     "() => document.querySelector('#transportStatus').textContent.includes('ทดสอบเสร็จแล้ว')",
