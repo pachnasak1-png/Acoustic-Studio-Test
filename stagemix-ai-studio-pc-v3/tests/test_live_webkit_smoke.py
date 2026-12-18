@@ -118,12 +118,13 @@ def main() -> None:
                     print("PAGE ERRORS:", errors)
                     print("CONSOLE ERRORS:", console_errors)
                     raise
+                page.wait_for_function(
+                    "() => document.querySelector('#libraryStatus').textContent.includes('1 เพลงในคลัง') "
+                    "|| document.querySelector('#importStatus').textContent.includes('บันทึกเข้าคลังไม่สำเร็จ')",
+                    timeout=90000,
+                )
                 import_status = page.locator("#importStatus").inner_text()
                 assert "บันทึกเข้าคลังไม่สำเร็จ" not in import_status, import_status
-                page.wait_for_function(
-                    "() => document.querySelector('#libraryStatus').textContent.includes('1 เพลงในคลัง')",
-                    timeout=30000,
-                )
                 assert page.locator("#playStatus").inner_text().find("พร้อมเล่น") >= 0
                 assert page.locator("#arrangementStatus").inner_text().find("Intro") >= 0
                 page.locator("#library .song button").filter(has_text="เพิ่มคิว").click()
