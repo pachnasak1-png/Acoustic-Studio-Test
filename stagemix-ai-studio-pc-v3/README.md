@@ -12,6 +12,8 @@ Windows-local PC application for real 4-stem AI separation and Song Pack export 
 - Protects disk space: one separation job at a time, a 500 MB upload limit, a 1 GB free-space check before upload, and automatic cleanup of job folders older than 24 hours. Recent jobs and exported packs are retained for up to one day; copy finished Song Packs elsewhere before that period expires.
 - The PC can audition Click, initial Count-in and section Count-ins while checking the mix. These cues are not baked into the four audio stems; the iPad Live player generates them during live playback from the exported BPM, beat grid, meter and section markers.
 
+- The launcher reuses only a running server that reports the exact PC build ID included in this package. If an older StageMix version is still running on port 8765, close its terminal window and run this launcher again; it will not silently open the stale app or start a duplicate server.
+
 ## Windows setup
 1. Extract this folder to a writable location.
 2. Double-click `START_WINDOWS.bat`.
