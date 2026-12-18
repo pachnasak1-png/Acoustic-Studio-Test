@@ -135,6 +135,11 @@ def main() -> None:
 
                 # Exercise PC's popup and inline title-key label in the same WebKit run.
                 pc_page = browser.new_page()
+                pc_vendor = repo_root / "stagemix-ai-studio-pc-v3" / "vendor" / "soundtouch"
+                pc_page.route(
+                    "**/vendor/soundtouch/*",
+                    lambda route: route.fulfill(path=str(pc_vendor / route.request.url.rsplit("/", 1)[-1])),
+                )
                 pc_page.on("pageerror", lambda error: errors.append(str(error)))
                 pc_response = pc_page.goto(
                     f"http://127.0.0.1:{server.server_port}/stagemix-ai-studio-pc-v3/",
