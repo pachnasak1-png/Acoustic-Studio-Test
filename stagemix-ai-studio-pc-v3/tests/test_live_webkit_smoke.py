@@ -730,13 +730,10 @@ def main() -> None:
 
                 page.evaluate("""() => {
                     window.__liveContinuousClickTimes = [];
-                    const original = scheduleClickBeat;
-                    scheduleClickBeat = (when, beatIndex, level, meter) => {
-                        if (playing && !countingIn) {
-                            window.__liveContinuousClickTimes.push(when);
-                            return null;
-                        }
-                        return original(when, beatIndex, level, meter);
+                    window.__liveOriginalOscillatorStart = OscillatorNode.prototype.start;
+                    OscillatorNode.prototype.start = function(when) {
+                        window.__liveContinuousClickTimes.push(Number.isFinite(when) ? when : this.context.currentTime);
+                        return window.__liveOriginalOscillatorStart.call(this, when);
                     };
                 }""")
                 page.locator("#play").click()
@@ -748,14 +745,15 @@ def main() -> None:
                     "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
                     timeout=10000,
                 )
-                page.wait_for_function(
-                    "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
-                    timeout=20000,
-                )
+                page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
                 page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 3", timeout=5000)
                 live_click_times = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
                 live_click_intervals = [b - a for a, b in zip(live_click_times, live_click_times[1:])]
                 assert all(abs(value - .5) < .07 for value in live_click_intervals[1:2]), live_click_intervals
+                page.wait_for_function(
+                    "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
+                    timeout=20000,
+                )
                 # Change key while all four Live tracks are connected: the selected
                 # semitone value must reach every active SoundTouch AudioParam.
                 page.evaluate("""() => {
