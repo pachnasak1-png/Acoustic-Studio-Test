@@ -112,7 +112,8 @@ def test_runtime_tempo_diagnostics_accept_native_pitch_worklet_rate():
 
 
 if __name__ == "__main__":
-    test_live_click_scheduler_skips_late_beats_and_uses_a_longer_lookahead()\n    test_live_tempo_buttons_change_exactly_one_bpm()
+    test_live_click_scheduler_skips_late_beats_and_uses_a_longer_lookahead()
+    test_live_tempo_buttons_change_exactly_one_bpm()
     test_initial_count_in_runs_after_all_stems_are_seek_ready()
     test_section_count_in_prepares_all_stems_before_count_starts()
     test_pause_and_stop_cancel_pending_section_count_in()
