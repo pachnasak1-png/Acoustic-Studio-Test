@@ -2,6 +2,7 @@ from pathlib import Path
 
 HTML = Path(__file__).resolve().parents[1] / "index.html"
 source = HTML.read_text(encoding="utf-8")
+analyzer_source = (HTML.parent / "analyzer.py").read_text(encoding="utf-8")
 
 def require(fragment, description):
     assert fragment in source, f"Missing PC timeline invariant: {description}"
@@ -11,6 +12,12 @@ require('const allowed=[0,1,2,4].filter(n=>n===0||n<=maxBars)', "supported Count
 require('allowed.reduce((best,n)=>Math.abs(n-requested)<Math.abs(best-requested)?n:best,0)', "drag snaps to nearest supported Count-in")
 require('if(pb>=0&&beats[pb]!=null)', "Count-in cue stays inside the beat grid")
 require('Math.floor((Number(m.startBeat)-previousBeat-1)/meter)', "Count-in cannot overlap preceding section")
+
+# Section Count-in defaults must be enabled for every AI-suggested section after the opening section.
+assert '"countInBars": 0 if i == 0 else 2' in analyzer_source, "AI-generated later sections default to a two-bar Count-in"
+require("m.countInBars=i===0?0:Math.min(2,maxBars)", "new or invalid later section markers default to two-bar Count-in")
+require("for(const sec of sections)", "the live transport monitor checks every section marker")
+require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
 
 # Section Count-in must rewind every stem to the exact pre-roll beat before scheduling clicks.
 require("list.forEach(a=>{a.pause();a.currentTime=pre})", "section Count-in rewinds all stems to the pre-roll beat")
