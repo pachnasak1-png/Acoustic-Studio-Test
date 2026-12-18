@@ -169,12 +169,10 @@ def main() -> None:
                 assert pc_response and pc_response.status == 200
                 # With a known source key, choosing a target key must calculate and apply
                 # the actual semitone shift, not merely change the displayed label.
-                pc_page.evaluate("""() => {
-                    $("baseKey").value = "C major";
-                    transposeSemitones = 0;
-                    updateKeyUI();
-                }""")
                 pc_page.locator("#keyChoose").click()
+                pc_page.locator("#pcKeyOptions button").filter(has_text="C Major").click()
+                assert pc_page.locator("#pcKeyDialog").evaluate("(dialog) => dialog.open")
+                assert pc_page.locator("#baseKey").input_value() == "C major"
                 pc_page.locator("#pcKeyOptions button").filter(has_text="D Major").click()
                 target_key_state = pc_page.evaluate("""() => ({
                     source: $("baseKey").value,
@@ -194,6 +192,22 @@ def main() -> None:
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
                 pc_page.locator("#keyDown").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F major"
+
+                # Beat 1 micro-adjustment must update the actual Beat Grid used by Click/Count-in.
+                pc_page.evaluate("""() => {
+                    analysis = {duration: 10, downbeatOffset: .50, firstBeatTime: .50,
+                        beatTimes: [.50, 1, 1.50, 2, 2.50, 3, 3.50, 4]};
+                    sections = [];
+                    $("beatOffset").value = "0.50";
+                }""")
+                pc_page.locator("#beatOffsetUp").click()
+                beat_offset_state = pc_page.evaluate("""() => ({
+                    value: $("beatOffset").value,
+                    firstBeat: analysis.beatTimes[0],
+                    downbeat: analysis.downbeatOffset
+                })""")
+                assert beat_offset_state == {"value": "0.51", "firstBeat": 0.51, "downbeat": 0.51}, beat_offset_state
+                pc_page.evaluate("() => { analysis = null; sections = []; }")
 
                 # Exercise the actual PC 4-track transport, SoundTouch tempo path,
                 # and audible Click / Count-in schedulers using short synthetic WAVs.
