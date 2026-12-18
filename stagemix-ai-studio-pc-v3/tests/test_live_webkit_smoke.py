@@ -340,7 +340,7 @@ def main() -> None:
                 # the UI's current selected key is intentionally independent of this fixture.
                 pitch_measurements = pc_page.evaluate("""async () => {
                     const ctx = new AudioContext();
-                    await ctx.audioWorklet.addModule('/stagemix-ai-studio-pc-v3/vendor/soundtouch/soundtouch-processor.js');
+                    await ctx.audioWorklet.addModule('/vendor/soundtouch/soundtouch-processor.js');
                     const measure = async (semitones) => {
                         const oscillator = ctx.createOscillator();
                         oscillator.type = 'sine';
@@ -355,8 +355,8 @@ def main() -> None:
                         });
                         const analyser = ctx.createAnalyser();
                         analyser.fftSize = 32768;
-                        node.pitchSemitones.setValueAtTime(semitones, ctx.currentTime);
-                        node.playbackRate.setValueAtTime(1, ctx.currentTime);
+                        node.parameters.get('pitchSemitones').setValueAtTime(semitones, ctx.currentTime);
+                        node.parameters.get('playbackRate').setValueAtTime(1, ctx.currentTime);
                         oscillator.connect(node);
                         node.connect(analyser);
                         analyser.connect(ctx.destination);
