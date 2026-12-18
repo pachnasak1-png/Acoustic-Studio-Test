@@ -78,7 +78,55 @@ def main() -> None:
             assert abs(60.0 / float(np.median(intervals)) - detected) < 0.15
             suffix = f" · alternative {float(candidate):.2f} BPM (x2)" if candidate is not None else ""
             print(f"PASS BPM {bpm} / {meter}/4 -> {detected:.2f} BPM{suffix}")
-    print(f"PASS: {len(cases)} synthetic BPM analysis cases")
+    # Adversarial groove: the audible subdivision is 180 BPM, while the
+    # accented underlying quarter-note pulse is 90 BPM. The tracker may lock
+    # to the subdivision; the analyzer must expose the half-time alternative.
+    with tempfile.TemporaryDirectory(prefix="StageMixBPMHalf_") as td:
+        source = Path(td) / "subdivision_90.wav"
+        rate = 22050
+        seconds = 24.0
+        total = int(seconds * rate)
+        audio = np.zeros(total, dtype=np.float32)
+        beat_seconds = 60.0 / 90.0
+        subdivision = beat_seconds / 2.0
+        index = 0
+        while index * subdivision < seconds:
+            at = 0.12 + index * subdivision
+            start = int(at * rate)
+            length = min(int(0.04 * rate), total - start)
+            local = np.arange(length, dtype=np.float32) / rate
+            audio[start:start + length] += 0.50 * np.sin(2 * math.pi * 6000.0 * local) * np.exp(-local * 100.0)
+            index += 1
+        # Quiet accents mark the intended 90 BPM quarter-note pulse.
+        index = 0
+        while index * beat_seconds < seconds:
+            at = 0.12 + index * beat_seconds
+            start = int(at * rate)
+            length = min(int(0.09 * rate), total - start)
+            local = np.arange(length, dtype=np.float32) / rate
+            audio[start:start + length] += 0.05 * np.sin(2 * math.pi * 100.0 * local) * np.exp(-local * 30.0)
+            index += 1
+        pcm = (np.clip(audio, -0.95, 0.95) * 32767).astype("<i2")
+        with wave.open(str(source), "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(rate)
+            out.writeframes(pcm.tobytes())
+        result = analyze_song(str(source), 4)
+        detected = float(result["bpm"])
+        tracker = float(result["tempoTrackerBpm"])
+        half_candidate = result.get("tempoHalfCandidateBpm")
+        assert tracker >= 130, {"expectedSubdivisionLock": True, "trackerBpm": tracker}
+        assert half_candidate is not None and abs(float(half_candidate) - 90.0) <= 3.0, {
+            "expectedHalfTimeCandidate": 90.0,
+            "candidate": half_candidate,
+            "trackerBpm": tracker,
+            "detectedBpm": detected,
+        }
+        assert abs(detected - tracker) < 0.01, result
+        print(f"PASS half-time ambiguity: tracker {tracker:.2f} BPM · alternative {float(half_candidate):.2f} BPM")
+
+    print(f"PASS: {len(cases)} synthetic BPM analysis cases plus half-time ambiguity")
 
 
 if __name__ == "__main__":
