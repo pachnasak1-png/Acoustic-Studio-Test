@@ -388,10 +388,10 @@ def main() -> None:
                 pc_page.locator("#playBpm").fill("132")
                 pc_page.locator("#playBpm").dispatch_event("change")
                 pc_faster = pc_page.evaluate("""async () => {
-                    const audios=[...document.querySelectorAll('#stems audio')], audio=audios[0], before=audio.currentTime, wall=performance.now();
+                    const audios=[...document.querySelectorAll('#stems audio')], audio=audios[0], before=audio.currentTime, wall=previewContext.currentTime;
                     const analyser=previewContext.createAnalyser();analyser.fftSize=32768;masterBus.connect(analyser);analyser.connect(previewContext.destination);
                     await new Promise(resolve=>setTimeout(resolve,1000));
-                    const wallElapsed=(performance.now()-wall)/1000, ratio=(audio.currentTime-before)/wallElapsed;
+                    const wallElapsed=previewContext.currentTime-wall, ratio=(audio.currentTime-before)/wallElapsed;
                     await new Promise(resolve=>setTimeout(resolve,1000));
                     const bins=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(bins);
                     let peak=-Infinity,index=0;for(let i=1;i<bins.length;i++)if(bins[i]>peak){peak=bins[i];index=i}
@@ -418,9 +418,9 @@ def main() -> None:
                 )
                 pc_page.wait_for_timeout(1000)
                 pc_slower = pc_page.evaluate("""async () => {
-                    const audio=document.querySelector('#preview_vocals'),before=audio.currentTime,wall=performance.now();
+                    const audio=document.querySelector('#preview_vocals'),before=audio.currentTime,wall=previewContext.currentTime;
                     await new Promise(resolve=>setTimeout(resolve,1000));
-                    const wallElapsed=(performance.now()-wall)/1000;
+                    const wallElapsed=previewContext.currentTime-wall;
                     return {ratio:(audio.currentTime-before)/wallElapsed,playbackRate:audio.playbackRate};
                 }""")
                 print("PC -10 BPM MEASUREMENT:", pc_slower)
@@ -758,9 +758,9 @@ def main() -> None:
                 )
                 faster_measurement = page.evaluate("""async () => {
                     const audios = window.__liveAudioElements, audio = audios[0], before = audio.currentTime;
-                    const wallStart = performance.now();
+                    const wallStart = window.__liveMasterOutput.context.currentTime;
                     await new Promise(resolve => setTimeout(resolve, 1000));
-                    const wallElapsed = (performance.now() - wallStart) / 1000;
+                    const wallElapsed = window.__liveMasterOutput.context.currentTime - wallStart;
                     const elapsed = audio.currentTime - before;
                     const rates = audios.map(a => a.playbackRate), paused = audios.map(a => a.paused);
                     const pitchPreservation = audios.map(a => ({preservesPitch: a.preservesPitch, webkitPreservesPitch: a.webkitPreservesPitch}));
@@ -799,9 +799,9 @@ def main() -> None:
                 # starting the slow-tempo clock measurement.
                 page.wait_for_timeout(1000)
                 slower_measurement = page.evaluate("""async () => {
-                    const audio = window.__liveAudioElements[0], before = audio.currentTime, wallStart = performance.now();
+                    const audio = window.__liveAudioElements[0], before = audio.currentTime, wallStart = window.__liveMasterOutput.context.currentTime;
                     await new Promise(resolve => setTimeout(resolve, 1000));
-                    const wallElapsed = (performance.now() - wallStart) / 1000;
+                    const wallElapsed = window.__liveMasterOutput.context.currentTime - wallStart;
                     return {before, after: audio.currentTime, elapsed: audio.currentTime - before, wallElapsed, ratio: (audio.currentTime - before) / wallElapsed, playbackRate: audio.playbackRate};
                 }""")
                 print("LIVE -10 BPM MEASUREMENT:", slower_measurement)
