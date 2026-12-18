@@ -17,6 +17,7 @@ def require_processor(fragment, description):
 require("a.playbackRate=rate", "media element receives tempo rate")
 require("soundtouchNodes[id].playbackRate.setValueAtTime(nativePitchTempo?1:rate,ctx.currentTime)", "worklet avoids double pitch compensation when native pitch preservation is supported")
 require("nativePitchTempo=('preservesPitch' in pitchProbe)", "Live detects native media pitch preservation capability")
+require("createSoundTouchNode(id,nativePitchTempo?1:(rate||1))", "Live clears stale worklet buffers on seeks in both native and SoundTouch tempo modes")
 require("audioEls[id].preservesPitch=nativePitchTempo", "Live enables native pitch preservation only when supported")
 require("mediaNodes[id].connect(soundtouchNodes[id])", "each stem routes through its SoundTouch node")
 require("soundtouchNodes[id].connect(gains[id])", "processed stem reaches its gain node")
