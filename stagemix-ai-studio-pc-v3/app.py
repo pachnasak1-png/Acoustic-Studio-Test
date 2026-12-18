@@ -16,7 +16,7 @@ JOB_PROCESSES: dict[str, subprocess.Popen] = {}
 LOCK = threading.Lock()
 JOB_RETENTION_SECONDS = 24 * 60 * 60
 MIN_FREE_DISK_BYTES = 1024 * 1024 * 1024
-APP_BUILD_ID = "StageMix-PC-V3-20261218-BPM-OFFLINE-2"
+APP_BUILD_ID = "StageMix-PC-V3-20261219-CLICK-GRID-3"
 app = FastAPI(title="StageMix AI Studio PC")
 app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets") if (ROOT / "assets").exists() else None
 app.mount("/vendor", StaticFiles(directory=str(ROOT / "vendor")), name="vendor") if (ROOT / "vendor").exists() else None
