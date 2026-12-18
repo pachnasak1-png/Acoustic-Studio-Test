@@ -5,6 +5,7 @@ import tempfile
 import wave
 import zipfile
 from pathlib import Path
+from fastapi import HTTPException
 from starlette.datastructures import UploadFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -70,7 +71,23 @@ def main():
             assert result["manifest"]["transposeSemitones"] == 2
             assert result["manifest"]["stems"]["vocals"]["gain"] == 0.8
             assert Path(imported["source"]).is_file()
-            print("PASS: StageMix Pack reopen, four WAV stems, metadata, gains and re-analysis mix")
+
+            malformed = root / "malformed.stagemix"
+            with zipfile.ZipFile(pack.path, "r") as original, zipfile.ZipFile(malformed, "w") as damaged:
+                for name in original.namelist():
+                    content = original.read(name)
+                    if name == "manifest.json":
+                        manifest = json.loads(content.decode("utf-8"))
+                        manifest["sections"] = [None]
+                        content = json.dumps(manifest).encode("utf-8")
+                    damaged.writestr(name, content)
+            with malformed.open("rb") as stream:
+                try:
+                    asyncio.run(studio.import_pack(UploadFile(filename="bad.stagemix", file=stream)))
+                    raise AssertionError("Malformed section record was accepted")
+                except HTTPException as exc:
+                    assert exc.status_code == 422, exc.status_code
+            print("PASS: StageMix Pack reopen round trip, metadata restore, and malformed Manifest rejection")
     finally:
         studio.WORK = original_work
         studio.JOBS.clear()
