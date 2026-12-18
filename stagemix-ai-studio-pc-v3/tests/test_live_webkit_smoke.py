@@ -388,15 +388,15 @@ def main() -> None:
                 pc_page.locator("#playBpm").fill("132")
                 pc_page.locator("#playBpm").dispatch_event("change")
                 pc_faster = pc_page.evaluate("""async () => {
-                    const audios=[...document.querySelectorAll('#stems audio')], audio=audios[0], before=audio.currentTime, wall=previewContext.currentTime;
+                    const audios=[...document.querySelectorAll('#stems audio')], audio=audios[0], before=audio.currentTime, beforeAll=audios.map(a=>a.currentTime), wall=previewContext.currentTime;
                     const analyser=previewContext.createAnalyser();analyser.fftSize=32768;masterBus.connect(analyser);analyser.connect(previewContext.destination);
                     await new Promise(resolve=>setTimeout(resolve,1000));
-                    const wallElapsed=previewContext.currentTime-wall, ratio=(audio.currentTime-before)/wallElapsed;
+                    const afterAll=audios.map(a=>a.currentTime), wallElapsed=previewContext.currentTime-wall, mediaElapsed=audio.currentTime-before, ratio=mediaElapsed/wallElapsed;
                     await new Promise(resolve=>setTimeout(resolve,1000));
                     const bins=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(bins);
                     let peak=-Infinity,index=0;for(let i=1;i<bins.length;i++)if(bins[i]>peak){peak=bins[i];index=i}
                     analyser.disconnect();
-                    return {ratio,playbackRates:audios.map(a=>a.playbackRate),pitchPreservation:audios.map(a=>a.preservesPitch),workletRate:pitchNodes.vocals.playbackRate.value,nativePCPitchTempo,frequency:index*previewContext.sampleRate/analyser.fftSize,peakDb:peak};
+                    return {before,after:audio.currentTime,beforeAll,afterAll,mediaElapsed,wallElapsed,ratio,playbackRates:audios.map(a=>a.playbackRate),pitchPreservation:audios.map(a=>a.preservesPitch),workletRate:pitchNodes.vocals.playbackRate.value,nativePCPitchTempo,frequency:index*previewContext.sampleRate/analyser.fftSize,peakDb:peak};
                 }""")
                 print("PC +10 BPM MEASUREMENT:", pc_faster)
                 assert 1.03 <= pc_faster["ratio"] <= 1.17, pc_faster
