@@ -66,7 +66,7 @@ def wav_info(p: Path):
 def validated_wav_infos(paths: dict[str, Path]) -> dict[str, dict[str, Any]]:
     try:
         infos = {key: wav_info(path) for key, path in paths.items()}
-    except (wave.Error, EOFError, OSError, ZeroDivisionError) as exc:
+    except (wave.Error, EOFError, OSError, ZeroDivisionError, struct.error, ValueError) as exc:
         raise HTTPException(400, "ไฟล์ Stem ต้องเป็น WAV ที่อ่านได้และมีข้อมูลเสียงครบถ้วน") from exc
     if any(info["frames"] <= 0 or info["sampleRate"] <= 0 or info["channels"] <= 0
            for info in infos.values()):
@@ -148,10 +148,12 @@ def run_separation(job_id: str, source: Path, workdir: Path):
             JOB_PROCESSES.pop(job_id, None)
             JOBS[job_id].update(state="cancelled", progress="ยกเลิกงานแล้ว · ลบไฟล์ชั่วคราวเรียบร้อย", error="")
     except Exception as e:
+        cancelled = cancel_event.is_set()
+        if cancelled:
+            shutil.rmtree(workdir, ignore_errors=True)
         with LOCK:
             JOB_PROCESSES.pop(job_id, None)
-            if cancel_event.is_set():
-                shutil.rmtree(workdir, ignore_errors=True)
+            if cancelled:
                 JOBS[job_id].update(state="cancelled", progress="ยกเลิกงานแล้ว · ลบไฟล์ชั่วคราวเรียบร้อย", error="")
             else:
                 JOBS[job_id].update(state="error", error=str(e), progress="การแยกเสียงไม่สำเร็จ")
@@ -311,7 +313,7 @@ def analyze_job(job_id: str, data: dict):
     if not j or j.get("state") != "done": raise HTTPException(400, "กรุณาแยกเสียงให้เสร็จก่อน")
     try:
         meter = int(data.get("meter", 4))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise HTTPException(400, "Meter ไม่ถูกต้อง กรุณาเลือก 3/4 หรือ 4/4")
     if meter not in (3, 4): raise HTTPException(400, "รองรับเฉพาะ 3/4 และ 4/4")
     source = Path(j["folder"]) / "source_normalized.wav"
