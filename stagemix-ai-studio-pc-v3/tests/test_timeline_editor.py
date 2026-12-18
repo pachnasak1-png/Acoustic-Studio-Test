@@ -19,6 +19,7 @@ require("m.countInBars=i===0?0:Math.min(2,maxBars)", "new or invalid later secti
 require('countInBars:i===0?0:(Number(m.countInBars)||2)', "AI section Count-in values survive loading into the editor")
 require("Math.abs(bpm-old/2)<.5", "half-time BPM correction preserves every second detected beat timestamp")
 require("Math.abs(bpm-old*2)<1", "double-time BPM correction inserts midpoint beats without discarding detected timing")
+require("analysis.tempoHalfCandidateBpm=null;analysis.tempoDoubleCandidateBpm=null;updateTempoCandidateButton()", "a used pulse candidate is cleared so it cannot be applied twice")
 require("sections.forEach(m=>{if(Number.isInteger(Number(m.startBeat)))m.startBeat=Math.round(Number(m.startBeat)/2)})", "half-time BPM correction remaps section marker beat indices")
 require("sections.forEach(m=>{if(Number.isInteger(Number(m.startBeat)))m.startBeat=Number(m.startBeat)*2})", "double-time BPM correction remaps section marker beat indices")
 require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
