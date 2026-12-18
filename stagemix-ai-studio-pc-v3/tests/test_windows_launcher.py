@@ -12,4 +12,7 @@ assert "shutil.disk_usage('.')" in source
 assert 'set "PY_CMD=python"' in source and 'set "PY_CMD=py -3.11"' in source
 assert "C:\\SMV3" not in source
 assert "\\x27" not in source
+assert "/api/health" in source and "Invoke-RestMethod" in source
+assert "System.Net.Sockets.TcpClient" in source and "goto :port_in_use" in source
+assert "STAGEMIX_TEST_NO_BROWSER" in source
 print("PASS: Windows launcher keeps runtime/cache local, checks free space, and disables pip cache")
