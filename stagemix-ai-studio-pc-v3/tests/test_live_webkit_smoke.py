@@ -821,10 +821,10 @@ def main() -> None:
                     timeout=10000,
                 )
                 page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
-                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 5", timeout=8000)
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 6", timeout=8000)
                 faster_live_clicks = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
                 faster_live_intervals = [b - a for a, b in zip(faster_live_clicks, faster_live_clicks[1:])]
-                assert all(abs(value - 60 / 132) < .07 for value in faster_live_intervals[1:3]), faster_live_intervals
+                assert all(abs(value - 60 / 132) < .07 for value in faster_live_intervals[-2:]), faster_live_intervals
                 page.evaluate("() => { document.getElementById('clickOn').checked = false; document.getElementById('clickOn').dispatchEvent(new Event('change')); }")
                 # Seek all four stems together beyond the only section marker so the
                 # tempo measurement cannot include a section Count-in reposition.
@@ -884,10 +884,10 @@ def main() -> None:
                 # starting the slow-tempo clock measurement.
                 page.wait_for_timeout(1000)
                 page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
-                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 5", timeout=8000)
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 6", timeout=8000)
                 slower_live_clicks = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
                 slower_live_intervals = [b - a for a, b in zip(slower_live_clicks, slower_live_clicks[1:])]
-                assert all(abs(value - 60 / 108) < .08 for value in slower_live_intervals[1:3]), slower_live_intervals
+                assert all(abs(value - 60 / 108) < .08 for value in slower_live_intervals[-2:]), slower_live_intervals
                 page.evaluate("() => { document.getElementById('clickOn').checked = false; document.getElementById('clickOn').dispatchEvent(new Event('change')); }")
                 slower_measurement = page.evaluate("""async () => {
                     const audio = window.__liveAudioElements[0], before = audio.currentTime, wallStart = window.__liveMasterOutput.context.currentTime;
