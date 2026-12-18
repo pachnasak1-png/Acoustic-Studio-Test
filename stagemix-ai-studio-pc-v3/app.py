@@ -358,10 +358,25 @@ async def import_pack(file: UploadFile = File(...)):
                     raise HTTPException(422, "ค่า Transpose ใน Pack ไม่ถูกต้อง") from exc
                 if not -12 <= transpose <= 12:
                     raise HTTPException(422, "ค่า Transpose ใน Pack อยู่นอกช่วงที่รองรับ")
-                if not isinstance(manifest.get("sections", []), list) or len(manifest.get("sections", [])) > 100:
+                sections_in = manifest.get("sections", [])
+                if not isinstance(sections_in, list) or len(sections_in) > 100 or any(not isinstance(item, dict) for item in sections_in):
                     raise HTTPException(422, "ข้อมูล Section Marker ใน Pack ไม่ถูกต้อง")
-                if manifest.get("analysis") is not None and not isinstance(manifest.get("analysis"), dict):
-                    raise HTTPException(422, "ข้อมูล Beat Grid ใน Pack ไม่ถูกต้อง")
+                analysis_in = manifest.get("analysis")
+                if analysis_in is not None:
+                    if not isinstance(analysis_in, dict):
+                        raise HTTPException(422, "ข้อมูล Beat Grid ใน Pack ไม่ถูกต้อง")
+                    try:
+                        analysis_bpm = float(analysis_in.get("bpm"))
+                        analysis_meter = int(analysis_in.get("meter"))
+                        analysis_duration = float(analysis_in.get("duration"))
+                        beat_values = [float(value) for value in analysis_in.get("beatTimes", [])]
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        raise HTTPException(422, "ข้อมูล Beat Grid ใน Pack ไม่ถูกต้อง") from exc
+                    if (not 40 <= analysis_bpm <= 240 or analysis_meter != meter
+                            or not 0 < analysis_duration <= 24 * 60 * 60 or len(beat_values) < 8
+                            or any(not 0 <= value < analysis_duration for value in beat_values)
+                            or any(beat_values[index] >= beat_values[index + 1] for index in range(len(beat_values) - 1))):
+                        raise HTTPException(422, "ข้อมูล BPM หรือ Beat Grid ใน Pack ไม่ถูกต้อง")
                 stem_meta = manifest.get("stems")
                 if not isinstance(stem_meta, dict):
                     raise HTTPException(422, "Song Pack ไม่มีข้อมูล Stem ครบถ้วน")
@@ -374,6 +389,12 @@ async def import_pack(file: UploadFile = File(...)):
                     meta = stem_meta.get(key)
                     if not isinstance(meta, dict) or meta.get("path") != member_name:
                         raise HTTPException(422, f"ข้อมูลตำแหน่งไฟล์ {key} ใน Manifest ไม่ถูกต้อง")
+                    try:
+                        gain = float(meta.get("gain", 1))
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        raise HTTPException(422, f"ค่า Gain ของ {key} ใน Pack ไม่ถูกต้อง") from exc
+                    if not 0 <= gain <= 1.5:
+                        raise HTTPException(422, f"ค่า Gain ของ {key} ใน Pack อยู่นอกช่วงที่รองรับ")
                     target = folder / f"{key}.wav"
                     copied = 0
                     with archive.open(info, "r") as src, target.open("wb") as dst:
