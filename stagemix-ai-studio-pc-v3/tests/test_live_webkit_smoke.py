@@ -334,6 +334,24 @@ def main() -> None:
                     })"""))
                     print("PC PAGE ERRORS:", errors)
                     raise
+                # Change PC key while all four real stem processors are connected.
+                pc_page.wait_for_function("() => Object.keys(pitchNodes).length === 4", timeout=10000)
+                pc_page.evaluate("""() => {
+                    window.__pcPitchParamWrites = [];
+                    window.__pcOriginalSetTargetAtTime = AudioParam.prototype.setTargetAtTime;
+                    AudioParam.prototype.setTargetAtTime = function(value, time, constant) {
+                        window.__pcPitchParamWrites.push(value);
+                        return window.__pcOriginalSetTargetAtTime.call(this, value, time, constant);
+                    };
+                }""")
+                pc_page.locator("#keyUp").click()
+                pc_pitch_writes = pc_page.evaluate("() => window.__pcPitchParamWrites")
+                assert pc_pitch_writes.count(1) >= 4, pc_pitch_writes
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: C# major"
+                pc_page.locator("#keyReset").click()
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: C major"
+                pc_page.evaluate("() => { AudioParam.prototype.setTargetAtTime = window.__pcOriginalSetTargetAtTime; }")
+
                 # Verify audible frequency through the real SoundTouch AudioWorklet,
                 # rather than trusting only the selected semitone value or nonzero RMS.
                 # Standalone sine-wave DSP check below exercises the processor directly;
