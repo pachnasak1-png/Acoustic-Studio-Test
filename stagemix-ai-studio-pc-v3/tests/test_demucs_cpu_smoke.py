@@ -54,6 +54,9 @@ def main() -> None:
 
         analysis = studio.analyze_song(str(root / "source_normalized.wav"), 4)
         assert 40 <= analysis["bpm"] <= 240
+        # This fixture has an explicit kick on every 0.5-second beat: 120 BPM.
+        # A generic in-range assertion would allow a half/double-time regression to pass.
+        assert abs(float(analysis["bpm"]) - 120.0) <= 5.0, analysis["bpm"]
         assert len(analysis["beatTimes"]) >= 8
         assert analysis["meter"] == 4
 
