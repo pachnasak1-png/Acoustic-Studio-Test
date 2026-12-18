@@ -520,11 +520,11 @@ def main() -> None:
                 }""")
 
                 # The first beat at t=0 must not be skipped just because media.currentTime
-                # has advanced a few milliseconds by the time the scheduler starts.
+                # has advanced by 50 ms while the media starts.
                 pc_page.evaluate("""() => {
                     masterPause();
                     analysis = {duration: 12, bpm: 120, beatTimes: [0, .5, 1, 1.5, 2, 2.5]};
-                    document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = .02; });
+                    document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = .05; });
                     window.__scheduledClickBeats = [];
                     window.__originalFireMasterClick = fireMasterClick;
                     fireMasterClick = (when, beat) => window.__scheduledClickBeats.push({when, beat});
