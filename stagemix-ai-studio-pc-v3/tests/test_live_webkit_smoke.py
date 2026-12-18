@@ -216,6 +216,8 @@ def main() -> None:
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
                 pc_page.locator("#keyDown").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F major"
+                pc_page.locator("#keyReset").click()
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
 
                 # Beat 1 micro-adjustment must update the actual Beat Grid used by Click/Count-in.
                 pc_page.evaluate("""() => {
@@ -347,7 +349,7 @@ def main() -> None:
                 pc_page.locator("#keyUp").click()
                 pc_pitch_writes = pc_page.evaluate("() => window.__pcPitchParamWrites")
                 assert pc_pitch_writes.count(1) >= 4, pc_pitch_writes
-                assert pc_page.locator("#songKeyInline").inner_text() == "Key: C# major"
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: G major"
                 pc_page.locator("#keyReset").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: C major"
                 pc_page.evaluate("() => { AudioParam.prototype.setTargetAtTime = window.__pcOriginalSetTargetAtTime; }")
