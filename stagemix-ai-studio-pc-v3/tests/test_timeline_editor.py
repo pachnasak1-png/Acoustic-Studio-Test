@@ -51,6 +51,9 @@ apply_bpm_end = source.index("function nudgeBeatOffset", apply_bpm_start)
 apply_bpm_handler = source[apply_bpm_start:apply_bpm_end]
 assert apply_bpm_handler.index("previousBaseBpm") < apply_bpm_handler.index("analysis.bpm=Number(bpm.toFixed(2))"), "BPM correction must compare against the old base before replacing it"
 assert apply_bpm_handler.index("applyPCPlaybackRate()") > apply_bpm_handler.index("analysis.bpm=Number(bpm.toFixed(2))"), "BPM correction must immediately apply the corrected playback ratio"
+assert "originalBeats.filter((_,i)=>i%2===0" in apply_bpm_handler, "the half-time candidate button must preserve the original irregular beat timestamps"
+assert "nextBeat=Math.round(oldBeat/2)" in apply_bpm_handler, "half-time candidate correction must remap section markers to the retained beats"
+assert "nextBeat=oldBeat*2" in apply_bpm_handler, "double-time candidate correction must remap section markers to inserted beats"
 require("let timelineZoom=34", "DAW timeline has a controllable zoom state")
 require("zoom.min=\"1\";zoom.max=\"120\"", "timeline zoom supports detailed editing and overview")
 require("fit.textContent=\"Fit\"", "timeline provides a fit-to-song overview")
