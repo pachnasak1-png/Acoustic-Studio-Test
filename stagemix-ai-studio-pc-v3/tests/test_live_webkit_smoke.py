@@ -182,6 +182,7 @@ def main() -> None:
                 assert target_key_state == {"source": "C major", "transpose": 2, "label": "Key: D major"}, target_key_state
                 pc_page.locator("#keyReset").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: C major"
+                pc_page.locator("#keyChoose").click()
                 pc_page.locator("#pcKeyClear").click()
                 pc_page.locator("#keyChoose").click()
                 pc_page.locator("#pcKeyOptions button").filter(has_text="F# Major").click()
