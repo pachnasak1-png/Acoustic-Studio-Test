@@ -41,6 +41,7 @@ require("async function waitForMasterAudioReady(list,target,token)", "PC waits f
 require("audio.readyState>=3&&!audio.seeking", "PC starts only when every stem has future audio data at the requested position")
 require("if(!await waitForMasterAudioReady(list,start,token))return", "main transport waits for all four stems before Count-in and playback")
 require("if(!await waitForMasterAudioReady(list,target,token))return", "section Count-in waits for all stems before re-entering the section")
+require("list.forEach(a=>{a.pause();a.currentTime=target})", "section target is prebuffered before the Count-in begins")
 require("scheduleMasterClick(startBeat+1)", "section transition schedules the next grid beat without duplicating the first beat")
 require("fireMasterClick(previewContext.currentTime+.02,startBeat%meter", "section transition aligns the first click with the resumed audio")
 require("for(const sec of sections)", "the live transport monitor checks every section marker")
