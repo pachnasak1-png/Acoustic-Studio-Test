@@ -177,9 +177,15 @@ def main() -> None:
                 target_key_state = pc_page.evaluate("""() => ({
                     source: $("baseKey").value,
                     transpose: transposeSemitones,
-                    label: $("songKeyInline").textContent
+                    label: $("songKeyInline").textContent,
+                    studioTitle: $("studioSongKeyTitle").textContent
                 })""")
-                assert target_key_state == {"source": "C major", "transpose": 2, "label": "Key: D major"}, target_key_state
+                assert target_key_state == {
+                    "source": "C major",
+                    "transpose": 2,
+                    "label": "Key: D major",
+                    "studioTitle": "เพลงใหม่ — Key: D major",
+                }, target_key_state
                 pc_page.locator("#keyReset").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: C major"
                 pc_page.locator("#keyChoose").click()
