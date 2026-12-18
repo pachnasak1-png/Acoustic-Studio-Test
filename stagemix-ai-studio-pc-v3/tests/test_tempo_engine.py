@@ -5,6 +5,11 @@ HTML = ROOT / "stagemix-ai-live-stream-v1" / "index.html"
 source = HTML.read_text(encoding="utf-8")
 PROCESSOR = ROOT / "stagemix-ai-live-stream-v1" / "vendor" / "soundtouch" / "soundtouch-processor.js"
 processor = PROCESSOR.read_text(encoding="utf-8")
+PC_HTML = ROOT / "stagemix-ai-studio-pc-v3" / "index.html"
+pc_source = PC_HTML.read_text(encoding="utf-8")
+
+def require_pc(fragment, description):
+    assert fragment in pc_source, f"Missing PC tempo-engine invariant: {description}"
 
 def require(fragment, description):
     assert fragment in source, f"Missing tempo-engine invariant: {description}"
@@ -41,4 +46,12 @@ require("await Promise.all(list.map(async id=>{const el=audioEls[id];el.pause();
 require("await Promise.all(list.map(id=>audioEls[id].play()))", "all stems restart together after the section Count-in")
 require("if(!playing||sectionTransitioning||!manifest||manifest.sectionCountOn===false)return", "section Count-in is gated by playback and pack setting")
 
-print("PASS: pitch compensation, 1-BPM controls, tempo-scaled section Count-in, 4-stem routing and underrun diagnostics")
+# PC preview uses native pitch preservation when available and a SoundTouch
+# compensation fallback otherwise, matching the Live audio path.
+require_pc('nativePCPitchTempo=("preservesPitch" in pitchProbe)', "PC detects native media pitch preservation")
+require_pc("audio.preservesPitch=nativePCPitchTempo", "PC media element selects the matching pitch mode")
+require_pc("pitch.playbackRate.setValueAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime)", "PC avoids double pitch compensation")
+require_pc("pitchNodes[id].playbackRate.setTargetAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime,.025)", "PC tempo changes retain the selected pitch mode")
+require_pc("a.preservesPitch=nativePCPitchTempo", "PC transport keeps native pitch mode during playback")
+
+print("PASS: PC/Live native pitch mode, SoundTouch fallback, 1-BPM controls, tempo-scaled Count-in, 4-stem routing and underrun diagnostics")
