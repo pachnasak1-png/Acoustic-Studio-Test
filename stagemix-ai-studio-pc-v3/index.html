@@ -416,13 +416,13 @@ $("analyze").onclick=async()=>{
 $("applyBpm").onclick=()=>{
  if(!analysis||!Array.isArray(analysis.beatTimes)||!analysis.beatTimes.length){$("analysisSummary").textContent="กรุณาวิเคราะห์เพลงก่อนแก้ BPM";return}
  const bpm=Number($("correctBpm").value),meter=Number(analysis.meter)||Number($("meter").value)||4,dur=Number(analysis.duration),offset=Number(analysis.downbeatOffset??analysis.firstBeatTime??0);
+ const previousBaseBpm=Number(analysis.bpm),playTempoFollowsBase=Math.abs(getMasterBpm()-previousBaseBpm)<.05;
  if(!Number.isFinite(bpm)||bpm<40||bpm>240||!Number.isFinite(dur)||dur<=0){$("analysisSummary").textContent="BPM ต้องอยู่ระหว่าง 40–240";return}
  const period=60/bpm,beats=[];for(let t=offset,i=0;t<dur&&i<100000;i++,t=offset+i*period)beats.push(Number(t.toFixed(4)));
  if(beats.length<8){$("analysisSummary").textContent="BPM นี้สร้าง Beat Grid ได้ไม่เพียงพอ";return}
  analysis.beatTimes=beats;analysis.bpm=Number(bpm.toFixed(2));analysis.firstBeatTime=offset;analysis.downbeatOffset=offset;
  sections.forEach((m,i)=>{const oldBar=Number.isInteger(m.startBar)?m.startBar:(Math.floor(Number(m.startBeat||0)/meter)+1),bi=(oldBar-1)*meter;if(bi>=beats.length){m.startBeat=beats.length-1;m.startBar=Math.floor((beats.length-1)/meter)+1}else{m.startBeat=bi;m.startBar=oldBar}m.startTime=beats[m.startBeat]});
  sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((m,i)=>m.endTime=i+1<sections.length?sections[i+1].startTime:dur);
- const playTempoFollowsBase=Math.abs(getMasterBpm()-Number(analysis.bpm))<.05;
  $("baseBpm").value=String(bpm);$("correctBpm").value=String(bpm);if(playTempoFollowsBase)$("playBpm").value=String(bpm);
  updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick();$("studioTempo").textContent=getMasterBpm()+" BPM";
  $("analysisSummary").textContent="สร้าง Beat Grid ใหม่ที่ "+bpm+" BPM แล้ว · "+beats.length+" beats · "+(playTempoFollowsBase?"BPM เล่นจริงปรับตามฐานใหม่แล้ว":"รักษา BPM เล่นจริงที่ตั้งเอง")+" · ตรวจ Marker และ Click ก่อน Export";renderMarkers();
