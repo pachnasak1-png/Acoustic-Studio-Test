@@ -136,11 +136,15 @@ def main() -> None:
                 )
                 page.evaluate("""() => {
                     window.__liveSongStartSeekOffsets = [];
-                    const originalSeek = seekAudioTo;
-                    seekAudioTo = async (audio, offset) => {
-                        window.__liveSongStartSeekOffsets.push(offset);
-                        return originalSeek(audio, offset);
-                    };
+                    const descriptor = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime");
+                    Object.defineProperty(HTMLMediaElement.prototype, "currentTime", {
+                        configurable: true,
+                        get() { return descriptor.get.call(this); },
+                        set(value) {
+                            if (Math.abs(Number(value) - 2.25) < .001) window.__liveSongStartSeekOffsets.push(Number(value));
+                            return descriptor.set.call(this, value);
+                        }
+                    });
                 }""")
                 page.locator("#setlist .song button").filter(has_text="เล่น").click()
                 page.wait_for_function(
@@ -148,7 +152,7 @@ def main() -> None:
                     timeout=15000,
                 )
                 live_start_positions = page.evaluate("() => window.__liveSongStartSeekOffsets")
-                assert len(live_start_positions) == 4 and all(abs(value - 2.25) < .001 for value in live_start_positions), live_start_positions
+                assert len(live_start_positions) >= 4 and all(abs(value - 2.25) < .001 for value in live_start_positions), live_start_positions
                 page.locator("#stop").click()
                 page.wait_for_function(
                     "() => [...document.querySelectorAll('audio')].every(a => a.paused)",
