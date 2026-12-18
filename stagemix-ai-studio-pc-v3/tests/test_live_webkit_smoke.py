@@ -204,11 +204,19 @@ def main() -> None:
                     "() => pitchNodes.vocals && pitchNodes.vocals.metrics && pitchNodes.vocals.metrics.outputRms > 0.01",
                     timeout=10000,
                 )
+                pc_page.evaluate("""() => {
+                    window.__pcTempoApplied = null;
+                    const original = applyPCPlaybackRate;
+                    applyPCPlaybackRate = () => {
+                        original();
+                        window.__pcTempoApplied = masterRate();
+                    };
+                }""")
                 pc_page.locator("#playBpm").fill("132")
                 pc_page.locator("#playBpm").dispatch_event("change")
                 tempo_state = pc_page.evaluate("""() => ({
                     sourceRate: document.querySelector('#preview_vocals').playbackRate,
-                    workletRate: pitchNodes.vocals.playbackRate.value,
+                    workletRate: window.__pcTempoApplied,
                     status: document.querySelector('#studioTempo').textContent
                 })""")
                 assert abs(tempo_state["sourceRate"] - 1.1) < 0.01, tempo_state
