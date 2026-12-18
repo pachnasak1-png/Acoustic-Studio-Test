@@ -204,3 +204,31 @@ jobs:
         run: python -m playwright install --with-deps webkit
       - name: Import Song Pack and test Live AudioWorklet in WebKit
         run: python stagemix-ai-studio-pc-v3/tests/test_live_webkit_smoke.py
+
+  package-pc-release:
+    needs:
+      - syntax-and-pack
+      - windows-launcher
+      - demucs-cpu-smoke
+      - live-webkit-smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create and verify the clean PC release ZIP
+        run: |
+          mkdir -p release
+          zip -r release/StageMix-AI-Studio-PC-V3.zip \
+            stagemix-ai-studio-pc-v3/README.md \
+            stagemix-ai-studio-pc-v3/START_WINDOWS.bat \
+            stagemix-ai-studio-pc-v3/app.py \
+            stagemix-ai-studio-pc-v3/analyzer.py \
+            stagemix-ai-studio-pc-v3/index.html \
+            stagemix-ai-studio-pc-v3/requirements.txt \
+            stagemix-ai-studio-pc-v3/vendor/soundtouch
+          unzip -t release/StageMix-AI-Studio-PC-V3.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StageMix-AI-Studio-PC-V3
+          path: release/StageMix-AI-Studio-PC-V3.zip
+          if-no-files-found: error
+          retention-days: 30
