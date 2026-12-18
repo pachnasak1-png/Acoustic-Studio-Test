@@ -6,6 +6,9 @@ on:
       - 'stagemix-ai-live-stream-v1/**'
       - '.github/workflows/stagemix-pc-v3-check.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
