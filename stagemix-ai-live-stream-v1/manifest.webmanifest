@@ -1,0 +1,10 @@
+{
+  "name": "StageMix Live",
+  "short_name": "StageMix",
+  "description": "Four-stem live playback with offline Song Pack storage",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020"
+}
