@@ -87,7 +87,22 @@ def main():
                     raise AssertionError("Malformed section record was accepted")
                 except HTTPException as exc:
                     assert exc.status_code == 422, exc.status_code
-            print("PASS: StageMix Pack reopen round trip, metadata restore, and malformed Manifest rejection")
+            malformed_time = root / "malformed-time.stagemix"
+            with zipfile.ZipFile(pack.path, "r") as original, zipfile.ZipFile(malformed_time, "w") as damaged:
+                for name in original.namelist():
+                    content = original.read(name)
+                    if name == "manifest.json":
+                        manifest = json.loads(content.decode("utf-8"))
+                        manifest["sections"][1]["startTime"] = float("nan")
+                        content = json.dumps(manifest).encode("utf-8")
+                    damaged.writestr(name, content)
+            with malformed_time.open("rb") as stream:
+                try:
+                    asyncio.run(studio.import_pack(UploadFile(filename="bad-time.stagemix", file=stream)))
+                    raise AssertionError("Non-finite section time was accepted")
+                except HTTPException as exc:
+                    assert exc.status_code == 422, exc.status_code
+            print("PASS: StageMix Pack round trip, metadata restore, and malformed Section rejection")
     finally:
         studio.WORK = original_work
         studio.JOBS.clear()
