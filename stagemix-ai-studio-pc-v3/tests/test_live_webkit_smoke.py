@@ -146,9 +146,10 @@ def main() -> None:
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
                 pc_page.locator("#keyUp").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: G major"
-                pc_page.locator("#keyDown").click()
-                assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
                 pc_page.locator("#keyReset").click()
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
+                pc_page.locator("#keyDown").click()
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: F major"
                 pc_page.close()
 
                 bpm = page.locator("#bpm")
