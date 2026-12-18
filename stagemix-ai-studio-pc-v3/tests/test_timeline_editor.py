@@ -12,6 +12,11 @@ require('allowed.reduce((best,n)=>Math.abs(n-requested)<Math.abs(best-requested)
 require('if(pb>=0&&beats[pb]!=null)', "Count-in cue stays inside the beat grid")
 require('Math.floor((Number(m.startBeat)-previousBeat-1)/meter)', "Count-in cannot overlap preceding section")
 
+# Section Count-in must rewind every stem to the exact pre-roll beat before scheduling clicks.
+require("list.forEach(a=>{a.pause();a.currentTime=pre})", "section Count-in rewinds all stems to the pre-roll beat")
+require("(target-pre)/rate*1000)+100", "section Count-in waits through the full pre-roll including the scheduled click lead-in")
+require("masterSectionBusy=true;masterPlaying=false;cancelMasterClicks()", "section Count-in pauses transport and cancels the previous click schedule")
+
 # Manual BPM correction keeps reference metadata aligned with the rebuilt grid.
 require('analysis.firstBeatTime=first;analysis.downbeatOffset=first', "Beat 1 and downbeat metadata stay synchronized")
 require('analysis.beatTimes=Array.from({length:count}', "manual BPM rebuilds the beat grid")
