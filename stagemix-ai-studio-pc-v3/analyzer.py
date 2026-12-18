@@ -49,7 +49,41 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     if len(valid_intervals) < 7:
         raise ValueError("AI พบ Beat ไม่เพียงพอสำหรับคำนวณ BPM กรุณากำหนด BPM เอง")
     median_interval = float(np.median(valid_intervals))
-    bpm = 60.0 / median_interval
+    tracker_bpm = 60.0 / median_interval
+    bpm = tracker_bpm
+    tempo_doubled = False
+
+    # Librosa can lock to every second beat in fast material with alternating
+    # accents (for example, a 180 BPM pulse may be tracked at 90 BPM). Compare
+    # the onset-envelope periodicity at the tracked interval and its half-period.
+    # Only promote to double-time when the faster pulse has measurably stronger
+    # centered autocorrelation; do not blindly double every tempo below 120 BPM.
+    def onset_period_score(candidate_bpm: float) -> float:
+        lag = int(round((60.0 / candidate_bpm) * sr / hop))
+        if lag < 2 or lag >= onset.size - 2:
+            return 0.0
+        scores = []
+        for candidate_lag in range(max(2, lag - 1), min(onset.size - 1, lag + 2)):
+            left = onset[:-candidate_lag].astype(np.float64)
+            right = onset[candidate_lag:].astype(np.float64)
+            left -= np.mean(left)
+            right -= np.mean(right)
+            denominator = float(np.linalg.norm(left) * np.linalg.norm(right))
+            if denominator > 1e-12:
+                scores.append(float(np.dot(left, right) / denominator))
+        return max(scores, default=0.0)
+
+    if 40 <= tracker_bpm <= 120 and tracker_bpm * 2 <= 240:
+        base_pulse_score = onset_period_score(tracker_bpm)
+        double_pulse_score = onset_period_score(tracker_bpm * 2)
+        if double_pulse_score > base_pulse_score * 1.01:
+            midpoints = (beat_times[:-1] + beat_times[1:]) / 2.0
+            beat_times = np.sort(np.concatenate((beat_times, midpoints)))
+            valid_intervals = np.diff(beat_times)
+            median_interval = float(np.median(valid_intervals))
+            bpm = 60.0 / median_interval
+            tempo_doubled = True
+
     if not 40 <= bpm <= 240:
         raise ValueError("AI ประเมิน BPM อยู่นอกช่วง 40–240 กรุณากำหนด BPM เอง")
 
@@ -137,6 +171,8 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         "version": 1,
         "duration": round(duration, 3),
         "bpm": round(bpm, 2),
+        "tempoTrackerBpm": round(tracker_bpm, 2),
+        "tempoDoubled": tempo_doubled,
         "meter": int(meter),
         "beatTimes": [round(float(t), 4) for t in beat_times],
         "firstBeatTime": round(float(beat_times[0]), 4),
