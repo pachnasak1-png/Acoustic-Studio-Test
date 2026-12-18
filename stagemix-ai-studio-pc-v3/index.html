@@ -251,7 +251,7 @@ function commitTempoChange(){updateTempoBounds();applyPCPlaybackRate();$("studio
 function nudgeTempo(delta){const bounds=updateTempoBounds();$("playBpm").value=String(Math.max(bounds.min,Math.min(bounds.max,getMasterBpm()+delta)));commitTempoChange()}
 $("tempoDown").onclick=()=>nudgeTempo(-1);$("tempoUp").onclick=()=>nudgeTempo(1);
 $("playBpm").addEventListener("change",commitTempoChange);
-$("baseBpm").addEventListener("change",()=>{updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick()});
+$("baseBpm").addEventListener("change",()=>{if(!analysis){updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick();$("studioTempo").textContent=getMasterBpm()+" BPM"}});
 $("masterVolume").oninput=()=>{masterVolume=+$("masterVolume").value;$("masterVolumePct").textContent=Math.round(masterVolume*100)+"%";if(masterBus&&previewContext)masterBus.gain.setTargetAtTime(masterVolume,previewContext.currentTime,.015)};
 $("clickOn").addEventListener("change",()=>{if(masterPlaying){if($("clickOn").checked)scheduleMasterClick();else if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
 
