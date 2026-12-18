@@ -90,7 +90,42 @@ function currentLiveKey(){if(!baseKey)return "ไม่ระบุ";const idx=K
 function updateLiveKeyUI(){const title=manifest&&manifest.title?manifest.title:"ยังไม่มีเพลง",key=currentLiveKey(),shift=transposeSemitones>0?"+"+transposeSemitones:String(transposeSemitones);$("songKeyTitle").textContent=title+" — Key: "+key;$("liveKeyChoose").textContent="เลือกคีย์ · "+key;$("liveKeyShift").textContent=shift+" st";$("liveKeyDown").disabled=transposeSemitones<=-12;$("liveKeyUp").disabled=transposeSemitones>=12;$("liveKeyReset").disabled=transposeSemitones===0;$("liveKeyCaption").textContent="คีย์ปัจจุบัน "+key+" · "+shift+" ครึ่งเสียงจากคีย์ต้นฉบับ · ปรับทั้ง 4 Stem โดยไม่เปลี่ยน Tempo"}
 function applyLiveKeyShift(){if(ctx)ids.forEach(id=>{const node=soundtouchNodes[id];if(node){const p=node.pitchSemitones;p.cancelScheduledValues(ctx.currentTime);p.setTargetAtTime(transposeSemitones,ctx.currentTime,.025)}});updateLiveKeyUI()}
 function changeLiveKey(delta){transposeSemitones=Math.max(-12,Math.min(12,transposeSemitones+delta));applyLiveKeyShift()}
-function initializeLiveKeySelector(){const select=$("liveBaseKey"),dialog=$("liveKeyDialog"),grid=$("liveKeyOptions");if(select.options.length<=1){["major","minor"].forEach(mode=>KEY_NAMES.forEach(root=>{const o=document.createElement("option");o.value=root+" "+mode;o.textContent=root+" "+(mode==="major"?"Major":"Minor");select.append(o)}))}grid.innerHTML="";["major","minor"].forEach(mode=>KEY_NAMES.forEach(root=>{const value=root+" "+mode,button=document.createElement("button");button.type="button";button.textContent=root+" "+(mode==="major"?"Major":"Minor");button.addEventListener("click",()=>{select.value=value;baseKey=root;baseKeyMode=mode;transposeSemitones=0;applyLiveKeyShift();dialog.close()});grid.append(button)}));$("liveKeyChoose").onclick=()=>dialog.showModal();$("liveKeyClose").onclick=()=>dialog.close();$("liveKeyClear").onclick=()=>{select.value="";baseKey="";baseKeyMode="";transposeSemitones=0;applyLiveKeyShift();dialog.close()};dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close()});select.onchange=()=>{const p=select.value.split(" ");baseKey=p[0]||"";baseKeyMode=p[1]||"";transposeSemitones=0;applyLiveKeyShift()};$("liveKeyDown").onclick=()=>changeLiveKey(-1);$("liveKeyUp").onclick=()=>changeLiveKey(1);$("liveKeyReset").onclick=()=>{transposeSemitones=0;applyLiveKeyShift()};updateLiveKeyUI()}
+function selectLiveTargetKey(value){
+ const parts=String(value||"").split(" "),targetRoot=parts[0]||"",targetMode=parts[1]||"";
+ if(!targetRoot||!targetMode)return;
+ if(!baseKey){baseKey=targetRoot;baseKeyMode=targetMode;transposeSemitones=0;selectLiveTargetKey.firstSource=true;applyLiveKeyShift();return}
+ if(targetMode!==baseKeyMode)return;
+ const from=KEY_NAMES.indexOf(baseKey),to=KEY_NAMES.indexOf(targetRoot);
+ if(from<0||to<0)return;
+ let delta=(to-from+12)%12;if(delta>6)delta-=12;
+ transposeSemitones=Math.max(-12,Math.min(12,delta));
+ selectLiveTargetKey.firstSource=false;
+ applyLiveKeyShift();
+}
+function initializeLiveKeySelector(){
+ const select=$("liveBaseKey"),dialog=$("liveKeyDialog"),grid=$("liveKeyOptions");
+ if(select.options.length<=1){["major","minor"].forEach(mode=>KEY_NAMES.forEach(root=>{const o=document.createElement("option");o.value=root+" "+mode;o.textContent=root+" "+(mode==="major"?"Major":"Minor");select.append(o)}))}
+ grid.innerHTML="";
+ ["major","minor"].forEach(mode=>KEY_NAMES.forEach(root=>{
+  const value=root+" "+mode,button=document.createElement("button");
+  button.type="button";button.textContent=root+" "+(mode==="major"?"Major":"Minor");
+  button.addEventListener("click",()=>{
+   const needsSource=!baseKey;
+   if(baseKey&&mode!==baseKeyMode)return;
+   selectLiveTargetKey(value);
+   if(needsSource){dialog.querySelector(".key-dialog-head .small").textContent="กำหนดคีย์ต้นฉบับเป็น "+value+" แล้ว · เลือกคีย์เป้าหมายอีกครั้งเพื่อเปลี่ยนเสียง";grid.querySelectorAll("button").forEach(b=>{const bm=b.textContent.endsWith("Major")?"major":"minor";b.disabled=bm!==baseKeyMode});return}
+   dialog.close();
+  });
+  grid.append(button);
+ }));
+ $("liveKeyChoose").onclick=()=>{selectLiveTargetKey.firstSource=false;dialog.showModal()};
+ $("liveKeyClose").onclick=()=>dialog.close();
+ $("liveKeyClear").onclick=()=>{select.value="";baseKey="";baseKeyMode="";transposeSemitones=0;applyLiveKeyShift();dialog.close()};
+ dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close()});
+ select.onchange=()=>{const p=select.value.split(" ");baseKey=p[0]||"";baseKeyMode=p[1]||"";transposeSemitones=0;applyLiveKeyShift()};
+ $("liveKeyDown").onclick=()=>changeLiveKey(-1);$("liveKeyUp").onclick=()=>changeLiveKey(1);$("liveKeyReset").onclick=()=>{transposeSemitones=0;applyLiveKeyShift()};
+ updateLiveKeyUI();
+}
 initializeLiveKeySelector();
 function setTempoControlsLocked(locked){['bpm','bpmDown','bpmUp'].forEach(id=>{if($(id))$(id).disabled=!!locked})}
 function tempoBaseBpm(){const candidates=[manifest&&manifest.analysis&&manifest.analysis.bpm,manifest&&manifest.baseBpm,manifest&&manifest.bpm];for(const value of candidates){const n=Number(value);if(Number.isFinite(n)&&n>=40&&n<=240)return n}return 120}
