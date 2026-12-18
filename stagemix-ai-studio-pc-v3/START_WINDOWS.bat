@@ -8,6 +8,15 @@ echo       StageMix AI Studio PC V3
 echo ==========================================
 echo.
 
+REM Reuse an already-running StageMix server instead of starting a second copy on port 8765.
+set "POWERSHELL=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%POWERSHELL%" goto :python_setup
+"%POWERSHELL%" -NoProfile -Command "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 2; if ($r.ok -eq $true) { exit 0 } } catch {}; exit 1" >nul 2>nul
+if not errorlevel 1 goto :already_running
+"%POWERSHELL%" -NoProfile -Command "$c = New-Object System.Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1',8765); exit 0 } catch { exit 1 } finally { $c.Close() }" >nul 2>nul
+if not errorlevel 1 goto :port_in_use
+
+:python_setup
 REM Reuse the existing project .venv and preserve PyTorch's default user model cache.
 REM A fresh environment needs at least 10 GB free on this drive.
 set "VENV=%~dp0.venv"
@@ -108,6 +117,22 @@ echo Keep this window open while using the Studio.
 "%PY%" -m uvicorn app:app --host 127.0.0.1 --port 8765
 pause
 exit /b 0
+
+:already_running
+echo.
+echo An existing StageMix server is already running at http://127.0.0.1:8765
+echo Reusing it. No second server or extra Python environment will be started.
+if defined STAGEMIX_TEST_NO_BROWSER goto :already_running_done
+start "" "http://127.0.0.1:8765"
+:already_running_done
+exit /b 0
+
+:port_in_use
+echo.
+echo Port 8765 is already in use by another program, but it is not responding as StageMix.
+echo StageMix did not start a second server. Close the other program or wait for StageMix to finish starting, then retry.
+pause
+exit /b 1
 
 :fail
 echo.
