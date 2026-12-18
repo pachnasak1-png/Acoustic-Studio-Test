@@ -637,6 +637,35 @@ def main() -> None:
                 }
                 page.locator("#stop").click()
                 assert not errors, errors
+
+                # The app shell and AudioWorklet must survive a real offline reload.
+                page.wait_for_function(
+                    "() => navigator.serviceWorker && navigator.serviceWorker.controller",
+                    timeout=20000,
+                )
+                page.context.set_offline(True)
+                offline_response = page.reload(wait_until="load")
+                assert offline_response and offline_response.status == 200, offline_response
+                page.wait_for_function(
+                    "() => document.querySelector('#libraryStatus').textContent.includes('1 เพลงในคลัง')",
+                    timeout=15000,
+                )
+                page.locator("#library .song button").filter(has_text="เปิด").click()
+                page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('พร้อมเล่น')",
+                    timeout=30000,
+                )
+                page.locator("#play").click()
+                page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
+                    timeout=15000,
+                )
+                page.wait_for_function(
+                    "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
+                    timeout=20000,
+                )
+                page.locator("#stop").click()
+                page.context.set_offline(False)
                 browser.close()
         finally:
             server.shutdown()
