@@ -305,9 +305,9 @@ function updateAudioDiagnostics(){
  const available=Math.min(...metrics.map(x=>Number(x.m.framesBuffered)||0));
  const clocks=ids.map(id=>audioEls[id]).filter(Boolean).map(a=>a.currentTime).filter(Number.isFinite);
  const driftMs=clocks.length>1?Math.round((Math.max(...clocks)-Math.min(...clocks))*1000):0;
- const rate=tempoRate(playbackBpm);
+ const rate=tempoRate(playbackBpm),expectedWorkletRate=nativePitchTempo?1:rate;
  const rateChecks=ids.filter(id=>audioEls[id]).map(id=>({id,source:Number(audioEls[id].playbackRate),worklet:soundtouchNodes[id]?Number(soundtouchNodes[id].playbackRate.value):null}));
- const rateMismatch=rateChecks.some(x=>!Number.isFinite(x.source)||Math.abs(x.source-rate)>.002||(x.worklet===null||!Number.isFinite(x.worklet)||Math.abs(x.worklet-rate)>.002));
+ const rateMismatch=rateChecks.some(x=>!Number.isFinite(x.source)||Math.abs(x.source-rate)>.002||!Number.isFinite(x.worklet)||Math.abs(x.worklet-expectedWorkletRate)>.002);
  let status='DSP กำลังทำงาน';
  if(active.length!==4||metrics.length!==4)status='ข้อมูลยังไม่ครบ 4 Stem';
  else if(ageMs>5000)status='ข้อมูล DSP ไม่อัปเดต';
