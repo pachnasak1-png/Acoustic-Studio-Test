@@ -161,7 +161,9 @@ async function waitForMasterAudioReady(list,target,token){
   const finish=(ok,error)=>{if(settled)return;settled=true;cleanup();if(error)reject(error);else resolve(ok)};
   const check=()=>{
    if(token!==masterTestToken){finish(false);return}
-   if(audio.readyState>=3){finish(true);return}
+   let targetBuffered=audio.buffered.length===0;
+   for(let i=0;i<audio.buffered.length;i++){if(target>=audio.buffered.start(i)-.05&&target<=audio.buffered.end(i)-.05){targetBuffered=true;break}}
+   if(audio.readyState>=3&&!audio.seeking&&Math.abs((Number(audio.currentTime)||0)-target)<.08&&targetBuffered){finish(true);return}
   };
   ["canplay","progress","seeked","loadeddata","loadedmetadata"].forEach(name=>audio.addEventListener(name,check));
   poll=setInterval(check,40);
