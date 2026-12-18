@@ -32,6 +32,11 @@ require("nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[be
 require("nextBeat=oldBeat*2", "double-time BPM correction remaps section marker beat indices")
 require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
 require("currentSongTime-.06", "PC Click keeps the first beat when media startup advances by up to 60 ms")
+require('controls preload="auto"', "PC preloads longer source stems before synchronized playback")
+require("async function waitForMasterAudioReady(list,target,token)", "PC waits for all four stems to buffer the same seek position before playback")
+require("audio.readyState>=3&&!audio.seeking", "PC starts only when every stem has future audio data at the requested position")
+require("if(!await waitForMasterAudioReady(list,start,token))return", "main transport waits for all four stems before Count-in and playback")
+require("if(!await waitForMasterAudioReady(list,target,token))return", "section Count-in waits for all stems before re-entering the section")
 require("for(const sec of sections)", "the live transport monitor checks every section marker")
 require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
 
