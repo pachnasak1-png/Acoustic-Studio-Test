@@ -12,8 +12,9 @@ def require(fragment, description):
 def require_processor(fragment, description):
     assert fragment in processor, f"Missing tempo-engine invariant: {description}"
 
-# The Live player applies the same tempo ratio to each media element and its
-# SoundTouch worklet, which compensates pitch in the render thread.
+# The Live player applies tempo to each media element. When native pitch
+# preservation exists, SoundTouch handles key shifts only; otherwise it also
+# compensates the media element's rate in the render thread.
 require("a.playbackRate=rate", "media element receives tempo rate")
 require("soundtouchNodes[id].playbackRate.setValueAtTime(nativePitchTempo?1:rate,ctx.currentTime)", "worklet avoids double pitch compensation when native pitch preservation is supported")
 require("nativePitchTempo=('preservesPitch' in pitchProbe)", "Live detects native media pitch preservation capability")
@@ -23,7 +24,7 @@ require("mediaNodes[id].connect(soundtouchNodes[id])", "each stem routes through
 require("soundtouchNodes[id].connect(gains[id])", "processed stem reaches its gain node")
 require("function tempoRate(bpm){return bpm/tempoBaseBpm();}", "tempo ratio derives from original BPM")
 require("function setTempoControlsLocked(locked)", "tempo controls can be locked during count-in")
-require("createSoundTouchNode(id,rate||1)", "seek rebuild restores the active tempo rate")
+require("createSoundTouchNode(id,nativePitchTempo?1:(rate||1))", "seek rebuild restores the active tempo/pitch mode")
 require("underrunCount", "per-stem underrun diagnostics are exposed")
 require("addEventListener('metrics'", "AudioWorklet metrics are collected per stem")
 require_processor("Math.pow(2, pitchSemitones / 12) / playbackRate", "SoundTouch compensates pitch when the source rate changes")
