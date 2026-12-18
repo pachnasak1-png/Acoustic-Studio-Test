@@ -159,16 +159,16 @@ def main() -> None:
                     timeout=10000,
                 )
 
-                # Exercise the real iPad key picker, live title label, and semitone DSP control.
+                # Exercise source-to-target key selection on iPad Live.
                 assert "WebKit Live Smoke Test — Key: C major" in page.locator("#songKeyTitle").inner_text()
                 page.locator("#liveKeyChoose").click()
-                page.locator("#liveKeyOptions button").filter(has_text="D Minor").click()
-                assert "WebKit Live Smoke Test — Key: D minor" in page.locator("#songKeyTitle").inner_text()
+                page.locator("#liveKeyOptions button").filter(has_text="D Major").click()
+                assert "WebKit Live Smoke Test — Key: D major" in page.locator("#songKeyTitle").inner_text()
                 page.locator("#liveKeyUp").click()
-                assert "WebKit Live Smoke Test — Key: Eb minor" in page.locator("#songKeyTitle").inner_text()
-                assert page.locator("#liveKeyShift").inner_text() == "+1 st"
+                assert "WebKit Live Smoke Test — Key: Eb major" in page.locator("#songKeyTitle").inner_text()
+                assert page.locator("#liveKeyShift").inner_text() == "+3 st"
                 page.locator("#liveKeyReset").click()
-                assert "WebKit Live Smoke Test — Key: D minor" in page.locator("#songKeyTitle").inner_text()
+                assert "WebKit Live Smoke Test — Key: C major" in page.locator("#songKeyTitle").inner_text()
 
                 # Exercise PC's popup and inline title-key label in the same WebKit run.
                 pc_page = browser.new_page()
