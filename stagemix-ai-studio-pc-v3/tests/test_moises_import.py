@@ -36,6 +36,8 @@ def main():
             assert set(job["stems"]) == {"vocals", "drums", "bass", "other"}
             assert all(studio.wav_info(Path(job["stems"][key]))["sampleRate"] == 44100
                        for key in job["stems"])
+            waveform = studio.get_waveform(job_id, "vocals")
+            assert waveform["stem"] == "vocals" and len(waveform["peaks"]) > 0, waveform
             response = studio.export_pack(job_id, {
                 "title": "External Stem Import Test", "baseBpm": 120, "playBpm": 120,
                 "meter": 4, "bars": 2, "gains": {}
@@ -43,6 +45,8 @@ def main():
             with zipfile.ZipFile(response.path) as pack:
                 manifest = json.loads(pack.read("manifest.json"))
                 assert manifest["format"] == "StageMixAI"
+                assert manifest["songStartSeconds"] == 0
+                assert manifest["startVoiceOn"] is True
                 assert set(manifest["stems"]) == {"vocals", "drums", "bass", "other"}
                 assert all(pack.read(manifest["stems"][key]["path"])[:4] == b"RIFF"
                            for key in manifest["stems"])
