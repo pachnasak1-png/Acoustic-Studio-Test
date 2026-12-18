@@ -560,7 +560,9 @@ def main() -> None:
                 page.locator("#liveKeyOptions button").filter(has_text="D Major").click()
                 page.locator("#liveKeyUp").click()
                 live_pitch_writes = page.evaluate("() => window.__livePitchParamWrites")
-                assert live_pitch_writes.count(1) >= 4, live_pitch_writes
+                assert live_pitch_writes.count(2) >= 4 and live_pitch_writes.count(3) >= 4, live_pitch_writes
+                live_key_title = page.locator("#songKeyTitle").inner_text()
+                assert "Key: Eb major" in live_key_title, live_key_title
                 page.locator("#bpmUp").click()
                 assert bpm.input_value() == "121"
                 page.locator("#bpmDown").click()
