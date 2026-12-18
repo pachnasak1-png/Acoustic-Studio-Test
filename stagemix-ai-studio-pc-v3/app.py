@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "workspace"
 WORK.mkdir(exist_ok=True)
 JOBS: dict[str, dict[str, Any]] = {}
+CANCEL_EVENTS: dict[str, threading.Event] = {}
+JOB_PROCESSES: dict[str, subprocess.Popen] = {}
 LOCK = threading.Lock()
 JOB_RETENTION_SECONDS = 24 * 60 * 60
 MIN_FREE_DISK_BYTES = 1024 * 1024 * 1024
@@ -62,7 +64,10 @@ def wav_info(p: Path):
                 "channels": w.getnchannels(), "frames": w.getnframes()}
 
 def run_separation(job_id: str, source: Path, workdir: Path):
+    cancel_event = CANCEL_EVENTS.setdefault(job_id, threading.Event())
     try:
+        if cancel_event.is_set():
+            raise InterruptedError("ผู้ใช้ยกเลิกงาน")
         # Normalize every input (including WAV) to a predictable stereo 44.1 kHz PCM source.
         # This keeps all four generated stems aligned with the iPad Live audio/memory target.
         import imageio_ffmpeg
@@ -85,14 +90,33 @@ def run_separation(job_id: str, source: Path, workdir: Path):
         if conv.returncode != 0 or not converted.exists() or converted.stat().st_size < 44:
             raise RuntimeError("แปลงไฟล์ต้นฉบับเป็น WAV stereo 44.1 kHz ไม่สำเร็จ: " + (conv.stderr or conv.stdout or "")[-2500:])
         input_audio = converted
+        if cancel_event.is_set():
+            raise InterruptedError("ผู้ใช้ยกเลิกงาน")
         with LOCK: JOBS[job_id].update(state="running", progress="กำลังตรวจสอบ AI runtime และเตรียมแยกเสียง…")
         import torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
         with LOCK: JOBS[job_id].update(device=device, progress=f"กำลังแยก 4 Stem ด้วย Demucs HTDemucs ({device.upper()}) — อาจใช้เวลาหลายนาที")
         cmd = [sys.executable, "-m", "demucs", "-n", "htdemucs", "--device", device, "--out", str(workdir / "separated"), str(input_audio)]
-        proc = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT), env=runtime_env)
-        if proc.returncode:
-            raise RuntimeError((proc.stderr or proc.stdout or "Demucs failed")[-5000:])
+        log_path = workdir / "demucs.log"
+        with log_path.open("w", encoding="utf-8", errors="replace") as log:
+            proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, text=True, cwd=str(ROOT), env=runtime_env)
+            with LOCK: JOB_PROCESSES[job_id] = proc
+            while proc.poll() is None:
+                if cancel_event.wait(0.25):
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+                    raise InterruptedError("ผู้ใช้ยกเลิกงาน")
+            return_code = proc.returncode
+        with LOCK: JOB_PROCESSES.pop(job_id, None)
+        if cancel_event.is_set():
+            raise InterruptedError("ผู้ใช้ยกเลิกงาน")
+        if return_code:
+            log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+            raise RuntimeError((log_text or "Demucs failed")[-5000:])
         candidates = list((workdir / "separated").glob("htdemucs/*"))
         if not candidates:
             raise RuntimeError("Demucs ไม่พบโฟลเดอร์ผลลัพธ์")
@@ -103,10 +127,26 @@ def run_separation(job_id: str, source: Path, workdir: Path):
             if not p.exists(): raise RuntimeError(f"Demucs ไม่ได้สร้างไฟล์ {key}.wav")
             stems[key] = str(p)
         infos = {k: wav_info(Path(v)) for k,v in stems.items()}
+        if cancel_event.is_set():
+            raise InterruptedError("ผู้ใช้ยกเลิกงาน")
         with LOCK:
             JOBS[job_id].update(state="done", progress="แยก Stem เสร็จแล้ว กรุณาฟังตรวจสอบทั้ง 4 แทร็ก", stems=stems, infos=infos, device=device, error="")
+    except InterruptedError:
+        shutil.rmtree(workdir, ignore_errors=True)
+        with LOCK:
+            JOB_PROCESSES.pop(job_id, None)
+            JOBS[job_id].update(state="cancelled", progress="ยกเลิกงานแล้ว · ลบไฟล์ชั่วคราวเรียบร้อย", error="")
     except Exception as e:
-        with LOCK: JOBS[job_id].update(state="error", error=str(e), progress="การแยกเสียงไม่สำเร็จ")
+        with LOCK:
+            JOB_PROCESSES.pop(job_id, None)
+            if cancel_event.is_set():
+                shutil.rmtree(workdir, ignore_errors=True)
+                JOBS[job_id].update(state="cancelled", progress="ยกเลิกงานแล้ว · ลบไฟล์ชั่วคราวเรียบร้อย", error="")
+            else:
+                JOBS[job_id].update(state="error", error=str(e), progress="การแยกเสียงไม่สำเร็จ")
+    finally:
+        with LOCK: JOB_PROCESSES.pop(job_id, None)
+        CANCEL_EVENTS.pop(job_id, None)
 
 @app.get("/", response_class=HTMLResponse)
 def home():
@@ -139,6 +179,7 @@ async def separate(file: UploadFile = File(...)):
                for job in JOBS.values()):
             raise HTTPException(409, "มีงานแยกเสียงกำลังทำงานอยู่ กรุณารอให้งานปัจจุบันเสร็จก่อน")
         JOBS[job_id] = {"state":"uploading","progress":"กำลังรับไฟล์เพลง","source":str(source),"folder":str(folder),"filename":file.filename}
+        CANCEL_EVENTS[job_id] = threading.Event()
     size = 0
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -197,7 +238,12 @@ async def import_moises(vocals: UploadFile = File(...), drums: UploadFile = File
                     out.write(chunk)
             if size < 44: raise HTTPException(400, f"ไฟล์ {key} ว่างหรือไม่ใช่ WAV ที่สมบูรณ์")
             originals[key] = target
-        original_infos = {key:wav_info(path) for key,path in originals.items()}
+        try:
+            original_infos = {key:wav_info(path) for key,path in originals.items()}
+        except (wave.Error, EOFError, OSError, ZeroDivisionError) as exc:
+            raise HTTPException(400, "ไฟล์ Stem ต้องเป็น WAV ที่อ่านได้และมีข้อมูลเสียงครบถ้วน") from exc
+        if any(info["frames"] <= 0 or info["sampleRate"] <= 0 or info["channels"] <= 0 for info in original_infos.values()):
+            raise HTTPException(400, "ไฟล์ Stem มีข้อมูล WAV ไม่สมบูรณ์หรือไม่มีเสียง")
         durations = [info["duration"] for info in original_infos.values()]
         if max(durations) - min(durations) > 0.10:
             raise HTTPException(422, "ความยาว Stem ต่างกันเกิน 0.10 วินาที กรุณาส่งออกใหม่ให้ทุกแทร็กเริ่มและจบตรงกัน")
@@ -236,11 +282,29 @@ async def import_moises(vocals: UploadFile = File(...), drums: UploadFile = File
         with LOCK: JOBS.pop(job_id, None)
         raise
 
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job(job_id: str):
+    with LOCK:
+        job = JOBS.get(job_id)
+        if not job:
+            raise HTTPException(404, "ไม่พบงาน")
+        if job.get("state") not in {"queued", "running"}:
+            raise HTTPException(409, "งานนี้ไม่อยู่ในสถานะที่ยกเลิกได้")
+        event = CANCEL_EVENTS.get(job_id)
+        if event is None:
+            raise HTTPException(409, "ไม่พบตัวควบคุมงาน กรุณารีเฟรชสถานะ")
+        event.set()
+        job.update(state="cancelling", progress="กำลังยกเลิกและหยุดการประมวลผล…")
+    return {"jobId": job_id, "state": "cancelling"}
+
 @app.post("/api/jobs/{job_id}/analyze")
 def analyze_job(job_id: str, data: dict):
     with LOCK: j = JOBS.get(job_id)
     if not j or j.get("state") != "done": raise HTTPException(400, "กรุณาแยกเสียงให้เสร็จก่อน")
-    meter = int(data.get("meter", 4))
+    try:
+        meter = int(data.get("meter", 4))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Meter ไม่ถูกต้อง กรุณาเลือก 3/4 หรือ 4/4")
     if meter not in (3, 4): raise HTTPException(400, "รองรับเฉพาะ 3/4 และ 4/4")
     source = Path(j["folder"]) / "source_normalized.wav"
     if not source.exists(): raise HTTPException(404, "ไม่พบไฟล์ต้นฉบับที่เตรียมไว้")
