@@ -477,7 +477,7 @@ $("loadPack").onclick=async()=>{
   }else{$("analysisSummary").textContent="Pack นี้ไม่มี Beat Grid · สามารถกดวิเคราะห์เพลงใหม่ได้";$("markerEditor").textContent="ยังไม่มี Marker ที่ผูกกับ Beat Grid";$("useSuggestedStart").disabled=true}
   $("export").disabled=false;$("analyze").disabled=false;$("separate").disabled=false;
   renderStems(job);
-  songStartSeconds=Math.max(0,Math.min(masterDuration,Number(manifest.songStartSeconds)||0));$("songStartInput").value=songStartSeconds.toFixed(2);$("songStartStatus").textContent="Song Start จาก Pack · "+songStartSeconds.toFixed(2)+" วินาที";
+  setSongStartSeconds(manifest.songStartSeconds,false);
   ids.forEach(id=>{const value=Math.max(0,Math.min(1.5,Number(manifest.stems?.[id]?.gain??1)));gains[id]=value;const slider=$("g_"+id);if(slider){slider.value=String(value);$("g_"+id+"_v").textContent=Math.round(value*100)+"%"}});
   $("bar").style.width="100%";$("job").className="status ok";$("job").textContent="เปิด Song Pack สำเร็จ · พร้อมแก้ไข BPM, Key, Marker และส่งออกใหม่";
   $("packImportStatus").className="status ok";$("packImportStatus").textContent="เปิด Pack สำเร็จ: "+(manifest.title||file.name)+" · โหลด Stem 4 แทร็กและค่าตั้งต้นแล้ว";
