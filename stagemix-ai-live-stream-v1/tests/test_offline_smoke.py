@@ -69,7 +69,7 @@ def main() -> None:
                     await context.audioWorklet.addModule("./vendor/soundtouch/soundtouch-processor.js");
                     return true;
                 } finally {
-                    await context.close();
+                    context.close();
                 }
             }""")
             assert worklet_loaded, "SoundTouch AudioWorklet did not load while offline"
