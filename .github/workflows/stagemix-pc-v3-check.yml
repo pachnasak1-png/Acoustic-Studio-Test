@@ -23,6 +23,9 @@ jobs:
       - name: Verify StageMix Live V2.34 compatible Song Pack
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_pack_export.py
+      - name: Verify PC Song Pack reopen and edit round trip
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_pack_import.py
       - name: Verify Moises four-stem WAV import and Song Pack export
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_moises_import.py
