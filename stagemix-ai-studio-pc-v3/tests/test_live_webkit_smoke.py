@@ -557,7 +557,7 @@ def main() -> None:
                     };
                 }""")
                 page.locator("#liveKeyChoose").click()
-                page.locator("#liveKeyOptions button").filter(has_text="D Minor").click()
+                page.locator("#liveKeyOptions button").filter(has_text="D Major").click()
                 page.locator("#liveKeyUp").click()
                 live_pitch_writes = page.evaluate("() => window.__livePitchParamWrites")
                 assert live_pitch_writes.count(1) >= 4, live_pitch_writes
