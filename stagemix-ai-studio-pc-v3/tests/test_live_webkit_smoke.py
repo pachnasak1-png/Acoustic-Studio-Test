@@ -263,10 +263,25 @@ def main() -> None:
                     "() => document.querySelector('#transportStatus').textContent.includes('กำลังเล่น 4 Stem พร้อมกัน')",
                     timeout=10000,
                 )
-                pc_page.wait_for_function(
-                    "() => pitchNodes.vocals && pitchNodes.vocals.metrics && pitchNodes.vocals.metrics.outputRms > 0.01",
-                    timeout=10000,
-                )
+                try:
+                    pc_page.wait_for_function(
+                        "() => pitchNodes.vocals && pitchNodes.vocals.metrics && pitchNodes.vocals.metrics.outputRms > 0.01",
+                        timeout=10000,
+                    )
+                except Exception:
+                    print("PC PLAYBACK DEBUG:", pc_page.evaluate("""() => ({
+                        status: $("transportStatus").textContent,
+                        masterPlaying,
+                        contextState: previewContext && previewContext.state,
+                        tracks: [...document.querySelectorAll("#stems audio")].map(a => ({
+                            currentTime: a.currentTime, paused: a.paused, readyState: a.readyState,
+                            playbackRate: a.playbackRate, error: a.error && a.error.message
+                        })),
+                        pitchKeys: Object.keys(pitchNodes),
+                        metrics: pitchNodes.vocals && pitchNodes.vocals.metrics
+                    })"""))
+                    print("PC PAGE ERRORS:", errors)
+                    raise
                 # The first beat at t=0 must not be skipped just because media.currentTime
                 # has advanced a few milliseconds by the time the scheduler starts.
                 pc_page.evaluate("""() => {
