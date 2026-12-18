@@ -37,7 +37,7 @@ def main():
             wav.setnchannels(2)
             wav.setsampwidth(2)
             wav.setframerate(44100)
-            wav.writeframes(b"\\0\\0" * 2 * 44100)
+            wav.writeframes(bytes(4 * 44100))
         infos = studio.validated_wav_infos({"vocals": good})
         assert infos["vocals"]["sampleRate"] == 44100
         bad = root / "not_really_wav.wav"
