@@ -674,6 +674,41 @@ def main() -> None:
                 assert abs(live_audio_measurement["frequency"] - expected_live_hz) / expected_live_hz < 0.04, {
                     "measured": live_audio_measurement, "expectedHz": expected_live_hz
                 }
+
+                # Verify actual tempo direction and pitch preservation at both sides
+                # of the source BPM, not only the displayed BPM or AudioParam values.
+                for _ in range(3):
+                    page.locator("#liveKeyDown").click()
+                page.locator("#bpm").fill("132")
+                page.locator("#bpm").dispatch_event("change")
+                faster_measurement = page.evaluate("""async () => {
+                    const audio = audioEls[ids[0]], before = audio.currentTime;
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    const elapsed = audio.currentTime - before;
+                    const output = window.__liveMasterOutput, context = output.context;
+                    const analyser = context.createAnalyser(); analyser.fftSize = 32768;
+                    output.connect(analyser); analyser.connect(context.destination);
+                    await new Promise(resolve => setTimeout(resolve, 1200));
+                    const bins = new Float32Array(analyser.frequencyBinCount);
+                    analyser.getFloatFrequencyData(bins);
+                    let peak = -Infinity, index = 0;
+                    for (let i = 1; i < bins.length; i++) if (bins[i] > peak) { peak = bins[i]; index = i; }
+                    analyser.disconnect();
+                    return {elapsed, frequency: index * context.sampleRate / analyser.fftSize, peakDb: peak};
+                }""")
+                print("LIVE +10 BPM MEASUREMENT:", faster_measurement)
+                assert 1.03 <= faster_measurement["elapsed"] <= 1.17, faster_measurement
+                assert abs(faster_measurement["frequency"] - 440) / 440 < 0.04, faster_measurement
+
+                page.locator("#bpm").fill("108")
+                page.locator("#bpm").dispatch_event("change")
+                slower_measurement = page.evaluate("""async () => {
+                    const audio = audioEls[ids[0]], before = audio.currentTime;
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    return {elapsed: audio.currentTime - before, playbackRate: audio.playbackRate};
+                }""")
+                print("LIVE -10 BPM MEASUREMENT:", slower_measurement)
+                assert 0.83 <= slower_measurement["elapsed"] <= 0.97, slower_measurement
                 page.locator("#stop").click()
                 assert not errors, errors
 
