@@ -704,7 +704,10 @@ def main() -> None:
                     window.__liveContinuousClickTimes = [];
                     const original = scheduleClickBeat;
                     scheduleClickBeat = (when, beatIndex, level, meter) => {
-                        if (playing && !countingIn) window.__liveContinuousClickTimes.push(when);
+                        if (playing && !countingIn) {
+                            window.__liveContinuousClickTimes.push(when);
+                            return null;
+                        }
                         return original(when, beatIndex, level, meter);
                     };
                 }""")
