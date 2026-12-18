@@ -674,7 +674,7 @@ def main() -> None:
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__pcHalfTimeOriginalFire; }")
 
-                # 12-second real-audio soak: keep all four stems playing while the
+                # 30-second real-audio soak: keep all four stems playing while the
                 # production oscillator Click scheduler runs at the corrected 78 BPM.
                 # Capture actual Web Audio oscillator start times and compare them to
                 # the source Beat Grid, then verify nodes are released on pause.
@@ -696,7 +696,7 @@ def main() -> None:
                     $("countOn").checked = false;
                 }""")
                 pc_page.locator("#masterPlay").click()
-                pc_page.wait_for_timeout(12000)
+                pc_page.wait_for_timeout(30000)
                 pc_soak = pc_page.evaluate("""() => ({
                     playing: masterPlaying,
                     paused: getMasterAudio().map(a => a.paused),
@@ -706,8 +706,8 @@ def main() -> None:
                     currentTimes: getMasterAudio().map(a => a.currentTime)
                 })""")
                 assert pc_soak["playing"] and not any(pc_soak["paused"]), pc_soak
-                assert min(pc_soak["currentTimes"]) > 15, pc_soak
-                assert len(pc_soak["events"]) >= 12, pc_soak
+                assert min(pc_soak["currentTimes"]) > 30, pc_soak
+                assert len(pc_soak["events"]) >= 30, pc_soak
                 soak_intervals = [b - a for a, b in zip(pc_soak["times"], pc_soak["times"][1:])]
                 assert all(abs(value - 60 / 78.0) < .07 for value in soak_intervals), soak_intervals
                 for event in pc_soak["events"]:
