@@ -259,10 +259,10 @@ async function runMasterSectionCountIn(sec,pre,target,bars,meter){
   list.forEach(a=>{a.currentTime=target;a.playbackRate=rate});
   $("transportStatus").textContent="กำลังเตรียมเสียงเข้าท่อน "+(sec.label||"ถัดไป");
   if(!await waitForMasterAudioReady(list,target,token))return;
-  const playPromises=list.map(a=>a.play());masterCounting=false;masterSectionBusy=false;masterPlaying=true;masterLastClock=target;$("transportStatus").textContent="กำลังเล่น · เข้าท่อน "+(sec.label||"ถัดไป");
+  const playPromises=list.map(a=>a.play());masterCounting=false;masterSectionBusy=false;masterPlaying=true;masterLastClock=target;
   scheduleMasterClick(startBeat+1);if($("clickOn").checked)fireMasterClick(previewContext.currentTime+.02,startBeat%meter,+$("clickVol").value);
   await Promise.all(playPromises);if(token!==masterTestToken){list.forEach(a=>a.pause());return}
-  startMasterSectionMonitor();
+  $("transportStatus").textContent="กำลังเล่น · เข้าท่อน "+(sec.label||"ถัดไป");startMasterSectionMonitor();
  }catch(e){if(token===masterTestToken){masterCounting=false;masterSectionBusy=false;masterPlaying=false;cancelMasterClicks();stopMasterClock();list.forEach(a=>a.pause());$("transportStatus").textContent="Count-in ท่อนถัดไปไม่สำเร็จ: "+e.message}}
 }
 
