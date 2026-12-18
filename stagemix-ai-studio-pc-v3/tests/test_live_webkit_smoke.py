@@ -145,7 +145,10 @@ def main() -> None:
                         configurable: true,
                         get() { return descriptor.get.call(this); },
                         set(value) {
-                            if (Math.abs(Number(value) - 2.25) < .001) window.__liveSongStartSeekOffsets.push(Number(value));
+                            if (Math.abs(Number(value) - 2.25) < .001) {
+                                window.__liveSongStartSeekOffsets.push(Number(value));
+                                window.__liveFirstAudio = this;
+                            }
                             return descriptor.set.call(this, value);
                         }
                     });
@@ -682,7 +685,7 @@ def main() -> None:
                 page.locator("#bpm").fill("132")
                 page.locator("#bpm").dispatch_event("change")
                 faster_measurement = page.evaluate("""async () => {
-                    const audio = audioEls[ids[0]], before = audio.currentTime;
+                    const audio = window.__liveFirstAudio, before = audio.currentTime;
                     await new Promise(resolve => setTimeout(resolve, 1000));
                     const elapsed = audio.currentTime - before;
                     const output = window.__liveMasterOutput, context = output.context;
@@ -703,7 +706,7 @@ def main() -> None:
                 page.locator("#bpm").fill("108")
                 page.locator("#bpm").dispatch_event("change")
                 slower_measurement = page.evaluate("""async () => {
-                    const audio = audioEls[ids[0]], before = audio.currentTime;
+                    const audio = window.__liveFirstAudio, before = audio.currentTime;
                     await new Promise(resolve => setTimeout(resolve, 1000));
                     return {elapsed: audio.currentTime - before, playbackRate: audio.playbackRate};
                 }""")
