@@ -13,7 +13,7 @@ class HealthHandler(BaseHTTPRequestHandler):
         if self.path != "/api/ping":
             self.send_error(404)
             return
-        payload = json.dumps({"ok": bool(self.server.health_ok)}).encode("utf-8")
+        payload = json.dumps({"ok": bool(self.server.health_ok), "build": self.server.build}).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
@@ -40,6 +40,7 @@ def main():
     system_root = os.environ["SystemRoot"]
     server = ThreadingHTTPServer(("127.0.0.1", 8765), HealthHandler)
     server.health_ok = True
+    server.build = "StageMix-PC-V3-20261218-BPM-OFFLINE-2"
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -52,6 +53,13 @@ def main():
             assert reused.returncode == 0, output
             assert "An existing StageMix server is already running" in output, output
             assert not (root / ".venv").exists(), "Existing server check created an unnecessary virtual environment"
+
+            server.build = "StageMix-PC-V3-previous"
+            stale = run_launcher(root, system_root)
+            stale_output = stale.stdout + stale.stderr
+            assert stale.returncode != 0, stale_output
+            assert "incompatible StageMix version" in stale_output, stale_output
+            assert not (root / ".venv").exists(), "Stale server check created an unnecessary virtual environment"
 
             server.health_ok = False
             occupied = run_launcher(root, system_root)
