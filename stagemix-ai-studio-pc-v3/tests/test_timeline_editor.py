@@ -20,10 +20,10 @@ require('countInBars:i===0?0:(Number(m.countInBars)||2)', "AI section Count-in v
 require("Math.abs(bpm-old/2)<.5", "half-time BPM correction preserves every second detected beat timestamp")
 require("Math.abs(bpm-old*2)<1", "double-time BPM correction inserts midpoint beats without discarding detected timing")
 require("analysis.tempoHalfCandidateBpm=null;analysis.tempoDoubleCandidateBpm=null;updateTempoCandidateButton()", "a used pulse candidate is cleared so it cannot be applied twice")
-require("span_intervals = (beat_times[span:] - beat_times[:-span]) / float(span)", "BPM estimate averages multiple beat intervals to reduce onset-frame quantization error")
-require("refined_period_bpm(tracker_bpm / 2)", "half-time BPM is refined below the onset frame resolution")
-require("refined_grid_phase(60.0 / half_time_candidate_bpm)", "half-time pulse phase is aligned against the complete onset envelope")
-require('"tempoHalfCandidateOffset": round(half_time_candidate_offset, 4)', "AI exports the refined half-time grid phase")
+assert "span_intervals = (beat_times[span:] - beat_times[:-span]) / float(span)" in analyzer_source, "BPM estimate averages multiple beat intervals to reduce onset-frame quantization error"
+assert "refined_period_bpm(tracker_bpm / 2)" in analyzer_source, "half-time BPM is refined below the onset frame resolution"
+assert "refined_grid_phase(60.0 / half_time_candidate_bpm)" in analyzer_source, "half-time pulse phase is aligned against the complete onset envelope"
+assert '"tempoHalfCandidateOffset": round(half_time_candidate_offset, 4)' in analyzer_source, "AI exports the refined half-time grid phase"
 require("Number.isFinite(Number(analysis.tempoHalfCandidateOffset))", "manual half-time selection uses the phase-refined grid from the original song")
 require("const period=60/bpm;for(let i=0,t=gridOffset;t<dur", "half-time correction creates a stable beat grid at the refined pulse period")
 require("analysis.firstBeatTime=gridOffset;analysis.downbeatOffset=gridOffset", "corrected half-time grid updates Beat 1 and downbeat metadata together")
