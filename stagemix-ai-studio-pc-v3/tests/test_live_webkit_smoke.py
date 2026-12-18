@@ -287,6 +287,7 @@ def main() -> None:
                         ])
                     );
                     renderStems({infos});
+                    $("startVoiceOn").checked = false;
                 }""")
                 pc_page.wait_for_function(
                     "() => [...document.querySelectorAll('#stems audio')].length === 4 "
