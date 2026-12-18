@@ -464,8 +464,9 @@ async def import_pack(file: UploadFile = File(...)):
                         or (index == 0 and count_bars > 0)
                         or (count_bars and section_beat - count_bars * meter <= previous_section_beat)):
                     raise HTTPException(422, "Section Marker ไม่ตรงกับ Beat Grid หรือ Count In ทับท่อนก่อนหน้า")
-            elif section_beat < (-1 if index == 0 else 0) or count_bars:
-                raise HTTPException(422, "Section Marker ที่มี Count In ต้องมี Beat Grid ที่ถูกต้อง")
+            elif (section_beat < (-1 if index == 0 else 0) or count_bars
+                  or (index > 0 and section_beat <= previous_section_beat)):
+                raise HTTPException(422, "Section Marker ที่มี Count In ต้องมี Beat Grid ที่ถูกต้องและเรียงตามลำดับ")
             sections.append({**item, "id": section_id, "label": section_label,
                              "startTime": section_time, "startBeat": section_beat,
                              "startBar": section_bar, "countInBars": count_bars})
