@@ -165,7 +165,7 @@ def analyze_song(path: str, meter: int = 4) -> dict:
             "startBeat": int(beat_index),
             "startBar": int(beat_index // meter) + 1,
             "confidence": round(confidence, 2),
-            "countInBars": 0,
+            "countInBars": 0 if i == 0 else 2,
         })
 
     beat_diffs = np.diff(beat_times)
