@@ -182,6 +182,11 @@ def run_separation(job_id: str, source: Path, workdir: Path):
 def home():
     return (ROOT / "index.html").read_text(encoding="utf-8")
 
+@app.get("/api/ping")
+def ping():
+    return {"ok": True, "service": "StageMix AI Studio"}
+
+
 @app.get("/api/health")
 def health():
     try:
