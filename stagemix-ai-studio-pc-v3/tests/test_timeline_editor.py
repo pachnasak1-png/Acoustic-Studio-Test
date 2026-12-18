@@ -15,6 +15,10 @@ require('Math.floor((Number(m.startBeat)-previousBeat-1)/meter)', "Count-in cann
 # Manual BPM correction keeps reference metadata aligned with the rebuilt grid.
 require('analysis.firstBeatTime=first;analysis.downbeatOffset=first', "Beat 1 and downbeat metadata stay synchronized")
 require('analysis.beatTimes=Array.from({length:count}', "manual BPM rebuilds the beat grid")
+require('step="0.01" value="120"', "source and correction BPM controls retain fractional BPM precision")
+require('Number(d.bpm).toFixed(2)', "AI-detected fractional BPM is not rounded before PC playback")
+require('String(analysis.bpm||manifest.baseBpm||120)', "Song Pack reopen prefers precise analysis BPM over a legacy rounded base BPM")
+require('String(manifest.playBpm||manifest.analysis?.bpm||manifest.baseBpm||120)', "Song Pack without explicit play tempo defaults to precise analyzed BPM")
 require("const playTempoFollowsBase=Math.abs(getMasterBpm()-old)<.05", "manual source BPM correction detects when playback tempo is still following the old base")
 require('if(playTempoFollowsBase)$("playBpm").value=String(bpm)', "manual source BPM correction follows the new base unless playback tempo was independently changed")
 require("const previousBaseBpm=Number(analysis.bpm),playTempoFollowsBase=Math.abs(getMasterBpm()-previousBaseBpm)<.05", "Beat Grid correction compares playback tempo with the previous source BPM")
