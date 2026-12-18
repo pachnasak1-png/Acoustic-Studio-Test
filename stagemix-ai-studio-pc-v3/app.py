@@ -292,6 +292,111 @@ async def import_moises(vocals: UploadFile = File(...), drums: UploadFile = File
         with LOCK: JOBS.pop(job_id, None)
         raise
 
+@app.post("/api/import-pack")
+async def import_pack(file: UploadFile = File(...)):
+    """Safely reopen a StageMix Song Pack in PC Studio for further editing."""
+    if not file.filename or Path(file.filename).suffix.lower() != ".stagemix":
+        raise HTTPException(400, "กรุณาเลือกไฟล์ .stagemix")
+    cleanup_old_jobs()
+    if shutil.disk_usage(WORK).free < MIN_FREE_DISK_BYTES:
+        raise HTTPException(507, "พื้นที่ไดรฟ์เหลือน้อยกว่า 1 GB กรุณาเพิ่มพื้นที่ก่อนเปิด Song Pack")
+    job_id = uuid.uuid4().hex[:12]
+    folder = WORK / job_id
+    with LOCK:
+        if any(job.get("state") in {"uploading", "queued", "running", "cancelling"}
+               for job in JOBS.values()):
+            raise HTTPException(409, "มีงานประมวลผลกำลังทำงานอยู่ กรุณารอให้งานปัจจุบันเสร็จก่อน")
+        JOBS[job_id] = {"state": "uploading", "progress": "กำลังตรวจสอบ Song Pack",
+                        "folder": str(folder), "filename": file.filename, "source": ""}
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        pack_path = folder / "incoming.stagemix"
+        total = 0
+        with pack_path.open("wb") as out:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > 1500 * 1024 * 1024:
+                    raise HTTPException(413, "Song Pack ใหญ่เกินกำหนด (สูงสุด 1.5 GB)")
+                out.write(chunk)
+        expected = {"manifest.json"} | {f"stems/{key}.audio" for key in ("vocals", "drums", "bass", "other")}
+        try:
+            with zipfile.ZipFile(pack_path, "r") as archive:
+                members = archive.infolist()
+                names = [item.filename for item in members]
+                if len(names) != len(expected) or set(names) != expected:
+                    raise HTTPException(422, "โครงสร้าง Song Pack ไม่ถูกต้อง หรือมีไฟล์ที่ไม่รองรับ")
+                manifest_info = archive.getinfo("manifest.json")
+                if manifest_info.file_size > 2 * 1024 * 1024:
+                    raise HTTPException(422, "ไฟล์ Manifest ใหญ่เกินกำหนด")
+                manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
+                if not isinstance(manifest, dict) or manifest.get("format") != "StageMixAI" or manifest.get("version") != 1:
+                    raise HTTPException(422, "ไม่รู้จักรูปแบบ Song Pack นี้")
+                stem_meta = manifest.get("stems")
+                if not isinstance(stem_meta, dict):
+                    raise HTTPException(422, "Song Pack ไม่มีข้อมูล Stem ครบถ้วน")
+                stems = {}
+                for key in ("vocals", "drums", "bass", "other"):
+                    member_name = f"stems/{key}.audio"
+                    info = archive.getinfo(member_name)
+                    if info.file_size < 44 or info.file_size > 500 * 1024 * 1024:
+                        raise HTTPException(422, f"ขนาดไฟล์ {key} ใน Song Pack ไม่ถูกต้อง")
+                    meta = stem_meta.get(key)
+                    if not isinstance(meta, dict) or meta.get("path") != member_name:
+                        raise HTTPException(422, f"ข้อมูลตำแหน่งไฟล์ {key} ใน Manifest ไม่ถูกต้อง")
+                    target = folder / f"{key}.wav"
+                    copied = 0
+                    with archive.open(info, "r") as src, target.open("wb") as dst:
+                        while True:
+                            chunk = src.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            copied += len(chunk)
+                            if copied > 500 * 1024 * 1024:
+                                raise HTTPException(422, f"ไฟล์ {key} ใหญ่เกินกำหนด")
+                            dst.write(chunk)
+                    if copied != info.file_size:
+                        raise HTTPException(422, f"ไฟล์ {key} ใน Song Pack ไม่สมบูรณ์")
+                    stems[key] = str(target)
+        except (zipfile.BadZipFile, zipfile.LargeZipFile, json.JSONDecodeError, UnicodeDecodeError,
+                KeyError, RuntimeError, EOFError, OSError) as exc:
+            raise HTTPException(422, "ไฟล์ Song Pack เสียหายหรืออ่านไม่ได้") from exc
+        infos = validated_wav_infos({key: Path(path) for key, path in stems.items()})
+        durations = [infos[key]["duration"] for key in stems]
+        rates = [infos[key]["sampleRate"] for key in stems]
+        if max(durations) - min(durations) > 0.10:
+            raise HTTPException(422, "ความยาว Stem ใน Song Pack ไม่ตรงกันเกิน 0.10 วินาที")
+        if len(set(rates)) != 1:
+            raise HTTPException(422, "Sample Rate ของ Stem ใน Song Pack ไม่ตรงกัน")
+        import imageio_ffmpeg
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        runtime_env = os.environ.copy()
+        runtime_env["PATH"] = str(Path(ffmpeg).resolve().parent) + os.pathsep + runtime_env.get("PATH", "")
+        runtime_env["IMAGEIO_FFMPEG_EXE"] = ffmpeg
+        source_mix = folder / "source_normalized.wav"
+        args = [ffmpeg, "-y"]
+        for key in ("vocals", "drums", "bass", "other"):
+            args += ["-i", stems[key]]
+        args += ["-filter_complex", "[0:a][1:a][2:a][3:a]amix=inputs=4:duration=longest:normalize=0[mix]",
+                 "-map", "[mix]", "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", str(source_mix)]
+        mix = subprocess.run(args, capture_output=True, text=True, env=runtime_env)
+        if mix.returncode or not source_mix.exists() or source_mix.stat().st_size < 44:
+            raise HTTPException(422, "สร้างไฟล์รวมสำหรับวิเคราะห์เพลงจาก Pack ไม่สำเร็จ")
+        pack_path.unlink(missing_ok=True)
+        with LOCK:
+            JOBS[job_id].update(state="done", progress="เปิด Song Pack สำเร็จ · พร้อมแก้ไขและส่งออกใหม่",
+                                source=str(source_mix), stems=stems, infos=infos, device="pack",
+                                analysis=manifest.get("analysis"), error="")
+        return {"jobId": job_id, "manifest": manifest}
+    except Exception:
+        shutil.rmtree(folder, ignore_errors=True)
+        with LOCK:
+            JOBS.pop(job_id, None)
+        raise
+
+
 @app.post("/api/jobs/{job_id}/cancel")
 def cancel_job(job_id: str):
     with LOCK:
