@@ -126,6 +126,13 @@ def main() -> None:
         }
         assert abs(detected - tracker) < 0.01, result
         assert result.get("tempoHalfCandidateOffset") is not None and 0 <= float(result["tempoHalfCandidateOffset"]) < 60.0 / float(half_candidate), result
+        candidate_period = 60.0 / float(half_candidate)
+        suggested_start = float(result["suggestedSongStartSeconds"])
+        previous_grid_beat = float(result["tempoHalfCandidateOffset"]) + math.floor(
+            (suggested_start - float(result["tempoHalfCandidateOffset"])) / candidate_period
+        ) * candidate_period
+        if 0 <= previous_grid_beat <= suggested_start and suggested_start - previous_grid_beat <= 0.12:
+            assert abs(suggested_start - previous_grid_beat) < 0.002, result
         print(f"PASS half-time ambiguity: tracker {tracker:.2f} BPM · alternative {float(half_candidate):.2f} BPM · phase {float(result['tempoHalfCandidateOffset']):.3f}s")
 
     print(f"PASS: {len(cases)} synthetic BPM analysis cases plus half-time ambiguity")
