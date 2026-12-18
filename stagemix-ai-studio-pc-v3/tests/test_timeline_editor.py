@@ -18,6 +18,8 @@ require('analysis.beatTimes=Array.from({length:count}', "manual BPM rebuilds the
 require('step="0.01" value="120"', "source and correction BPM controls retain fractional BPM precision")
 require('Number(d.bpm).toFixed(2)', "AI-detected fractional BPM is not rounded before PC playback")
 require('ความสม่ำเสมอ Beat', "beat interval regularity is not mislabeled as BPM correctness confidence")
+require('if(d.tempoDoubled)', "detected double-time pulse is disclosed for user listening confirmation")
+require('"tempoTrackerBpm": round(tracker_bpm, 2)', "Song Pack analysis retains the original beat-tracker BPM for diagnostics")
 require('String(analysis.bpm||manifest.baseBpm||120)', "Song Pack reopen prefers precise analysis BPM over a legacy rounded base BPM")
 require('String(manifest.playBpm||manifest.analysis?.bpm||manifest.baseBpm||120)', "Song Pack without explicit play tempo defaults to precise analyzed BPM")
 require("const playTempoFollowsBase=Math.abs(getMasterBpm()-old)<.05", "manual source BPM correction detects when playback tempo is still following the old base")
