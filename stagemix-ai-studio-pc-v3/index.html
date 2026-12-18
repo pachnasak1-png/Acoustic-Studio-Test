@@ -248,8 +248,10 @@ async function runMasterSectionCountIn(sec,pre,target,bars,meter){
  if(masterSectionBusy||!masterPlaying)return;masterSectionBusy=true;masterPlaying=false;cancelMasterClicks();
  if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}
  const token=masterTestToken,rate=masterRate(),beats=analysis.beatTimes,startBeat=Number(sec.startBeat),preBeat=startBeat-bars*meter,total=bars*meter,list=getMasterAudio();
- list.forEach(a=>{a.pause();a.currentTime=pre});masterCounting=true;$("transportStatus").textContent="เตรียมเสียงก่อน Count-in ท่อน "+(sec.label||"ถัดไป");
+ list.forEach(a=>{a.pause();a.currentTime=target});masterCounting=true;$("transportStatus").textContent="เตรียมเสียงเข้าท่อนและตำแหน่ง Count-in";
  try{
+  if(!await waitForMasterAudioReady(list,target,token))return;
+  list.forEach(a=>{a.currentTime=pre});
   if(!await waitForMasterAudioReady(list,pre,token))return;
   $("transportStatus").textContent="Count-in ก่อน "+(sec.label||"ท่อนถัดไป")+" · "+bars+" ห้อง";
   const startAt=previewContext.currentTime+.1;
