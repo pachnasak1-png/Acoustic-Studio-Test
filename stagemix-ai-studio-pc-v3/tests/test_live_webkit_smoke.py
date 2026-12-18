@@ -782,6 +782,7 @@ def main() -> None:
                 # of the source BPM, not only the displayed BPM or AudioParam values.
                 for _ in range(3):
                     page.locator("#liveKeyDown").click()
+                page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
                 page.locator("#bpm").fill("132")
                 page.locator("#bpm").dispatch_event("change")
                 page.wait_for_function(
@@ -789,6 +790,11 @@ def main() -> None:
                     "&& window.__liveAudioElements.every(a => !a.paused && a.currentTime > 8.5)",
                     timeout=10000,
                 )
+                page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 5", timeout=8000)
+                faster_live_clicks = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
+                faster_live_intervals = [b - a for a, b in zip(faster_live_clicks, faster_live_clicks[1:])]
+                assert all(abs(value - 60 / 132) < .07 for value in faster_live_intervals[1:3]), faster_live_intervals
                 # Seek all four stems together beyond the only section marker so the
                 # tempo measurement cannot include a section Count-in reposition.
                 page.locator("#seek").evaluate("""el => {
@@ -845,6 +851,11 @@ def main() -> None:
                 # Let the section scheduler observe the new seek position before
                 # starting the slow-tempo clock measurement.
                 page.wait_for_timeout(1000)
+                page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 5", timeout=8000)
+                slower_live_clicks = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
+                slower_live_intervals = [b - a for a, b in zip(slower_live_clicks, slower_live_clicks[1:])]
+                assert all(abs(value - 60 / 108) < .08 for value in slower_live_intervals[1:3]), slower_live_intervals
                 slower_measurement = page.evaluate("""async () => {
                     const audio = window.__liveAudioElements[0], before = audio.currentTime, wallStart = window.__liveMasterOutput.context.currentTime;
                     await new Promise(resolve => setTimeout(resolve, 1000));
