@@ -217,10 +217,12 @@ jobs:
           python-version: '3.11'
       - name: Install Playwright
         run: python -m pip install --no-cache-dir playwright
-      - name: Install WebKit browser dependencies
-        run: python -m playwright install --with-deps webkit
+      - name: Install WebKit and Chromium browser dependencies
+        run: python -m playwright install --with-deps webkit chromium
       - name: Import Song Pack and test Live AudioWorklet in WebKit
         run: python stagemix-ai-studio-pc-v3/tests/test_live_webkit_smoke.py
+      - name: Verify Live service worker and offline reload in Chromium
+        run: python stagemix-ai-live-stream-v1/tests/test_offline_smoke.py
 
   package-pc-release:
     needs:
