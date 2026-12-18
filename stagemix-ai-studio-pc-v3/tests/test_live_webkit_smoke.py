@@ -260,6 +260,29 @@ def main() -> None:
                     "() => pitchNodes.vocals && pitchNodes.vocals.metrics && pitchNodes.vocals.metrics.outputRms > 0.01",
                     timeout=10000,
                 )
+                # The first beat at t=0 must not be skipped just because media.currentTime
+                # has advanced a few milliseconds by the time the scheduler starts.
+                pc_page.evaluate("""() => {
+                    masterPause();
+                    analysis = {duration: 12, bpm: 120, beatTimes: [0, .5, 1, 1.5, 2, 2.5]};
+                    document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = .02; });
+                    window.__scheduledClickBeats = [];
+                    window.__originalFireMasterClick = fireMasterClick;
+                    fireMasterClick = (when, beat) => window.__scheduledClickBeats.push({when, beat});
+                    masterPlaying = true;
+                    scheduleMasterClick();
+                }""")
+                pc_page.wait_for_function(
+                    "() => window.__scheduledClickBeats && window.__scheduledClickBeats.length > 0",
+                    timeout=3000,
+                )
+                first_click = pc_page.evaluate("() => window.__scheduledClickBeats[0]")
+                assert first_click["beat"] == 0, first_click
+                pc_page.evaluate("""() => {
+                    masterPause();
+                    fireMasterClick = window.__originalFireMasterClick;
+                    analysis = null;
+                }""")
                 pc_page.evaluate("""() => {
                     window.__pcTempoApplied = null;
                     const original = applyPCPlaybackRate;
