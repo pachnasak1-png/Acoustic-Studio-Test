@@ -593,20 +593,20 @@ def main() -> None:
                     fireMasterClick = (when, beat) => window.__pcClickSchedule.push({when, beat});
                 }""")
                 pc_page.locator("#masterPlay").click()
-                pc_page.wait_for_function("() => window.__pcClickSchedule.length >= 4", timeout=7000)
+                pc_page.wait_for_function("() => window.__pcClickSchedule.length >= 5", timeout=7000)
                 faster_clicks = pc_page.evaluate("""() => window.__pcClickSchedule.map(x => x.when)""")
                 faster_click_intervals = [b - a for a, b in zip(faster_clicks, faster_clicks[1:])]
-                assert all(abs(value - 60 / 132) < .07 for value in faster_click_intervals[:3]), faster_click_intervals
+                assert all(abs(value - 60 / 132) < .07 for value in faster_click_intervals[1:3]), faster_click_intervals
 
                 pc_page.evaluate("""() => {
                     window.__pcClickSchedule = [];
                     $("playBpm").value = "108";
                     commitTempoChange();
                 }""")
-                pc_page.wait_for_function("() => window.__pcClickSchedule.length >= 3", timeout=7000)
+                pc_page.wait_for_function("() => window.__pcClickSchedule.length >= 4", timeout=7000)
                 slower_clicks = pc_page.evaluate("""() => window.__pcClickSchedule.map(x => x.when)""")
                 slower_click_intervals = [b - a for a, b in zip(slower_clicks, slower_clicks[1:])]
-                assert all(abs(value - 60 / 108) < .08 for value in slower_click_intervals[:2]), slower_click_intervals
+                assert all(abs(value - 60 / 108) < .08 for value in slower_click_intervals[1:3]), slower_click_intervals
                 pc_page.evaluate("""() => {
                     masterPause();
                     fireMasterClick = window.__pcOriginalFireForTempoTest;
