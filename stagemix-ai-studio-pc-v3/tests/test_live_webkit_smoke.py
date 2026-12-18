@@ -384,6 +384,7 @@ def main() -> None:
                     "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
                     timeout=10000,
                 )
+                pc_page.wait_for_timeout(1000)
                 pc_page.locator("#playBpm").fill("132")
                 pc_page.locator("#playBpm").dispatch_event("change")
                 pc_faster = pc_page.evaluate("""async () => {
@@ -415,6 +416,7 @@ def main() -> None:
                     "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
                     timeout=10000,
                 )
+                pc_page.wait_for_timeout(1000)
                 pc_slower = pc_page.evaluate("""async () => {
                     const audio=document.querySelector('#preview_vocals'),before=audio.currentTime,wall=performance.now();
                     await new Promise(resolve=>setTimeout(resolve,1000));
