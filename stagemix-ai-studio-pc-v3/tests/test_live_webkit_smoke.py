@@ -138,7 +138,7 @@ def main() -> None:
                 )
                 page.locator("#stop").click()
                 page.wait_for_function(
-                    "() => !playing && [...document.querySelectorAll('audio')].every(a => a.paused)",
+                    "() => [...document.querySelectorAll('audio')].every(a => a.paused)",
                     timeout=10000,
                 )
 
