@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, os, re, shutil, subprocess, sys, threading, time, uuid, wave, zipfile
+import json, os, re, shutil, struct, subprocess, sys, threading, time, uuid, wave, zipfile
 from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -269,7 +269,6 @@ def get_waveform(job_id: str, stem: str):
     if not j or j.get("state") != "done" or stem not in j.get("stems", {}):
         raise HTTPException(404, "ไม่พบ Stem")
     try:
-        import numpy as np
         peaks = []
         with wave.open(str(j["stems"][stem]), "rb") as audio:
             width = audio.getsampwidth()
@@ -283,9 +282,8 @@ def get_waveform(job_id: str, stem: str):
                 raw = audio.readframes(chunk)
                 if not raw:
                     break
-                samples = np.frombuffer(raw, dtype="<i2")
-                if samples.size:
-                    peaks.append(round(float(np.max(np.abs(samples))) / 32768.0, 4))
+                peak = max((abs(sample[0]) for sample in struct.iter_unpack("<h", raw)), default=0)
+                peaks.append(round(float(peak) / 32768.0, 4))
         return {"stem": stem, "duration": frames / max(1, rate), "peaks": peaks}
     except Exception as exc:
         raise HTTPException(422, "สร้าง Waveform ไม่สำเร็จ: " + str(exc))
