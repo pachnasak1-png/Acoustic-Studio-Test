@@ -168,6 +168,9 @@ jobs:
           } finally {
             Pop-Location
           }
+      - name: Verify launcher reuses an existing StageMix server without a duplicate port bind
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_windows_port_reuse.py
       - name: Install Windows CUDA 12.1 PyTorch build
         run: python -m pip install --no-cache-dir torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
       - name: Install StageMix dependencies on Windows
