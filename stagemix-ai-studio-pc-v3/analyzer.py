@@ -128,6 +128,16 @@ def analyze_song(path: str, meter: int = 4) -> dict:
             half_time_candidate_bpm, half_time_candidate_offset = refined_grid_tempo_and_phase(
                 60.0 / (tracker_bpm / 2)
             )
+            # Start playback on the pulse when the first audible sample is only
+            # a short pickup/leading-silence distance after that beat. This lets
+            # the first Click coincide with the source instead of being skipped
+            # because Song Start is a few frames after Beat 1.
+            candidate_period = 60.0 / half_time_candidate_bpm
+            previous_grid_beat = half_time_candidate_offset + np.floor(
+                (suggested_song_start - half_time_candidate_offset) / candidate_period
+            ) * candidate_period
+            if 0 <= previous_grid_beat <= suggested_song_start and suggested_song_start - previous_grid_beat <= 0.12:
+                suggested_song_start = float(previous_grid_beat)
 
     if not 40 <= bpm <= 240:
         raise ValueError("AI ประเมิน BPM อยู่นอกช่วง 40–240 กรุณากำหนด BPM เอง")
