@@ -33,6 +33,7 @@ require("nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[be
 require("nextBeat=oldBeat*2", "double-time BPM correction remaps section marker beat indices")
 require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
 require("currentSongTime-.06", "PC Click keeps the first beat when media startup advances by up to 60 ms")
+require("t>=nowSong-.06", "PC Click never fires a beat more than 60 ms after its grid position")
 require("function scheduleMasterClick(firstBeatIndex=null)", "PC Click scheduler accepts a pre-scheduled first beat")
 require("firstBeatIndex+1:null", "PC Click does not duplicate the first beat after synchronized playback start")
 require("fireMasterClick(previewContext.currentTime+.02", "PC schedules the first click alongside the four media play calls")
