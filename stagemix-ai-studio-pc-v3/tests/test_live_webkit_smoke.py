@@ -522,6 +522,45 @@ def main() -> None:
                 )
                 pc_page.locator("#masterStop").click()
 
+                # Correcting the detected source BPM must not invert the playback-rate
+                # relationship. If playback was following the old base, it follows the
+                # corrected base; an independently selected playback tempo is preserved.
+                pc_page.evaluate("""() => {
+                    analysis = {
+                        duration: 60, bpm: 120, meter: 4, firstBeatTime: 0, downbeatOffset: 0,
+                        beatTimes: Array.from({length: 120}, (_, i) => i * .5)
+                    };
+                    sections = [];
+                    $("baseBpm").value = "120";
+                    $("playBpm").value = "120";
+                    $("correctBpm").value = "60";
+                    $("applyBpm").click();
+                }""")
+                corrected_tempo = pc_page.evaluate("""() => ({
+                    base: $("baseBpm").value,
+                    play: $("playBpm").value,
+                    sourceRate: $("preview_vocals").playbackRate,
+                    workletRate: window.__pcTempoApplied
+                })""")
+                assert corrected_tempo["base"] == "60" and corrected_tempo["play"] == "60", corrected_tempo
+                assert abs(corrected_tempo["sourceRate"] - 1) < .01, corrected_tempo
+                assert abs(corrected_tempo["workletRate"] - 1) < .01, corrected_tempo
+
+                pc_page.locator("#playBpm").fill("90")
+                pc_page.locator("#playBpm").dispatch_event("change")
+                pc_page.locator("#correctBpm").fill("70")
+                pc_page.locator("#applyBpm").click()
+                custom_tempo = pc_page.evaluate("""() => ({
+                    base: $("baseBpm").value,
+                    play: $("playBpm").value,
+                    sourceRate: $("preview_vocals").playbackRate,
+                    workletRate: window.__pcTempoApplied
+                })""")
+                expected_custom_rate = 90 / 70
+                assert custom_tempo["base"] == "70" and custom_tempo["play"] == "90", custom_tempo
+                assert abs(custom_tempo["sourceRate"] - expected_custom_rate) < .01, custom_tempo
+                assert abs(custom_tempo["workletRate"] - expected_custom_rate) < .01, custom_tempo
+
                 # Switching to a second song must clear all first-song state.
                 pc_page.evaluate("""() => {
                     $("title").value = "First Song";
