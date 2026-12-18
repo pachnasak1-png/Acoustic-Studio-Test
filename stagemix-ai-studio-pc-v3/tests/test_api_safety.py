@@ -1,6 +1,8 @@
 import io
+import os
 import sys
 import tempfile
+import threading
 import wave
 from pathlib import Path
 
@@ -32,6 +34,24 @@ def main():
 
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
+        process_job = "cancel-process-test"
+        cancel_event = threading.Event()
+        studio.CANCEL_EVENTS[process_job] = cancel_event
+        timer = threading.Timer(0.25, cancel_event.set)
+        timer.start()
+        try:
+            studio.run_cancellable_process(
+                process_job, [sys.executable, "-c", "import time; time.sleep(30)"],
+                env=os.environ.copy(), cwd=str(Path(__file__).resolve().parents[1]),
+                log_path=root / "cancel-process.log"
+            )
+            raise AssertionError("Cancellable process ignored cancellation")
+        except InterruptedError:
+            pass
+        finally:
+            timer.join()
+            studio.CANCEL_EVENTS.pop(process_job, None)
+        assert process_job not in studio.JOB_PROCESSES, "Cancelled subprocess remained registered"
         good = root / "good.wav"
         with wave.open(str(good), "wb") as wav:
             wav.setnchannels(2)
