@@ -736,6 +736,9 @@ def main() -> None:
                     $("sectionCountOn").checked = true;
                     getMasterAudio().forEach(a => { a.pause(); a.currentTime = 8; a.playbackRate = 1; });
                     masterPlaying = true;
+                    $("masterPlay").disabled = true;
+                    $("masterPause").disabled = false;
+                    $("masterStop").disabled = false;
                     runMasterSectionCountIn(sections[1], 8, 10, 1, 4);
                 }""")
                 pc_page.wait_for_function(
