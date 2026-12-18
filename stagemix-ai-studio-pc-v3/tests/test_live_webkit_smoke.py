@@ -618,27 +618,34 @@ def main() -> None:
                 pc_page.evaluate("""() => {
                     analysis = {
                         duration: 20, bpm: 156.6, meter: 4, firstBeatTime: .2, downbeatOffset: .2,
-                        beatTimes: Array.from({length: 52}, (_, i) => .2 + i * 60 / 156.6),
-                        tempoHalfCandidateBpm: 78.3
+                        beatTimes: Array.from({length: 52}, (_, i) => .2 + i * 60 / 156.6 + (i % 3 === 0 ? .018 : i % 3 === 1 ? -.012 : 0)),
+                        tempoHalfCandidateBpm: 78.0,
+                        tempoHalfCandidateOffset: .295
                     };
                     sections = [];
                     $("baseBpm").value = "156.6";
                     $("playBpm").value = "156.6";
                     updateTempoCandidateButton();
                 }""")
-                assert "78.30" in pc_page.locator("#useTempoCandidate").inner_text()
+                assert "78.00" in pc_page.locator("#useTempoCandidate").inner_text()
                 pc_page.locator("#useTempoCandidate").click()
                 candidate_tempo = pc_page.evaluate("""() => ({
                     base: Number($("baseBpm").value),
                     play: Number($("playBpm").value),
                     analysis: analysis.bpm,
                     beatInterval: analysis.beatTimes[1] - analysis.beatTimes[0],
+                    firstBeatTime: analysis.firstBeatTime,
+                    downbeatOffset: analysis.downbeatOffset,
+                    beatCount: analysis.beatTimes.length,
                     playbackRate: $("preview_vocals").playbackRate
                 })""")
-                assert abs(candidate_tempo["base"] - 78.3) < .01, candidate_tempo
-                assert abs(candidate_tempo["play"] - 78.3) < .01, candidate_tempo
-                assert abs(candidate_tempo["analysis"] - 78.3) < .01, candidate_tempo
-                assert abs(candidate_tempo["beatInterval"] - 60 / 78.3) < .001, candidate_tempo
+                assert abs(candidate_tempo["base"] - 78.0) < .01, candidate_tempo
+                assert abs(candidate_tempo["play"] - 78.0) < .01, candidate_tempo
+                assert abs(candidate_tempo["analysis"] - 78.0) < .01, candidate_tempo
+                assert abs(candidate_tempo["beatInterval"] - 60 / 78.0) < .001, candidate_tempo
+                assert abs(candidate_tempo["firstBeatTime"] - .295) < .0001, candidate_tempo
+                assert abs(candidate_tempo["downbeatOffset"] - .295) < .0001, candidate_tempo
+                assert candidate_tempo["beatCount"] >= 25, candidate_tempo
                 assert abs(candidate_tempo["playbackRate"] - 1) < .01, candidate_tempo
 
                 # Correcting the detected source BPM must not invert the playback-rate
