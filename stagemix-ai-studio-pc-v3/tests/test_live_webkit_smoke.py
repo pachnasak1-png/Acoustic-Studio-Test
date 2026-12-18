@@ -657,13 +657,17 @@ def main() -> None:
                 pc_page.evaluate("""() => {
                     $("clickOn").checked = true;
                     $("countOn").checked = false;
+                    songStartSeconds = analysis.beatTimes[3];
+                    getMasterAudio().forEach(a => { a.pause(); a.currentTime = songStartSeconds; });
                     window.__pcHalfTimeClickTimes = [];
                     window.__pcHalfTimeOriginalFire = fireMasterClick;
-                    fireMasterClick = (when, beat) => window.__pcHalfTimeClickTimes.push({when, beat});
+                    fireMasterClick = (when, beat) => window.__pcHalfTimeClickTimes.push({when, beat, contextNow: previewContext.currentTime});
                 }""")
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_function("() => window.__pcHalfTimeClickTimes.length >= 6", timeout=8000)
                 half_time_clicks = pc_page.evaluate("() => window.__pcHalfTimeClickTimes.map(x => x.when)")
+                first_click_delay = pc_page.evaluate("() => window.__pcHalfTimeClickTimes[0].when - window.__pcHalfTimeClickTimes[0].contextNow")
+                assert abs(first_click_delay - .02) < .01, first_click_delay
                 half_time_click_intervals = [b - a for a, b in zip(half_time_clicks, half_time_clicks[1:])]
                 assert all(abs(value - 60 / 78.0) < .07 for value in half_time_click_intervals[:5]), half_time_click_intervals
                 assert pc_page.evaluate("() => masterPlaying && getMasterAudio().every(a => !a.paused)"), "four stems must keep playing while the half-time click is active"
