@@ -263,6 +263,33 @@ def get_stem(job_id: str, stem: str):
     if not j or j.get("state") != "done" or stem not in j.get("stems",{}): raise HTTPException(404,"ไม่พบ Stem")
     return FileResponse(j["stems"][stem], media_type="audio/wav", filename=f"{stem}.wav")
 
+@app.get("/api/jobs/{job_id}/waveform/{stem}")
+def get_waveform(job_id: str, stem: str):
+    with LOCK: j = JOBS.get(job_id)
+    if not j or j.get("state") != "done" or stem not in j.get("stems", {}):
+        raise HTTPException(404, "ไม่พบ Stem")
+    try:
+        import numpy as np
+        peaks = []
+        with wave.open(str(j["stems"][stem]), "rb") as audio:
+            width = audio.getsampwidth()
+            frames = audio.getnframes()
+            rate = audio.getframerate()
+            if width != 2:
+                raise ValueError("รองรับ waveform จาก PCM 16-bit WAV เท่านั้น")
+            bins = 1200
+            chunk = max(1, (frames + bins - 1) // bins)
+            while True:
+                raw = audio.readframes(chunk)
+                if not raw:
+                    break
+                samples = np.frombuffer(raw, dtype="<i2")
+                if samples.size:
+                    peaks.append(round(float(np.max(np.abs(samples))) / 32768.0, 4))
+        return {"stem": stem, "duration": frames / max(1, rate), "peaks": peaks}
+    except Exception as exc:
+        raise HTTPException(422, "สร้าง Waveform ไม่สำเร็จ: " + str(exc))
+
 @app.post("/api/jobs/{job_id}/export")
 def export_pack(job_id: str, data: dict):
     with LOCK: j = JOBS.get(job_id)
@@ -355,9 +382,11 @@ def export_pack(job_id: str, data: dict):
         raise HTTPException(400, "เปลี่ยนคีย์ได้ตั้งแต่ -12 ถึง +12 ครึ่งเสียง")
     if key_mode not in ("", "major", "minor"):
         raise HTTPException(400, "รูปแบบคีย์ไม่ถูกต้อง")
+    song_start_seconds = number("songStartSeconds", 0, 0, min(float(j["infos"][k]["duration"]) for k in ("vocals","drums","bass","other")))
+    start_voice_vol = number("startVoiceVol", .8, 0, 1)
     manifest = {"format":"StageMixAI","version":1,"title":title,"artist":str(data.get("artist") or "")[:160],"baseBpm":base,"playBpm":play,
         "key":base_key,"keyMode":key_mode,"transposeSemitones":transpose_semitones,
-        "bars":bars,"meter":meter,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),"sectionCountOn":bool(data.get("sectionCountOn",True)),
+        "bars":bars,"meter":meter,"songStartSeconds":song_start_seconds,"startVoiceOn":bool(data.get("startVoiceOn",True)),"startVoiceVol":start_voice_vol,"clickOn":bool(data.get("clickOn",True)),"countOn":bool(data.get("countOn",True)),"sectionCountOn":bool(data.get("sectionCountOn",True)),
         "clickVol":number("clickVol",.65,0,1),"countVol":number("countVol",.65,0,1),
         "analysis": analysis, "sections": sections, "stems":{}}
     # Reject misaligned output instead of silently packaging stems that cannot play in sync.
