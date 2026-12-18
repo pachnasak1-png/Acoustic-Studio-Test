@@ -376,6 +376,55 @@ def main() -> None:
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
                 pc_page.evaluate("() => { AudioParam.prototype.setTargetAtTime = window.__pcOriginalSetTargetAtTime; }")
 
+                # Measure the actual PC 4-stem media clock and master output at
+                # faster and slower BPM, not only the BPM input or AudioParam.
+                pc_page.wait_for_function(
+                    "() => { const a=[...document.querySelectorAll('#stems audio')]; return a.length===4 "
+                    "&& a.every(x=>!x.paused&&x.currentTime>2) "
+                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    timeout=10000,
+                )
+                pc_page.locator("#playBpm").fill("132")
+                pc_page.locator("#playBpm").dispatch_event("change")
+                pc_faster = pc_page.evaluate("""async () => {
+                    const audios=[...document.querySelectorAll('#stems audio')], audio=audios[0], before=audio.currentTime, wall=performance.now();
+                    const analyser=previewContext.createAnalyser();analyser.fftSize=32768;masterBus.connect(analyser);analyser.connect(previewContext.destination);
+                    await new Promise(resolve=>setTimeout(resolve,1000));
+                    const wallElapsed=(performance.now()-wall)/1000, ratio=(audio.currentTime-before)/wallElapsed;
+                    await new Promise(resolve=>setTimeout(resolve,1000));
+                    const bins=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(bins);
+                    let peak=-Infinity,index=0;for(let i=1;i<bins.length;i++)if(bins[i]>peak){peak=bins[i];index=i}
+                    analyser.disconnect();
+                    return {ratio,playbackRates:audios.map(a=>a.playbackRate),pitchPreservation:audios.map(a=>a.preservesPitch),workletRate:pitchNodes.vocals.playbackRate.value,nativePCPitchTempo,frequency:index*previewContext.sampleRate/analyser.fftSize,peakDb:peak};
+                }""")
+                print("PC +10 BPM MEASUREMENT:", pc_faster)
+                assert 1.03 <= pc_faster["ratio"] <= 1.17, pc_faster
+                assert all(abs(value-1.1)<.01 for value in pc_faster["playbackRates"]), pc_faster
+                assert abs(pc_faster["frequency"]-440)/440<.04, pc_faster
+
+                pc_page.locator("#playBpm").fill("108")
+                pc_page.locator("#playBpm").dispatch_event("change")
+                pc_page.locator("#masterSeek").evaluate("""el => {
+                    el.value = "5000";
+                    el.dispatchEvent(new Event("input",{bubbles:true}));
+                    el.dispatchEvent(new Event("change",{bubbles:true}));
+                }""")
+                pc_page.wait_for_function(
+                    "() => { const a=[...document.querySelectorAll('#stems audio')]; return a.length===4 "
+                    "&& a.every(x=>!x.paused&&x.currentTime>=5) "
+                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    timeout=10000,
+                )
+                pc_slower = pc_page.evaluate("""async () => {
+                    const audio=document.querySelector('#preview_vocals'),before=audio.currentTime,wall=performance.now();
+                    await new Promise(resolve=>setTimeout(resolve,1000));
+                    const wallElapsed=(performance.now()-wall)/1000;
+                    return {ratio:(audio.currentTime-before)/wallElapsed,playbackRate:audio.playbackRate};
+                }""")
+                print("PC -10 BPM MEASUREMENT:", pc_slower)
+                assert .83 <= pc_slower["ratio"] <= .97, pc_slower
+                pc_page.locator("#masterStop").click()
+
                 # Verify audible frequency through the real SoundTouch AudioWorklet,
                 # rather than trusting only the selected semitone value or nonzero RMS.
                 # Standalone sine-wave DSP check below exercises the processor directly;
