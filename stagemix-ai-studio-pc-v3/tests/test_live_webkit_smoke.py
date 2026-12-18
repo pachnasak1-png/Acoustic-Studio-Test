@@ -158,7 +158,7 @@ def main() -> None:
                     out.setnchannels(2)
                     out.setsampwidth(2)
                     out.setframerate(RATE)
-                    silence = b"\\x00\\x00\\x00\\x00" * RATE
+                    silence = b"\x00\x00\x00\x00" * RATE
                     for _ in range(12):
                         out.writeframesraw(silence)
                 pc_wav_bytes = pc_wav_path.read_bytes()
