@@ -195,7 +195,7 @@ async function masterPlay(){
    masterCounting=true;$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;$("transportStatus").textContent="Count-in "+$("bars").value+" ห้อง";
    const bars=Number($("bars").value)||2,meter=Number($("meter").value)||4,total=bars*meter,period=60/getMasterBpm(),vol=+$("countVol").value,cueStart=previewContext.currentTime+.08;
    for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(cueStart+i*period,i%meter,vol)}
-   const countInEnd=cueStart+total*period;while(previewContext.currentTime<countInEnd&&token===masterTestToken)await new Promise(resolve=>setTimeout(resolve,8));if(token!==masterTestToken)return;masterCounting=false;
+   const countInEnd=cueStart+total*period,countInWait=Math.max(0,(countInEnd-previewContext.currentTime)*1000);await new Promise(resolve=>setTimeout(resolve,countInWait));if(token!==masterTestToken)return;masterCounting=false;
   }
   await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);startMasterSectionMonitor();updateMasterUI();
  }catch(e){masterPlaying=false;masterCounting=false;$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
