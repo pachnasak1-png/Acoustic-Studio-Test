@@ -15,7 +15,9 @@ def require_processor(fragment, description):
 # The Live player applies the same tempo ratio to each media element and its
 # SoundTouch worklet, which compensates pitch in the render thread.
 require("a.playbackRate=rate", "media element receives tempo rate")
-require("soundtouchNodes[id].playbackRate.setValueAtTime(rate,ctx.currentTime)", "worklet receives matching tempo rate")
+require("soundtouchNodes[id].playbackRate.setValueAtTime(nativePitchTempo?1:rate,ctx.currentTime)", "worklet avoids double pitch compensation when native pitch preservation is supported")
+require("nativePitchTempo=('preservesPitch' in pitchProbe)", "Live detects native media pitch preservation capability")
+require("audioEls[id].preservesPitch=nativePitchTempo", "Live enables native pitch preservation only when supported")
 require("mediaNodes[id].connect(soundtouchNodes[id])", "each stem routes through its SoundTouch node")
 require("soundtouchNodes[id].connect(gains[id])", "processed stem reaches its gain node")
 require("function tempoRate(bpm){return bpm/tempoBaseBpm();}", "tempo ratio derives from original BPM")
