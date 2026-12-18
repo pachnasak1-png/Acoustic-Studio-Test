@@ -119,10 +119,28 @@ def main() -> None:
                     print("CONSOLE ERRORS:", console_errors)
                     raise
                 import_status = page.locator("#importStatus").inner_text()
-                if "ไม่สำเร็จ" in import_status:
-                    print("WARN: Live playback is ready, but the 155 MB library copy was not persisted:", import_status)
+                assert "บันทึกเข้าคลังไม่สำเร็จ" not in import_status, import_status
+                page.wait_for_function(
+                    "() => document.querySelector('#libraryStatus').textContent.includes('1 เพลงในคลัง')",
+                    timeout=30000,
+                )
                 assert page.locator("#playStatus").inner_text().find("พร้อมเล่น") >= 0
                 assert page.locator("#arrangementStatus").inner_text().find("Intro") >= 0
+                page.locator("#library .song button").filter(has_text="เพิ่มคิว").click()
+                page.wait_for_function(
+                    "() => document.querySelector('#setlistStatus').textContent.includes('1 เพลงใน Setlist')",
+                    timeout=10000,
+                )
+                page.locator("#setlist .song button").filter(has_text="เล่น").click()
+                page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
+                    timeout=15000,
+                )
+                page.locator("#stop").click()
+                page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('พร้อมเล่น')",
+                    timeout=10000,
+                )
 
                 # Exercise the real iPad key picker, live title label, and semitone DSP control.
                 assert "WebKit Live Smoke Test — Key: C major" in page.locator("#songKeyTitle").inner_text()
