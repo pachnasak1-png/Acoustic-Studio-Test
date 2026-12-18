@@ -16,6 +16,10 @@ require('Math.floor((Number(m.startBeat)-previousBeat-1)/meter)', "Count-in cann
 # Section Count-in defaults must be enabled for every AI-suggested section after the opening section.
 assert '"countInBars": 0 if i == 0 else 2' in analyzer_source, "AI-generated later sections default to a two-bar Count-in"
 require("m.countInBars=i===0?0:Math.min(2,maxBars)", "new or invalid later section markers default to two-bar Count-in")
+require('countInBars:i===0?0:(Number(m.countInBars)||2)', "AI section Count-in values survive loading into the editor")
+require("Math.abs(bpm-old/2)<.5", "half-time BPM correction preserves every second detected beat timestamp")
+require("Math.abs(bpm-old*2)<1", "double-time BPM correction inserts midpoint beats without discarding detected timing")
+require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
 require("for(const sec of sections)", "the live transport monitor checks every section marker")
 require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
 
