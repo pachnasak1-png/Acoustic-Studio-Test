@@ -694,7 +694,8 @@ def main() -> None:
                 # Seek all four stems together beyond the only section marker so the
                 # tempo measurement cannot include a section Count-in reposition.
                 page.locator("#seek").evaluate("""el => {
-                    el.value = "10000";
+                    const audio = window.__liveAudioElements[0];
+                    el.value = String(Math.round(10 / audio.duration * 1000));
                     el.dispatchEvent(new Event("input", {bubbles: true}));
                     el.dispatchEvent(new Event("change", {bubbles: true}));
                 }""")
