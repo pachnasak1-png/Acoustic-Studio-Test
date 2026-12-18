@@ -57,7 +57,7 @@ def main() -> None:
             ):
                 assert any(path.endswith(suffix) for path in cached["urls"]), (suffix, cached)
 
-            await context.set_offline(True)
+            context.set_offline(True)
             offline_response = page.goto(url, wait_until="load", timeout=20000)
             assert offline_response and offline_response.status == 200
             assert page.title() == "StageMix Live Stream"
