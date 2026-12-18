@@ -74,7 +74,7 @@ def main() -> None:
             beat_times = np.asarray(result["beatTimes"], dtype=np.float64)
             intervals = np.diff(beat_times)
             assert len(intervals) >= 8
-            assert np.median(intervals) == np.median(np.diff(beat_times))
+            assert np.isfinite(intervals).all() and (intervals > 0).all(), intervals
             assert abs(60.0 / float(np.median(intervals)) - detected) < 0.15
             suffix = f" · alternative {float(candidate):.2f} BPM (x2)" if candidate is not None else ""
             print(f"PASS BPM {bpm} / {meter}/4 -> {detected:.2f} BPM{suffix}")
