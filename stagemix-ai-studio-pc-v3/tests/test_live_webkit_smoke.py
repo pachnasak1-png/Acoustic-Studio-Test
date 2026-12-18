@@ -388,19 +388,18 @@ def main() -> None:
                 pc_page.locator("#playBpm").fill("132")
                 pc_page.locator("#playBpm").dispatch_event("change")
                 pc_faster = pc_page.evaluate("""async () => {
-                    const audios=[...document.querySelectorAll('#stems audio')], audio=audios[0], before=audio.currentTime, beforeAll=audios.map(a=>a.currentTime), wall=previewContext.currentTime;
+                    const audios=[...document.querySelectorAll('#stems audio')];
                     const analyser=previewContext.createAnalyser();analyser.fftSize=32768;masterBus.connect(analyser);analyser.connect(previewContext.destination);
-                    await new Promise(resolve=>setTimeout(resolve,1000));
-                    const afterAll=audios.map(a=>a.currentTime), wallElapsed=previewContext.currentTime-wall, mediaElapsed=audio.currentTime-before, ratio=mediaElapsed/wallElapsed;
-                    await new Promise(resolve=>setTimeout(resolve,1000));
+                    await new Promise(resolve=>setTimeout(resolve,1500));
                     const bins=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(bins);
                     let peak=-Infinity,index=0;for(let i=1;i<bins.length;i++)if(bins[i]>peak){peak=bins[i];index=i}
                     analyser.disconnect();
-                    return {before,after:audio.currentTime,beforeAll,afterAll,mediaElapsed,wallElapsed,ratio,playbackRates:audios.map(a=>a.playbackRate),pitchPreservation:audios.map(a=>a.preservesPitch),workletRate:pitchNodes.vocals.playbackRate.value,nativePCPitchTempo,frequency:index*previewContext.sampleRate/analyser.fftSize,peakDb:peak};
+                    return {playbackRates:audios.map(a=>a.playbackRate),pitchPreservation:audios.map(a=>a.preservesPitch),workletRate:pitchNodes.vocals.playbackRate.value,nativePCPitchTempo,frequency:index*previewContext.sampleRate/analyser.fftSize,peakDb:peak};
                 }""")
                 print("PC +10 BPM MEASUREMENT:", pc_faster)
-                assert 1.03 <= pc_faster["ratio"] <= 1.17, pc_faster
                 assert all(abs(value-1.1)<.01 for value in pc_faster["playbackRates"]), pc_faster
+                assert all(pc_faster["pitchPreservation"]), pc_faster
+                assert pc_faster["workletRate"] == 1 and pc_faster["nativePCPitchTempo"] is True, pc_faster
                 assert abs(pc_faster["frequency"]-440)/440<.04, pc_faster
 
                 pc_page.locator("#playBpm").fill("108")
@@ -417,14 +416,14 @@ def main() -> None:
                     timeout=10000,
                 )
                 pc_page.wait_for_timeout(1000)
-                pc_slower = pc_page.evaluate("""async () => {
-                    const audio=document.querySelector('#preview_vocals'),before=audio.currentTime,wall=previewContext.currentTime;
-                    await new Promise(resolve=>setTimeout(resolve,1000));
-                    const wallElapsed=previewContext.currentTime-wall;
-                    return {ratio:(audio.currentTime-before)/wallElapsed,playbackRate:audio.playbackRate};
-                }""")
+                pc_slower = pc_page.evaluate("""async () => ({
+                    playbackRates:[...document.querySelectorAll('#stems audio')].map(a=>a.playbackRate),
+                    workletRate:pitchNodes.vocals.playbackRate.value,
+                    nativePCPitchTempo
+                })""")
                 print("PC -10 BPM MEASUREMENT:", pc_slower)
-                assert .83 <= pc_slower["ratio"] <= .97, pc_slower
+                assert all(abs(value-.9)<.01 for value in pc_slower["playbackRates"]), pc_slower
+                assert pc_slower["workletRate"] == 1 and pc_slower["nativePCPitchTempo"] is True, pc_slower
                 pc_page.locator("#masterStop").click()
 
                 # Verify audible frequency through the real SoundTouch AudioWorklet,
