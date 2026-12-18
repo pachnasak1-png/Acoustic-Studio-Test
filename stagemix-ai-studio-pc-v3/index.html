@@ -168,18 +168,19 @@ async function ensureMasterAudio(){
 }
 function fireMasterClick(when,beat,volume){
  if(!previewContext||!clickBus)return;
- const osc=previewContext.createOscillator(),gain=previewContext.createGain();osc.type="sine";osc.frequency.value=beat===0?1320:920;gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume))*.32,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.055);osc.connect(gain);gain.connect(clickBus);masterCueNodes.push(osc);osc.onended=()=>{masterCueNodes=masterCueNodes.filter(n=>n!==osc)};osc.start(when);osc.stop(when+.06);
+ const osc=previewContext.createOscillator(),gain=previewContext.createGain();osc.type="sine";osc.frequency.value=beat===0?1320:920;gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume))*.32,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.055);osc.connect(gain);gain.connect(clickBus);osc._stageMixWhen=when;masterCueNodes.push(osc);osc.onended=()=>{masterCueNodes=masterCueNodes.filter(n=>n!==osc)};osc.start(when);osc.stop(when+.06);
 }
 function cancelMasterClicks(){masterCueNodes.forEach(n=>{try{n.stop()}catch{}});masterCueNodes=[]}
+function cancelFutureMasterClicks(){if(!previewContext)return;const cutoff=previewContext.currentTime+.012;masterCueNodes.slice().forEach(n=>{if(Number(n._stageMixWhen)>cutoff){try{n.stop()}catch{}}})}
 function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTimer=null}if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}
 function scheduleMasterClick(){
- if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}if(!$("clickOn").checked||!masterPlaying)return;
+ cancelFutureMasterClicks();if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}if(!$("clickOn").checked||!masterPlaying)return;
  const beatTimes=analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:null;
  const rate=masterRate(),period=60/getBaseBpm();
  const currentSongTime=Math.max(songStartSeconds,getMasterAudio()[0]?.currentTime||0);nextBeatIndex=beatTimes?Math.max(0,beatTimes.findIndex(t=>t>=currentSongTime-.02)):Math.max(0,Math.ceil((currentSongTime-songStartSeconds-.02)/period));if(beatTimes&&nextBeatIndex===0&&beatTimes.every(t=>t<currentSongTime-.02))nextBeatIndex=beatTimes.length;
  masterClickTimer=setInterval(()=>{
   if(!masterPlaying||!previewContext)return;
-  const nowSong=getMasterAudio()[0]?.currentTime||0,lookAhead=.16*rate;
+  const nowSong=getMasterAudio()[0]?.currentTime||0,lookAhead=.30*rate;
   if(beatTimes){while(nextBeatIndex<beatTimes.length&&beatTimes[nextBeatIndex]<nowSong+lookAhead){const t=beatTimes[nextBeatIndex];if(t>=nowSong-.10)fireMasterClick(previewContext.currentTime+Math.max(0,(t-nowSong)/rate),nextBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);nextBeatIndex++}}
   else{while(songStartSeconds+nextBeatIndex*period<nowSong+lookAhead){const t=songStartSeconds+nextBeatIndex*period;if(t>=Math.max(nowSong,songStartSeconds)-.02)fireMasterClick(previewContext.currentTime+Math.max(0,(t-nowSong)/rate),nextBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);nextBeatIndex++}}
  },25);
@@ -254,7 +255,7 @@ $("tempoDown").onclick=()=>nudgeTempo(-1);$("tempoUp").onclick=()=>nudgeTempo(1)
 $("playBpm").addEventListener("change",commitTempoChange);
 $("baseBpm").addEventListener("change",()=>{if(!analysis){updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick();$("studioTempo").textContent=getMasterBpm()+" BPM"}});
 $("masterVolume").oninput=()=>{masterVolume=+$("masterVolume").value;$("masterVolumePct").textContent=Math.round(masterVolume*100)+"%";if(masterBus&&previewContext)masterBus.gain.setTargetAtTime(masterVolume,previewContext.currentTime,.015)};
-$("clickOn").addEventListener("change",()=>{if(masterPlaying){if($("clickOn").checked)scheduleMasterClick();else if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
+$("clickOn").addEventListener("change",()=>{if(masterPlaying){if($("clickOn").checked)scheduleMasterClick();else{cancelFutureMasterClicks();if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}}$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
 
 
 function ensureMasterBus(){if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();if(!masterBus){masterBus=previewContext.createGain();masterBus.gain.value=masterVolume;masterBus.connect(previewContext.destination)}return masterBus}
@@ -409,7 +410,7 @@ $("analyze").onclick=async()=>{
   const r=await fetch("/api/jobs/"+jobId+"/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({meter:+$("meter").value})});
   const d=await r.json();if(!r.ok)throw Error(d.detail||"วิเคราะห์ไม่สำเร็จ");
   analysis=d;setSongStartSeconds(d.suggestedSongStartSeconds??0,true);$("useSuggestedStart").disabled=!Number.isFinite(Number(d.suggestedSongStartSeconds));if(d.key&&d.keyMode){const detected=d.key+" "+d.keyMode;if([...$("baseKey").options].some(o=>o.value===detected))$("baseKey").value=detected}updateKeyUI();$("beatOffset").value=Number(d.downbeatOffset||0).toFixed(2);sections=(d.sections||[]).map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1),countInBars:i===0?0:2}));
-  $("baseBpm").value=Number(d.bpm).toFixed(2);$("correctBpm").value=Number(d.tempoDoubleCandidateBpm??d.tempoHalfCandidateBpm??d.bpm).toFixed(2);$("playBpm").value=Number(d.bpm).toFixed(2);updateTempoBounds();$("analysisSummary").textContent="ประมาณ "+Number(d.bpm).toFixed(2)+" BPM · ความสม่ำเสมอ Beat "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
+  $("baseBpm").value=Number(d.bpm).toFixed(2);$("correctBpm").value=Number(d.bpm).toFixed(2);$("playBpm").value=Number(d.bpm).toFixed(2);updateTempoBounds();$("analysisSummary").textContent="ประมาณ "+Number(d.bpm).toFixed(2)+" BPM · ความสม่ำเสมอ Beat "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
   renderMarkers();
   if(d.tempoDoubleCandidateBpm!==null&&d.tempoDoubleCandidateBpm!==undefined&&Number.isFinite(Number(d.tempoDoubleCandidateBpm)))$("analysisSummary").textContent+=" · อาจเป็น "+Number(d.tempoDoubleCandidateBpm).toFixed(2)+" BPM (Pulse x2) · ฟังยืนยันก่อน Export";else if(d.tempoHalfCandidateBpm!==null&&d.tempoHalfCandidateBpm!==undefined&&Number.isFinite(Number(d.tempoHalfCandidateBpm)))$("analysisSummary").textContent+=" · อาจเป็น "+Number(d.tempoHalfCandidateBpm).toFixed(2)+" BPM (Pulse x0.5) · ฟังยืนยันก่อน Export";
   if(d.keyLabel)$("analysisSummary").textContent+=" · ประเมินคีย์ "+d.keyLabel+" ("+Math.round((d.keyConfidence||0)*100)+"%)";
