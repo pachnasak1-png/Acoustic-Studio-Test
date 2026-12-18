@@ -11,7 +11,7 @@ echo.
 REM Reuse an already-running StageMix server instead of starting a second copy on port 8765.
 set "POWERSHELL=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%POWERSHELL%" goto :python_setup
-"%POWERSHELL%" -NoProfile -Command "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 2; if ($r.ok -eq $true) { exit 0 } } catch {}; exit 1" >nul 2>nul
+"%POWERSHELL%" -NoProfile -Command "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/ping' -TimeoutSec 2; if ($r.ok -eq $true) { exit 0 } } catch {}; exit 1" >nul 2>nul
 if not errorlevel 1 goto :already_running
 "%POWERSHELL%" -NoProfile -Command "$c = New-Object System.Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1',8765); exit 0 } catch { exit 1 } finally { $c.Close() }" >nul 2>nul
 if not errorlevel 1 goto :port_in_use
