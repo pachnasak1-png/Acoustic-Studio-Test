@@ -468,7 +468,7 @@ $("loadPack").onclick=async()=>{
   jobId=d.jobId;ready=true;analysis=manifest.analysis&&typeof manifest.analysis==="object"?manifest.analysis:null;
   sections=Array.isArray(manifest.sections)?manifest.sections.map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1)})):[];
   $("title").value=manifest.title||file.name.replace(/\.stagemix$/i,"");$("artist").value=manifest.artist||"";
-  $("baseBpm").value=String(manifest.baseBpm||120);$("playBpm").value=String(manifest.playBpm||manifest.baseBpm||120);
+  $("baseBpm").value=String(manifest.analysis?.bpm||manifest.baseBpm||120);$("playBpm").value=String(manifest.playBpm||manifest.analysis?.bpm||manifest.baseBpm||120);
   $("meter").value=String(manifest.meter||4);$("bars").value=String(manifest.bars||2);
   $("clickOn").checked=manifest.clickOn!==false;$("countOn").checked=manifest.countOn!==false;$("sectionCountOn").checked=manifest.sectionCountOn!==false;
   $("clickVol").value=String(manifest.clickVol??.65);$("countVol").value=String(manifest.countVol??.65);
