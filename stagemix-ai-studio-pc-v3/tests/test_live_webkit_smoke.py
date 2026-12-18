@@ -643,6 +643,10 @@ def main() -> None:
                     "() => navigator.serviceWorker && navigator.serviceWorker.controller",
                     timeout=20000,
                 )
+                page.wait_for_function(
+                    "() => document.querySelector('#offlineStatus').textContent.includes('พร้อมใช้งานออฟไลน์')",
+                    timeout=20000,
+                )
                 page.context.set_offline(True)
                 offline_response = page.reload(wait_until="load")
                 assert offline_response and offline_response.status == 200, offline_response
