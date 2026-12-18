@@ -426,14 +426,18 @@ $("applyBpm").onclick=()=>{
  const bpm=Number($("correctBpm").value),meter=Number(analysis.meter)||Number($("meter").value)||4,dur=Number(analysis.duration),offset=Number(analysis.downbeatOffset??analysis.firstBeatTime??0);
  const previousBaseBpm=Number(analysis.bpm),playTempoFollowsBase=Math.abs(getMasterBpm()-previousBaseBpm)<.05;
  if(!Number.isFinite(bpm)||bpm<40||bpm>240||!Number.isFinite(dur)||dur<=0){$("analysisSummary").textContent="BPM ต้องอยู่ระหว่าง 40–240";return}
- const period=60/bpm,beats=[];for(let t=offset,i=0;t<dur&&i<100000;i++,t=offset+i*period)beats.push(Number(t.toFixed(4)));
+ const originalBeats=analysis.beatTimes.map(Number),halfTimeCorrection=originalBeats.length>1&&Math.abs(bpm-previousBaseBpm/2)<.5,doubleTimeCorrection=originalBeats.length>1&&Math.abs(bpm-previousBaseBpm*2)<1;
+ let beats=[];
+ if(halfTimeCorrection)beats=originalBeats.filter((_,i)=>i%2===0&&Number.isFinite(originalBeats[i])&&originalBeats[i]<dur);
+ else if(doubleTimeCorrection){for(let i=0;i<originalBeats.length-1;i++){beats.push(originalBeats[i],Number(((originalBeats[i]+originalBeats[i+1])/2).toFixed(4)))}beats.push(originalBeats[originalBeats.length-1]);beats=beats.filter(t=>Number.isFinite(t)&&t<dur)}
+ else{const period=60/bpm;for(let t=offset,i=0;t<dur&&i<100000;i++,t=offset+i*period)beats.push(Number(t.toFixed(4)))}
  if(beats.length<8){$("analysisSummary").textContent="BPM นี้สร้าง Beat Grid ได้ไม่เพียงพอ";return}
- analysis.beatTimes=beats;analysis.bpm=Number(bpm.toFixed(2));analysis.firstBeatTime=offset;analysis.downbeatOffset=offset;
- sections.forEach((m,i)=>{const oldBar=Number.isInteger(m.startBar)?m.startBar:(Math.floor(Number(m.startBeat||0)/meter)+1),bi=(oldBar-1)*meter;if(bi>=beats.length){m.startBeat=beats.length-1;m.startBar=Math.floor((beats.length-1)/meter)+1}else{m.startBeat=bi;m.startBar=oldBar}m.startTime=beats[m.startBeat]});
+ sections.forEach(m=>{const oldBeat=Number(m.startBeat);let nextBeat;if(halfTimeCorrection&&Number.isInteger(oldBeat))nextBeat=Math.round(oldBeat/2);else if(doubleTimeCorrection&&Number.isInteger(oldBeat))nextBeat=oldBeat*2;else{const oldTime=Number(m.startTime)||offset;nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[best]-oldTime)?i:best,0)}m.startBeat=Math.max(0,Math.min(beats.length-1,nextBeat));m.startBar=Math.floor(m.startBeat/meter)+1;m.startTime=beats[m.startBeat]});
+ analysis.beatTimes=beats;analysis.bpm=Number(bpm.toFixed(2));analysis.firstBeatTime=offset;analysis.downbeatOffset=offset;analysis.tempoConfidence=0;
  sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((m,i)=>m.endTime=i+1<sections.length?sections[i+1].startTime:dur);
  $("baseBpm").value=String(bpm);$("correctBpm").value=String(bpm);if(playTempoFollowsBase)$("playBpm").value=String(bpm);
  updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick();$("studioTempo").textContent=getMasterBpm()+" BPM";
- $("analysisSummary").textContent="สร้าง Beat Grid ใหม่ที่ "+bpm+" BPM แล้ว · "+beats.length+" beats · "+(playTempoFollowsBase?"BPM เล่นจริงปรับตามฐานใหม่แล้ว":"รักษา BPM เล่นจริงที่ตั้งเอง")+" · ตรวจ Marker และ Click ก่อน Export";renderMarkers();
+ $("analysisSummary").textContent="ปรับ Beat Grid เป็น "+bpm+" BPM แล้ว · "+beats.length+" beats · "+(halfTimeCorrection||doubleTimeCorrection?"รักษาตำแหน่ง Beat จากเสียงต้นฉบับ":"สร้างกริดตาม BPM ที่กำหนด")+" · "+(playTempoFollowsBase?"BPM เล่นจริงปรับตามฐานใหม่แล้ว":"รักษา BPM เล่นจริงที่ตั้งเอง")+" · ตรวจ Marker และ Click ก่อน Export";renderMarkers();
 };
 function updateTempoCandidateButton(){const candidate=analysis?.tempoDoubleCandidateBpm??analysis?.tempoHalfCandidateBpm,button=$("useTempoCandidate");if(candidate==null||!Number.isFinite(Number(candidate))){button.hidden=true;return}button.hidden=false;button.textContent=(analysis.tempoDoubleCandidateBpm!=null?"ใช้ BPM สองเท่า ":"ใช้ BPM ครึ่งจังหวะ ")+Number(candidate).toFixed(2)}
 $("useTempoCandidate").onclick=()=>{const candidate=analysis?.tempoDoubleCandidateBpm??analysis?.tempoHalfCandidateBpm;if(candidate==null||!Number.isFinite(Number(candidate)))return;$("correctBpm").value=Number(candidate).toFixed(2);$("applyBpm").click()};
