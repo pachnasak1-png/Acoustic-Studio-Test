@@ -96,6 +96,13 @@ def test_live_app_shell_is_cached_for_offline_launch():
     assert "self.clients.claim()" in worker
 
 
+def test_runtime_tempo_diagnostics_accept_native_pitch_worklet_rate():
+    source = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
+    assert "expectedWorkletRate=nativePitchTempo?1:rate" in source
+    assert "Math.abs(x.worklet-expectedWorkletRate)>.002" in source
+    assert "Math.abs(x.worklet-rate)>.002" not in source
+
+
 if __name__ == "__main__":
     test_live_tempo_buttons_change_exactly_one_bpm()
     test_initial_count_in_runs_after_all_stems_are_seek_ready()
