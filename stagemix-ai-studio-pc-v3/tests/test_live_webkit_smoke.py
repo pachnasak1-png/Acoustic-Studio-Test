@@ -59,7 +59,7 @@ def create_pack(path: Path) -> None:
             "bars": 1,
             "songStartSeconds": 2.25,
             "startVoiceOn": False,
-            "clickOn": False,
+            "clickOn": True,
             "countOn": True,
             "sectionCountOn": True,
             "stems": stems,
@@ -700,6 +700,14 @@ def main() -> None:
                 page.locator("#bpmDown").click()
                 assert bpm.input_value() == "120"
 
+                page.evaluate("""() => {
+                    window.__liveContinuousClickTimes = [];
+                    const original = scheduleClickBeat;
+                    scheduleClickBeat = (when, beatIndex, level, meter) => {
+                        if (playing && !countingIn) window.__liveContinuousClickTimes.push(when);
+                        return original(when, beatIndex, level, meter);
+                    };
+                }""")
                 page.locator("#play").click()
                 page.wait_for_function(
                     "() => document.querySelector('#playStatus').textContent.includes('Count In · 1 ห้อง')",
@@ -713,6 +721,10 @@ def main() -> None:
                     "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
                     timeout=20000,
                 )
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 5", timeout=8000)
+                live_click_times = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
+                live_click_intervals = [b - a for a, b in zip(live_click_times, live_click_times[1:])]
+                assert all(abs(value - .5) < .07 for value in live_click_intervals[1:3]), live_click_intervals
                 # Change key while all four Live tracks are connected: the selected
                 # semitone value must reach every active SoundTouch AudioParam.
                 page.evaluate("""() => {
