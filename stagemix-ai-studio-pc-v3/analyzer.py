@@ -16,7 +16,9 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     if y.size < sr * 8:
         raise ValueError("เพลงสั้นเกินไปสำหรับวิเคราะห์โครงสร้าง (ต้องยาวอย่างน้อย 8 วินาที)")
     duration = float(y.size / sr)
-    hop = 512
+    # A 256-sample hop gives beat timestamps finer than the old 23 ms grid;
+    # the coarser grid caused measurable BPM bias at faster tempos.
+    hop = 256
 
     onset = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
     tempo_arr, beat_frames = librosa.beat.beat_track(
