@@ -10,7 +10,7 @@ from pathlib import Path
 
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path != "/api/health":
+        if self.path != "/api/ping":
             self.send_error(404)
             return
         payload = json.dumps({"ok": bool(self.server.health_ok)}).encode("utf-8")
