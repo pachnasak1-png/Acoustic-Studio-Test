@@ -69,13 +69,13 @@ def main() -> None:
                     await context.audioWorklet.addModule("./vendor/soundtouch/soundtouch-processor.js");
                     return true;
                 } finally {
-                    context.close();
+                    await context.close();
                 }
             }""")
             assert worklet_loaded, "SoundTouch AudioWorklet did not load while offline"
             assert not errors, errors
             print("PASS: Live service worker caches the app and SoundTouch worklet, then reloads and loads DSP fully offline")
-            await context.close()
+            context.close()
     finally:
         if browser:
             browser.close()
