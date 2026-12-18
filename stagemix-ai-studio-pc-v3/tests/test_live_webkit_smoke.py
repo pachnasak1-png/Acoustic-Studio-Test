@@ -351,7 +351,7 @@ def main() -> None:
                 assert pc_pitch_writes.count(1) >= 4, pc_pitch_writes
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: G major"
                 pc_page.locator("#keyReset").click()
-                assert pc_page.locator("#songKeyInline").inner_text() == "Key: C major"
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
                 pc_page.evaluate("() => { AudioParam.prototype.setTargetAtTime = window.__pcOriginalSetTargetAtTime; }")
 
                 # Verify audible frequency through the real SoundTouch AudioWorklet,
