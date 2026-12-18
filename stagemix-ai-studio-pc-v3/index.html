@@ -154,6 +154,22 @@ function masterRate(){return Math.max(.5,Math.min(2.5,getMasterBpm()/getBaseBpm(
 function applyPCPlaybackRate(){const rate=masterRate();getMasterAudio().forEach((a,i)=>{const id=ids[i];a.playbackRate=rate;a.preservesPitch=nativePCPitchTempo;a.webkitPreservesPitch=nativePCPitchTempo;a.mozPreservesPitch=nativePCPitchTempo;if(pitchNodes[id])pitchNodes[id].playbackRate.setTargetAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime,.025)})}
 function updateTempoBounds(){const base=getBaseBpm(),min=Math.max(40,Math.ceil(base*.5)),max=Math.min(240,Math.floor(base*2.5)),input=$("playBpm");input.min=String(min);input.max=String(max);const requested=Number(input.value)||base,bounded=Math.max(min,Math.min(max,requested));if(bounded!==requested)input.value=String(bounded);return {min,max,bpm:bounded}}
 
+async function waitForMasterAudioReady(list,target,token){
+ await Promise.all(list.map(audio=>new Promise((resolve,reject)=>{
+  let poll=null,timeout=null,settled=false;
+  const cleanup=()=>{if(poll)clearInterval(poll);if(timeout)clearTimeout(timeout);["canplay","progress","seeked","loadeddata","loadedmetadata"].forEach(name=>audio.removeEventListener(name,check))};
+  const finish=(ok,error)=>{if(settled)return;settled=true;cleanup();if(error)reject(error);else resolve(ok)};
+  const check=()=>{
+   if(token!==masterTestToken){finish(false);return}
+   if(audio.readyState>=3){finish(true);return}
+  };
+  ["canplay","progress","seeked","loadeddata","loadedmetadata"].forEach(name=>audio.addEventListener(name,check));
+  poll=setInterval(check,40);
+  timeout=setTimeout(()=>finish(false,Error("รอ Stem พร้อมเล่นเกิน 12 วินาที · "+audio.id)),12000);
+  check();
+ })));
+ return token===masterTestToken;
+}
 async function ensureMasterAudio(){
  const list=getMasterAudio();if(list.length!==4)throw Error("ต้องมี Stem ครบ 4 แทร็กก่อน");
  await Promise.all(list.map(a=>new Promise((resolve,reject)=>{if(a.readyState>=1)return resolve();const done=()=>{a.removeEventListener("loadedmetadata",done);a.removeEventListener("error",fail);resolve()};const fail=()=>{a.removeEventListener("loadedmetadata",done);a.removeEventListener("error",fail);reject(Error("โหลด Stem ไม่สำเร็จ"))};a.addEventListener("loadedmetadata",done,{once:true});a.addEventListener("error",fail,{once:true});a.load()})));
@@ -195,6 +211,8 @@ async function masterPlay(){
  try{
   const list=await ensureMasterAudio();masterTestToken++;cancelMasterClicks();const token=masterTestToken;
   const requestedStart=list[0].currentTime||0,start=requestedStart<=0.05?songStartSeconds:requestedStart,rate=masterRate();list.forEach((a,i)=>{const id=ids[i];a.pause();a.playbackRate=rate;a.preservesPitch=nativePCPitchTempo;a.webkitPreservesPitch=nativePCPitchTempo;a.mozPreservesPitch=nativePCPitchTempo;if(pitchNodes[id]){pitchNodes[id].playbackRate.setValueAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime);pitchNodes[id].pitchSemitones.setTargetAtTime(transposeSemitones,previewContext.currentTime,.025)}a.currentTime=start});
+  $("transportStatus").textContent="กำลังเตรียมเสียงทั้ง 4 Stem ให้พร้อมและเริ่มพร้อมกัน";
+  if(!await waitForMasterAudioReady(list,start,token))return;
   if((requestedStart<=0.05||Math.abs(requestedStart-songStartSeconds)<=0.05)&&$("countOn").checked){
    masterCounting=true;$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;$("transportStatus").textContent="เตรียมเสียง START ก่อน Count-in";await speakStartCue(token);if(token!==masterTestToken)return;$("transportStatus").textContent="Count-in "+$("bars").value+" ห้อง";
    const bars=Number($("bars").value)||2,meter=Number($("meter").value)||4,total=bars*meter,period=60/getMasterBpm(),vol=+$("countVol").value,cueStart=previewContext.currentTime+.08;
@@ -223,13 +241,17 @@ async function runMasterSectionCountIn(sec,pre,target,bars,meter){
  if(masterSectionBusy||!masterPlaying)return;masterSectionBusy=true;masterPlaying=false;cancelMasterClicks();
  if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}
  const token=masterTestToken,rate=masterRate(),beats=analysis.beatTimes,startBeat=Number(sec.startBeat),preBeat=startBeat-bars*meter,total=bars*meter,list=getMasterAudio();
- list.forEach(a=>{a.pause();a.currentTime=pre});masterCounting=true;$("transportStatus").textContent="Count-in ก่อน "+(sec.label||"ท่อนถัดไป")+" · "+bars+" ห้อง";
+ list.forEach(a=>{a.pause();a.currentTime=pre});masterCounting=true;$("transportStatus").textContent="เตรียมเสียงก่อน Count-in ท่อน "+(sec.label||"ถัดไป");
  try{
+  if(!await waitForMasterAudioReady(list,pre,token))return;
+  $("transportStatus").textContent="Count-in ก่อน "+(sec.label||"ท่อนถัดไป")+" · "+bars+" ห้อง";
   const startAt=previewContext.currentTime+.1;
   for(let i=0;i<total;i++){if(token!==masterTestToken)return;const beatTime=Number(beats[preBeat+i]);fireMasterClick(startAt+(beatTime-pre)/rate,i%meter,+$("countVol").value)}
   await new Promise(resolve=>setTimeout(resolve,Math.max(0,(target-pre)/rate*1000)+100));
   if(token!==masterTestToken)return;
   list.forEach(a=>{a.currentTime=target;a.playbackRate=rate});
+  $("transportStatus").textContent="กำลังเตรียมเสียงเข้าท่อน "+(sec.label||"ถัดไป");
+  if(!await waitForMasterAudioReady(list,target,token))return;
   await Promise.all(list.map(a=>a.play()));if(token!==masterTestToken){list.forEach(a=>a.pause());return}
   masterCounting=false;masterSectionBusy=false;masterPlaying=true;masterLastClock=target;$("transportStatus").textContent="กำลังเล่น · เข้าท่อน "+(sec.label||"ถัดไป");scheduleMasterClick();startMasterSectionMonitor();
  }catch(e){if(token===masterTestToken){masterCounting=false;masterSectionBusy=false;masterPlaying=false;list.forEach(a=>a.pause());$("transportStatus").textContent="Count-in ท่อนถัดไปไม่สำเร็จ: "+e.message}}
@@ -523,6 +545,6 @@ $("importMoises").onclick=async()=>{
  }catch(e){$("moisesStatus").className="status err";$("moisesStatus").textContent="นำเข้าไม่สำเร็จ: "+e.message}
  finally{button.disabled=false}
 };
-function renderStems(j){masterStop();timelineWaveforms={};masterDuration=Math.min(...ids.map(id=>Number(j.infos[id].duration)||0));$("stems").innerHTML=ids.map(id=>{const m=j.infos[id];return '<div class="stem"><b>'+names[id]+'</b><div><audio id="preview_'+id+'" controls preload="metadata" src="/api/jobs/'+jobId+'/stem/'+id+'"></audio><div class="small">'+m.duration.toFixed(2)+' วินาที · '+m.channels+' ch · '+m.sampleRate+' Hz</div></div><div class="gain"><label>GAIN <span id="g_'+id+'_v">100%</span></label><input id="g_'+id+'" type="range" min="0" max="1.5" step=".01" value="1"><div class="track-actions"><button id="mute_'+id+'" class="alt mixer-toggle" type="button">MUTE</button><button id="solo_'+id+'" class="alt mixer-toggle" type="button">SOLO</button></div></div></div>'}).join("");ids.forEach(id=>{$("g_"+id).oninput=()=>{const value=+$("g_"+id).value;$("g_"+id+"_v").textContent=Math.round(value*100)+"%";gains[id]=value;setPreviewGain(id,value)};$("mute_"+id).onclick=()=>toggleTrackMute(id);$("solo_"+id).onclick=()=>toggleTrackSolo(id)});$("masterPlay").disabled=false;$("testClick").disabled=false;$("testCountIn").disabled=false;$("setLoopA").disabled=false;$("setLoopB").disabled=false;$("toggleLoop").disabled=false;$("masterSeek").disabled=true;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="พร้อมตรวจฟังทั้ง 4 Stem · กดเล่นรวมเพื่อเริ่ม";$("studioTrackCount").textContent="4 / 4 READY";$("transportTime").textContent="00:00.0";$("transportDuration").textContent="/ "+fmtTime(masterDuration);ensureTimeline();renderTimeline();loadTimelineWaveforms();ensureMasterAudio().catch(e=>{$("transportStatus").textContent="เตรียมระบบเสียงไม่สำเร็จ: "+e.message})}
+function renderStems(j){masterStop();timelineWaveforms={};masterDuration=Math.min(...ids.map(id=>Number(j.infos[id].duration)||0));$("stems").innerHTML=ids.map(id=>{const m=j.infos[id];return '<div class="stem"><b>'+names[id]+'</b><div><audio id="preview_'+id+'" controls preload="auto" src="/api/jobs/'+jobId+'/stem/'+id+'"></audio><div class="small">'+m.duration.toFixed(2)+' วินาที · '+m.channels+' ch · '+m.sampleRate+' Hz</div></div><div class="gain"><label>GAIN <span id="g_'+id+'_v">100%</span></label><input id="g_'+id+'" type="range" min="0" max="1.5" step=".01" value="1"><div class="track-actions"><button id="mute_'+id+'" class="alt mixer-toggle" type="button">MUTE</button><button id="solo_'+id+'" class="alt mixer-toggle" type="button">SOLO</button></div></div></div>'}).join("");ids.forEach(id=>{$("g_"+id).oninput=()=>{const value=+$("g_"+id).value;$("g_"+id+"_v").textContent=Math.round(value*100)+"%";gains[id]=value;setPreviewGain(id,value)};$("mute_"+id).onclick=()=>toggleTrackMute(id);$("solo_"+id).onclick=()=>toggleTrackSolo(id)});$("masterPlay").disabled=false;$("testClick").disabled=false;$("testCountIn").disabled=false;$("setLoopA").disabled=false;$("setLoopB").disabled=false;$("toggleLoop").disabled=false;$("masterSeek").disabled=true;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="พร้อมตรวจฟังทั้ง 4 Stem · กดเล่นรวมเพื่อเริ่ม";$("studioTrackCount").textContent="4 / 4 READY";$("transportTime").textContent="00:00.0";$("transportDuration").textContent="/ "+fmtTime(masterDuration);ensureTimeline();renderTimeline();loadTimelineWaveforms();ensureMasterAudio().catch(e=>{$("transportStatus").textContent="เตรียมระบบเสียงไม่สำเร็จ: "+e.message})}
 $("export").onclick=async()=>{if(!ready||!jobId)return;const selectedKey=keyParts($("baseKey").value);const data={title:$("title").value||"เพลงใหม่",artist:$("artist").value,key:selectedKey.root,keyMode:selectedKey.mode,transposeSemitones,baseBpm:+$("baseBpm").value,playBpm:+$("playBpm").value,meter:+$("meter").value,bars:+$("bars").value,clickVol:+$("clickVol").value,countVol:+$("countVol").value,clickOn:$("clickOn").checked,countOn:$("countOn").checked,sectionCountOn:$("sectionCountOn").checked,songStartSeconds,startVoiceOn:$("startVoiceOn").checked,startVoiceVol:+$("startVoiceVol").value,gains,analysis,sections};$("export").disabled=true;$("exportStatus").textContent="กำลังสร้าง Song Pack…";try{const r=await fetch("/api/jobs/"+jobId+"/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});if(!r.ok){const e=await r.json();throw Error(e.detail||"Export failed")}const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(data.title.replace(/[\\/:*?"<>|]/g,"_")||"song")+".stagemix";a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);$("exportStatus").className="status ok";$("exportStatus").textContent="สร้าง Song Pack สำเร็จ\nชื่อไฟล์: "+a.download+"\nขนาด: "+(blob.size/1048576).toFixed(2)+" MB\nพร้อมนำเข้า StageMix AI Live V2.34"}catch(e){$("exportStatus").className="status err";$("exportStatus").textContent="สร้าง Pack ไม่สำเร็จ: "+e.message}finally{$("export").disabled=false}};
 </script></body></html>
