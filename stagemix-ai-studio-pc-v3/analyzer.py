@@ -41,10 +41,16 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     # actual beat grid that the player and count-in will follow, so derive it
     # from the robust median spacing between consecutive detected beats.
     beat_intervals = np.diff(beat_times)
-    valid_intervals = beat_intervals[
-        np.isfinite(beat_intervals)
-        & (beat_intervals >= 60.0 / 240.0)
-        & (beat_intervals <= 60.0 / 40.0)
+    # A single beat interval is quantized to the onset-envelope hop (11.6 ms
+    # at hop=256), which can bias a fast/subdivision tempo by several tenths
+    # of a BPM. Use robust multi-beat spans to average timestamp quantization
+    # and local onset jitter before deriving the tempo.
+    span = min(8, max(4, len(beat_times) // 10))
+    span_intervals = (beat_times[span:] - beat_times[:-span]) / float(span)
+    valid_intervals = span_intervals[
+        np.isfinite(span_intervals)
+        & (span_intervals >= 60.0 / 240.0)
+        & (span_intervals <= 60.0 / 40.0)
     ]
     if len(valid_intervals) < 7:
         raise ValueError("AI พบ Beat ไม่เพียงพอสำหรับคำนวณ BPM กรุณากำหนด BPM เอง")
@@ -52,6 +58,49 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     tracker_bpm = 60.0 / median_interval
     bpm = tracker_bpm
     double_time_candidate_bpm = None
+
+    # Refine a candidate pulse below the hop-size resolution by correlating
+    # the onset envelope at fractional frame offsets. This avoids rounding a
+    # real 78.0 BPM pulse to 78.3 BPM simply because its period falls between
+    # two integer onset frames.
+    def refined_period_bpm(candidate_bpm: float) -> float:
+        target_lag = 60.0 / candidate_bpm * sr / hop
+        candidates = np.arange(max(2.0, target_lag - 1.0), target_lag + 1.0001, 0.05)
+        positions = np.arange(onset.size, dtype=np.float64)
+        best_lag, best_score = target_lag, -1.0
+        for lag in candidates:
+            count = onset.size - int(np.ceil(lag))
+            if count < 8:
+                continue
+            left = onset[:count].astype(np.float64)
+            right = np.interp(np.arange(count, dtype=np.float64) + lag, positions, onset)
+            left -= np.mean(left)
+            right -= np.mean(right)
+            denominator = float(np.linalg.norm(left) * np.linalg.norm(right))
+            score = float(np.dot(left, right) / denominator) if denominator > 1e-12 else 0.0
+            if score > best_score:
+                best_lag, best_score = float(lag), score
+        return 60.0 * sr / (best_lag * hop) if best_lag > 0 else candidate_bpm
+
+    def refined_grid_phase(period_seconds: float) -> float:
+        frame_seconds = hop / float(sr)
+        beat_numbers = np.arange(max(1, int(duration / period_seconds)), dtype=np.float64)
+        best_phase, best_score = 0.0, -1.0
+        phase_step = frame_seconds / 4.0
+        for phase in np.arange(0.0, period_seconds, phase_step):
+            indices = np.rint((phase + beat_numbers * period_seconds) / frame_seconds).astype(np.int64)
+            indices = indices[indices < onset.size]
+            if len(indices) < 8:
+                continue
+            # Allow at most one analysis frame of onset-detection uncertainty.
+            values = np.maximum.reduce([
+                onset[np.clip(indices + shift, 0, onset.size - 1)]
+                for shift in (-1, 0, 1)
+            ])
+            score = float(np.mean(values))
+            if score > best_score:
+                best_phase, best_score = float(phase), score
+        return best_phase
 
     # Librosa can lock to every second beat in fast material with alternating
     # accents (for example, a 180 BPM pulse may be tracked at 90 BPM). Compare
@@ -84,11 +133,13 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     # a 90 BPM song track near 180 BPM. Surface the half-time pulse as a review
     # candidate when its periodicity remains strong, but never select it silently.
     half_time_candidate_bpm = None
+    half_time_candidate_offset = None
     if 130 <= tracker_bpm <= 240 and tracker_bpm / 2 >= 40:
         base_pulse_score = onset_period_score(tracker_bpm)
         half_pulse_score = onset_period_score(tracker_bpm / 2)
         if half_pulse_score > 0.25 and half_pulse_score >= base_pulse_score * 0.85:
-            half_time_candidate_bpm = tracker_bpm / 2
+            half_time_candidate_bpm = refined_period_bpm(tracker_bpm / 2)
+            half_time_candidate_offset = refined_grid_phase(60.0 / half_time_candidate_bpm)
 
     if not 40 <= bpm <= 240:
         raise ValueError("AI ประเมิน BPM อยู่นอกช่วง 40–240 กรุณากำหนด BPM เอง")
@@ -180,6 +231,7 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         "tempoTrackerBpm": round(tracker_bpm, 2),
         "tempoDoubleCandidateBpm": round(double_time_candidate_bpm, 2) if double_time_candidate_bpm else None,
         "tempoHalfCandidateBpm": round(half_time_candidate_bpm, 2) if half_time_candidate_bpm else None,
+        "tempoHalfCandidateOffset": round(half_time_candidate_offset, 4) if half_time_candidate_offset is not None else None,
         "meter": int(meter),
         "beatTimes": [round(float(t), 4) for t in beat_times],
         "firstBeatTime": round(float(beat_times[0]), 4),
