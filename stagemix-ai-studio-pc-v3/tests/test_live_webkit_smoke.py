@@ -738,6 +738,9 @@ def main() -> None:
                     $("meter").value = "4";
                     $("clickOn").checked = true;
                     $("sectionCountOn").checked = true;
+                    window.__sectionClickEvents = [];
+                    window.__sectionOriginalFire = fireMasterClick;
+                    fireMasterClick = (when, beat, volume) => window.__sectionClickEvents.push({when, beat, contextNow: previewContext.currentTime});
                     getMasterAudio().forEach(a => { a.pause(); a.currentTime = 8; a.playbackRate = 1; });
                     masterPlaying = true;
                     $("masterPlay").disabled = true;
@@ -756,7 +759,12 @@ def main() -> None:
                 section_resume = pc_page.evaluate("() => ({playing: masterPlaying, paused: getMasterAudio().map(a => a.paused), times: getMasterAudio().map(a => a.currentTime)})")
                 assert section_resume["playing"] and not any(section_resume["paused"]), section_resume
                 assert min(section_resume["times"]) >= 10 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
+                section_clicks = pc_page.evaluate("() => window.__sectionClickEvents")
+                assert len(section_clicks) >= 5, section_clicks
+                assert abs(section_clicks[-1]["when"] - section_clicks[-1]["contextNow"] - .02) < .01, section_clicks
+                assert section_clicks[-1]["beat"] == 0, section_clicks
                 pc_page.locator("#masterPause").click()
+                pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
 
                 # Correcting the detected source BPM must not invert the playback-rate
                 # relationship. If playback was following the old base, it follows the
