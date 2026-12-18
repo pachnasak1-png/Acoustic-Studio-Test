@@ -28,6 +28,7 @@ assert "suggested_song_start - previous_grid_beat <= 0.12" in analyzer_source, "
 require("Number.isFinite(Number(analysis.tempoHalfCandidateOffset))", "manual half-time selection uses the phase-refined grid from the original song")
 require("const period=60/bpm;for(let i=0,t=gridOffset;t<dur", "half-time correction creates a stable beat grid at the refined pulse period")
 require("analysis.firstBeatTime=gridOffset;analysis.downbeatOffset=gridOffset", "corrected half-time grid updates Beat 1 and downbeat metadata together")
+require('$("beatOffset").value=gridOffset.toFixed(2)', "Beat 1 Offset input stays synchronized with the corrected grid")
 require("nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[best]-oldTime)?i:best,0)", "phase-refined half-time correction remaps section markers by their original song time")
 require("nextBeat=oldBeat*2", "double-time BPM correction remaps section marker beat indices")
 require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
