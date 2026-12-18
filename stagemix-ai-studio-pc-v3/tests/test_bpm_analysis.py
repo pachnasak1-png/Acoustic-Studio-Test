@@ -75,7 +75,8 @@ def main() -> None:
             intervals = np.diff(beat_times)
             assert len(intervals) >= 8
             assert np.isfinite(intervals).all() and (intervals > 0).all(), intervals
-            assert abs(60.0 / float(np.median(intervals)) - detected) < 0.15
+            span = min(8, max(4, len(beat_times) // 10))
+            assert abs(60.0 / float(np.median((beat_times[span:] - beat_times[:-span]) / span)) - detected) < 0.15
             suffix = f" · alternative {float(candidate):.2f} BPM (x2)" if candidate is not None else ""
             print(f"PASS BPM {bpm} / {meter}/4 -> {detected:.2f} BPM{suffix}")
     # Adversarial groove: the audible subdivision is 180 BPM, while the
@@ -124,7 +125,8 @@ def main() -> None:
             "detectedBpm": detected,
         }
         assert abs(detected - tracker) < 0.01, result
-        print(f"PASS half-time ambiguity: tracker {tracker:.2f} BPM · alternative {float(half_candidate):.2f} BPM")
+        assert result.get("tempoHalfCandidateOffset") is not None and 0 <= float(result["tempoHalfCandidateOffset"]) < 60.0 / float(half_candidate), result
+        print(f"PASS half-time ambiguity: tracker {tracker:.2f} BPM · alternative {float(half_candidate):.2f} BPM · phase {float(result['tempoHalfCandidateOffset']):.3f}s")
 
     print(f"PASS: {len(cases)} synthetic BPM analysis cases plus half-time ambiguity")
 
