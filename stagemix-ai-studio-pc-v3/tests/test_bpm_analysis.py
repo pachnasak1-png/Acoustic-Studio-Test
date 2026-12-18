@@ -42,12 +42,13 @@ def make_click_mix(path: Path, bpm: float, meter: int, seconds: float = 20.0, ra
 
 
 def main() -> None:
-    cases = [(60, 4), (72, 4), (84, 4), (90, 4), (100, 4), (110, 4),
-             (120, 4), (128, 4), (140, 4), (160, 4), (180, 4), (200, 4),
-             (90, 3), (120, 3)]
+    cases = [(60, 4, False), (72, 4, False), (84, 4, False), (90, 4, False),
+             (100, 4, False), (110, 4, False), (120, 4, False), (128, 4, False),
+             (140, 4, False), (160, 4, False), (180, 4, True), (200, 4, True),
+             (90, 3, False), (120, 3, False)]
     with tempfile.TemporaryDirectory(prefix="StageMixBPM_") as td:
         root = Path(td)
-        for bpm, meter in cases:
+        for bpm, meter, expect_doubled in cases:
             source = root / f"pulse_{bpm}_{meter}.wav"
             make_click_mix(source, bpm, meter)
             result = analyze_song(str(source), meter)
@@ -55,15 +56,22 @@ def main() -> None:
             error = abs(detected - bpm)
             assert error <= max(2.5, bpm * 0.025), {
                 "expectedBpm": bpm, "detectedBpm": detected,
+                "trackerBpm": result.get("tempoTrackerBpm"),
+                "tempoDoubled": result.get("tempoDoubled"),
                 "meter": meter, "tempoConfidence": result.get("tempoConfidence"),
                 "beatCount": len(result.get("beatTimes", [])),
+            }
+            assert result.get("tempoDoubled") is expect_doubled, {
+                "expectedDoubleTimeCorrection": expect_doubled,
+                "trackerBpm": result.get("tempoTrackerBpm"),
+                "detectedBpm": detected,
             }
             beat_times = np.asarray(result["beatTimes"], dtype=np.float64)
             intervals = np.diff(beat_times)
             assert len(intervals) >= 8
             assert np.median(intervals) == np.median(np.diff(beat_times))
             assert abs(60.0 / float(np.median(intervals)) - detected) < 0.15
-            print(f"PASS BPM {bpm} / {meter}/4 -> {detected:.2f} BPM")
+            print(f"PASS BPM {bpm} / {meter}/4 -> {detected:.2f} BPM (tracker {result.get('tempoTrackerBpm'):.2f}, double-time={expect_doubled})")
     print(f"PASS: {len(cases)} synthetic BPM analysis cases")
 
 
