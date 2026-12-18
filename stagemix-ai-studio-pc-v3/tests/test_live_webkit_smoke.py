@@ -232,10 +232,35 @@ def main() -> None:
                     for _ in range(12):
                         out.writeframesraw(tone_bytes)
                 pc_wav_bytes = pc_wav_path.read_bytes()
-                pc_page.route(
-                    "**/api/jobs/null/stem/*",
-                    lambda route: route.fulfill(status=200, content_type="audio/wav", body=pc_wav_bytes),
-                )
+                def fulfill_pc_audio(route):
+                    range_header = route.request.headers.get("range")
+                    if range_header:
+                        bounds = range_header.removeprefix("bytes=").split("-", 1)
+                        start = int(bounds[0]) if bounds[0] else 0
+                        end = int(bounds[1]) if len(bounds) > 1 and bounds[1] else len(pc_wav_bytes) - 1
+                        if not bounds[0] and len(bounds) > 1 and bounds[1]:
+                            start = max(0, len(pc_wav_bytes) - int(bounds[1]))
+                            end = len(pc_wav_bytes) - 1
+                        end = min(end, len(pc_wav_bytes) - 1)
+                        body = pc_wav_bytes[start:end + 1]
+                        route.fulfill(
+                            status=206,
+                            headers={
+                                "Accept-Ranges": "bytes",
+                                "Content-Range": f"bytes {start}-{end}/{len(pc_wav_bytes)}",
+                                "Content-Length": str(len(body)),
+                                "Content-Type": "audio/wav",
+                            },
+                            body=body,
+                        )
+                    else:
+                        route.fulfill(
+                            status=200,
+                            headers={"Accept-Ranges": "bytes", "Content-Type": "audio/wav"},
+                            body=pc_wav_bytes,
+                        )
+
+                pc_page.route("**/api/jobs/null/stem/*", fulfill_pc_audio)
                 pc_page.evaluate("""() => {
                     ready = true;
                     const infos = Object.fromEntries(
