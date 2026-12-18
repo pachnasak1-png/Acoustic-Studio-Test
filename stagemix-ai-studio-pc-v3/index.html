@@ -199,7 +199,7 @@ function scheduleMasterClick(firstBeatIndex=null){
  masterClickTimer=setInterval(()=>{
   if(!masterPlaying||!previewContext)return;
   const nowSong=getMasterAudio()[0]?.currentTime||0,lookAhead=.30*rate;
-  if(beatTimes){while(nextBeatIndex<beatTimes.length&&beatTimes[nextBeatIndex]<nowSong+lookAhead){const t=beatTimes[nextBeatIndex];if(t>=nowSong-.10)fireMasterClick(previewContext.currentTime+Math.max(0,(t-nowSong)/rate),nextBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);nextBeatIndex++}}
+  if(beatTimes){while(nextBeatIndex<beatTimes.length&&beatTimes[nextBeatIndex]<nowSong+lookAhead){const t=beatTimes[nextBeatIndex];if(t>=nowSong-.06)fireMasterClick(previewContext.currentTime+Math.max(0,(t-nowSong)/rate),nextBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);nextBeatIndex++}}
   else{while(songStartSeconds+nextBeatIndex*period<nowSong+lookAhead){const t=songStartSeconds+nextBeatIndex*period;if(t>=Math.max(nowSong,songStartSeconds)-.06)fireMasterClick(previewContext.currentTime+Math.max(0,(t-nowSong)/rate),nextBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);nextBeatIndex++}}
  },25);
 }
