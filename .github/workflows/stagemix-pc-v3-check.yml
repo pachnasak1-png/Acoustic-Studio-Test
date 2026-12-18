@@ -57,6 +57,7 @@ jobs:
           PY
           node --check /tmp/studio.js
           node --check /tmp/live.js
+          node --check stagemix-ai-live-stream-v1/sw.js
 
   windows-launcher:
     runs-on: windows-latest
