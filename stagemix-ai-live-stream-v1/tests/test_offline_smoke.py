@@ -17,7 +17,6 @@ def main() -> None:
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    browser = None
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -77,8 +76,6 @@ def main() -> None:
             print("PASS: Live service worker caches the app and SoundTouch worklet, then reloads and loads DSP fully offline")
             context.close()
     finally:
-        if browser:
-            browser.close()
         server.shutdown()
         server.server_close()
 
