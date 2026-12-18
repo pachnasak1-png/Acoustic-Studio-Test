@@ -56,3 +56,18 @@ assert '"keyLabel": detected_key_label' in pc_analyzer and "major_profile" in pc
 assert 'app.mount("/vendor"' in pc_api, "PC serves local SoundTouch worklet assets"
 print("PASS: AI key estimate and Song Pack key metadata")
 require("trackConnectPromises[id]", "PC prevents duplicate AudioWorklet source creation during simultaneous initialization")
+
+# Song Start is independently analyzed, visualized, and applied to all stems.
+require("suggestedSongStartSeconds", "AI estimates first audible Song Start separately from Beat 1")
+require('id="songStartInput"', "Song Start has a precise numeric control")
+require('id="songStartMarker"', "DAW timeline displays a draggable Song Start marker")
+require('className="timeline-waveform"', "each stem has a waveform display")
+require('getMasterAudio().forEach(a=>{try{a.currentTime=start}', "PC seeks all four stems to the selected Song Start")
+require('async function speakStartCue(token)', "PC can speak START before Count-in")
+require('await speakStartCue(token)', "spoken START is awaited before Count-in")
+require('"songStartSeconds":song_start_seconds', "Song Pack preserves the selected Song Start")
+assert 'get_waveform(job_id: str, stem: str)' in pc_api, "PC exposes actual stem waveform peak data"
+live_source = live_html.read_text(encoding="utf-8")
+assert "targetOffset=offset<=0?Math.max(0,Number(manifest&&manifest.songStartSeconds)||0):offset" in live_source, "iPad Live starts all stems at exported Song Start"
+assert "async function speakLiveStartCue(token)" in live_source, "iPad Live can speak START before Count-in"
+print("PASS: Song Start detection, waveforms, synchronized PC transport and iPad Live pre-roll")
