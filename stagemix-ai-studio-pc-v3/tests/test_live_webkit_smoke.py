@@ -28,9 +28,13 @@ def create_pack(path: Path) -> None:
                 out.setnchannels(2)
                 out.setsampwidth(2)
                 out.setframerate(RATE)
-                # 220 seconds of stereo PCM silence per stem keeps the 4-stem pack near 155 MB
-                # while testing that Live imports large audio Blobs without decoding them all into RAM.
-                one_second = b"\x00\x00\x00\x00" * RATE
+                # Use a real 440 Hz stereo signal, repeated for the long-pack storage test.
+                # The WebKit test measures the resulting Live output after a +3 semitone shift.
+                tone = bytearray()
+                for sample_index in range(RATE):
+                    sample = int(2500 * math.sin(2 * math.pi * 440 * sample_index / RATE))
+                    tone.extend(struct.pack("<hh", sample, sample))
+                one_second = bytes(tone)
                 for _ in range(SECONDS):
                     out.writeframesraw(one_second)
             stems[stem] = {
@@ -595,6 +599,26 @@ def main() -> None:
                     "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
                     timeout=10000,
                 )
+                live_audio_measurement = page.evaluate("""async () => {
+                    const analyser = ctx.createAnalyser();
+                    analyser.fftSize = 32768;
+                    masterGain.connect(analyser);
+                    analyser.connect(ctx.destination);
+                    await new Promise(resolve => setTimeout(resolve, 1800));
+                    const spectrum = new Float32Array(analyser.frequencyBinCount);
+                    analyser.getFloatFrequencyData(spectrum);
+                    let peak = -Infinity, peakBin = 0;
+                    for (let i = 1; i < spectrum.length; i++) {
+                        if (spectrum[i] > peak) { peak = spectrum[i]; peakBin = i; }
+                    }
+                    analyser.disconnect();
+                    return {frequency: peakBin * ctx.sampleRate / analyser.fftSize, peakDb: peak};
+                }""")
+                expected_live_hz = 440 * (2 ** (3 / 12))
+                print("LIVE SOUNDTOUCH OUTPUT:", live_audio_measurement)
+                assert abs(live_audio_measurement["frequency"] - expected_live_hz) / expected_live_hz < 0.04, {
+                    "measured": live_audio_measurement, "expectedHz": expected_live_hz
+                }
                 page.locator("#stop").click()
                 assert not errors, errors
                 browser.close()
