@@ -544,6 +544,21 @@ def main() -> None:
                     "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
                     timeout=20000,
                 )
+                # Change key while all four Live tracks are connected: the selected
+                # semitone value must reach every active SoundTouch AudioParam.
+                page.locator("#liveKeyChoose").click()
+                page.locator("#liveKeyOptions button").filter(has_text="D Minor").click()
+                page.locator("#liveKeyUp").click()
+                live_pitch_state = page.evaluate("""() => ({
+                    shift: transposeSemitones,
+                    tracks: Object.fromEntries(ids.map(id => [
+                        id, soundtouchNodes[id] && soundtouchNodes[id].pitchSemitones.value
+                    ]))
+                })""")
+                assert live_pitch_state["shift"] == 1, live_pitch_state
+                assert live_pitch_state["tracks"] == {
+                    "vocals": 1, "drums": 1, "bass": 1, "other": 1
+                }, live_pitch_state
                 page.locator("#bpmUp").click()
                 assert bpm.input_value() == "121"
                 page.locator("#bpmDown").click()
