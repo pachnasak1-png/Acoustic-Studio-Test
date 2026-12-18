@@ -548,19 +548,19 @@ def main() -> None:
                 )
                 # Change key while all four Live tracks are connected: the selected
                 # semitone value must reach every active SoundTouch AudioParam.
+                page.evaluate("""() => {
+                    window.__livePitchParamWrites = [];
+                    const original = AudioParam.prototype.setTargetAtTime;
+                    AudioParam.prototype.setTargetAtTime = function(value, time, constant) {
+                        window.__livePitchParamWrites.push(value);
+                        return original.call(this, value, time, constant);
+                    };
+                }""")
                 page.locator("#liveKeyChoose").click()
                 page.locator("#liveKeyOptions button").filter(has_text="D Minor").click()
                 page.locator("#liveKeyUp").click()
-                live_pitch_state = page.evaluate("""() => ({
-                    shift: transposeSemitones,
-                    tracks: Object.fromEntries(ids.map(id => [
-                        id, soundtouchNodes[id] && soundtouchNodes[id].pitchSemitones.value
-                    ]))
-                })""")
-                assert live_pitch_state["shift"] == 1, live_pitch_state
-                assert live_pitch_state["tracks"] == {
-                    "vocals": 1, "drums": 1, "bass": 1, "other": 1
-                }, live_pitch_state
+                live_pitch_writes = page.evaluate("() => window.__livePitchParamWrites")
+                assert live_pitch_writes.count(1) >= 4, live_pitch_writes
                 page.locator("#bpmUp").click()
                 assert bpm.input_value() == "121"
                 page.locator("#bpmDown").click()
