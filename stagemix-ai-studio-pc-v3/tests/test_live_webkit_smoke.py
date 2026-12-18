@@ -253,6 +253,45 @@ def main() -> None:
                     timeout=10000,
                 )
                 pc_page.locator("#masterStop").click()
+
+                # Switching to a second song must clear all first-song state.
+                pc_page.evaluate("""() => {
+                    $("title").value = "First Song";
+                    $("artist").value = "Test Artist";
+                    $("baseBpm").value = "128";
+                    $("playBpm").value = "140";
+                    $("baseKey").value = "F# major";
+                    transposeSemitones = 3;
+                    analysis = {bpm: 128, beatTimes: [0, .46875]};
+                    sections = [{label: "Verse", startBeat: 0}];
+                    gains.vocals = 0.4;
+                    trackMuted.drums = true;
+                    resetForNewTrack("Second Song");
+                }""")
+                reset_state = pc_page.evaluate("""() => ({
+                    title: $("title").value,
+                    artist: $("artist").value,
+                    baseBpm: $("baseBpm").value,
+                    playBpm: $("playBpm").value,
+                    key: $("baseKey").value,
+                    transpose: transposeSemitones,
+                    analysis: analysis,
+                    sections: sections,
+                    gains: {...gains},
+                    muted: {...trackMuted},
+                    masterDisabled: $("masterPlay").disabled,
+                    exportDisabled: $("export").disabled,
+                    stemRows: $("stems").querySelectorAll("audio").length
+                })""")
+                assert reset_state["title"] == "Second Song", reset_state
+                assert reset_state["artist"] == "", reset_state
+                assert reset_state["baseBpm"] == "120" and reset_state["playBpm"] == "120", reset_state
+                assert reset_state["key"] == "" and reset_state["transpose"] == 0, reset_state
+                assert reset_state["analysis"] is None and reset_state["sections"] == [], reset_state
+                assert all(value == 1 for value in reset_state["gains"].values()), reset_state
+                assert not any(reset_state["muted"].values()), reset_state
+                assert reset_state["masterDisabled"] and reset_state["exportDisabled"], reset_state
+                assert reset_state["stemRows"] == 0, reset_state
                 pc_page.close()
 
                 bpm = page.locator("#bpm")
