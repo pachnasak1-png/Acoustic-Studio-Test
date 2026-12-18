@@ -14,7 +14,7 @@ set "CURL=%SystemRoot%\System32\curl.exe"
 if exist "%CURL%" goto :curl_health
 goto :powershell_health
 :curl_health
-"%CURL%" --noproxy "*" --fail --silent --max-time 2 http://127.0.0.1:8765/api/ping 2>nul | findstr /i /c:"StageMix-PC-V3-20261218-BPM-OFFLINE-2" >nul
+"%CURL%" --noproxy "*" --fail --silent --max-time 2 http://127.0.0.1:8765/api/ping 2>nul | findstr /i /c:"true" | findstr /i /c:"StageMix-PC-V3-20261218-BPM-OFFLINE-2" >nul
 if not errorlevel 1 goto :already_running
 :powershell_health
 if not exist "%POWERSHELL%" goto :python_setup
