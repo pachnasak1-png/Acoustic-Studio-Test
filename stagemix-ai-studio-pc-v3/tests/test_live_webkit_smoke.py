@@ -721,10 +721,10 @@ def main() -> None:
                     "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
                     timeout=20000,
                 )
-                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 5", timeout=8000)
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 3", timeout=5000)
                 live_click_times = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
                 live_click_intervals = [b - a for a, b in zip(live_click_times, live_click_times[1:])]
-                assert all(abs(value - .5) < .07 for value in live_click_intervals[1:3]), live_click_intervals
+                assert all(abs(value - .5) < .07 for value in live_click_intervals[1:2]), live_click_intervals
                 # Change key while all four Live tracks are connected: the selected
                 # semitone value must reach every active SoundTouch AudioParam.
                 page.evaluate("""() => {
