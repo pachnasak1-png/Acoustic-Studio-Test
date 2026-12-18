@@ -35,6 +35,10 @@ jobs:
       - name: Verify PC timeline Count-in and BPM metadata
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_timeline_editor.py
+      - name: Verify PC and Live tempo engine invariants
+        run: python stagemix-ai-studio-pc-v3/tests/test_tempo_engine.py
+      - name: Verify Live tempo controls, Count-in cancellation and offline shell
+        run: python stagemix-ai-live-stream-v1/tests/test_tempo_controls.py
       - name: Verify Windows runtime storage and disk preflight
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_windows_launcher.py
