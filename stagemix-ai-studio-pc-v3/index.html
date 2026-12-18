@@ -101,7 +101,7 @@ section,section:nth-of-type(n){grid-column:1/-1}
 <div id="markerEditor" class="status">ยังไม่มีผลวิเคราะห์</div><button id="addMarker" class="alt" type="button">เพิ่ม Marker ท่อนใหม่</button><div class="small">Count In ของแต่ละ Marker จะหยุด Stem ก่อนถึงท่อน นับตาม BPM ในช่วงเงียบ แล้วเริ่ม Stem พร้อมกันตรง Marker ของท่อนนั้น</div>
 <div class="small warn">AI เสนอจุดเปลี่ยนและชื่อท่อนเบื้องต้นเท่านั้น ไม่รับประกันการจำแนก Verse / Chorus / Solo ถูกทุกเพลง กรุณาตรวจและแก้ Marker</div>
 </section>
-<section class="card"><h2>5. สร้าง Song Pack สำหรับ iPad</h2><p class="muted">PC ใช้ตรวจฟัง Click / Count-in และ Tempo ก่อนส่งออก ส่วน Song Pack จะเก็บค่า BPM, Beat Grid, Marker และการตั้งค่า Click ให้ iPad สร้างเสียงระหว่างเล่นจริง</p><button id="export" disabled>สร้างและดาวน์โหลด .stagemix</button><div id="exportStatus" class="status">ต้องแยกเพลงให้เสร็จก่อน</div></section>
+<section class="card"><h2>5. สร้าง Song Pack สำหรับ iPad</h2><p class="muted">PC ใช้ตรวจฟัง Click / Count-in และ Tempo ก่อนส่งออก ส่วน Song Pack จะเก็บค่า BPM, Beat Grid, Marker และการตั้งค่า Click ให้ iPad สร้างเสียงระหว่างเล่นจริง</p><div class="row" style="margin:10px 0"><input id="packFile" type="file" accept=".stagemix,application/zip" style="max-width:420px"><button id="loadPack" class="alt" type="button">เปิด Song Pack เพื่อแก้ไข</button></div><div id="packImportStatus" class="status">เลือกไฟล์ .stagemix ที่เคยส่งออก เพื่อกลับมาแก้ BPM, Key, Marker และการตั้งค่าได้</div><button id="export" disabled>สร้างและดาวน์โหลด .stagemix</button><div id="exportStatus" class="status">ต้องแยกเพลงให้เสร็จก่อน</div></section>
 <section class="card"><h2>ขั้นตอนย้ายไป iPad</h2><ol class="muted"><li>ดาวน์โหลดไฟล์ .stagemix จาก PC</li><li>ส่งไฟล์ไป iPad ผ่าน AirDrop, iCloud Drive หรือ USB/Files</li><li>เปิด StageMix AI Live V2.34 บน Safari</li><li>นำเข้า Song Pack แล้วตรวจชื่อเพลง BPM และ Stem</li><li>ทดสอบเสียงจริงกับ FM10 ก่อนใช้งานบนเวที</li></ol><p class="warn muted">หมายเหตุ: คุณภาพการแยกเสียงขึ้นกับเพลงต้นฉบับ อาจมีเสียงเครื่องดนตรีรั่วข้าม Stem ต้องฟังตรวจทุกครั้ง การประมวลผลอาจใช้เวลานานและ RAM/VRAM มาก โดยเฉพาะ CPU mode</p></section>
 <footer class="small">StageMix AI Studio PC V3 · ประมวลผลในเครื่องนี้เท่านั้น · ไม่อัปโหลดไฟล์เพลงไปยังเซิร์ฟเวอร์ภายนอก</footer>
 <script type="module">import { SoundTouchNode } from "./vendor/soundtouch/SoundTouchNode.js";window.StageMixSoundTouchNode=SoundTouchNode;</script>
@@ -444,6 +444,44 @@ $("addMarker").onclick=()=>{
  if(!(t>last&&t<analysis.duration)){ $("analysisSummary").textContent="ไม่มีพื้นที่เพิ่ม Marker ในช่วงท้ายเพลง";return}
  sections.push({id:"manual-"+Date.now(),label:"ท่อนใหม่",startTime:t,endTime:analysis.duration,startBeat:barBeat,startBar:Math.floor(barBeat/meter)+1,countInBars:2,confidence:0});
  sections.sort((a,b)=>a.startTime-b.startTime);renderMarkers();
+};
+
+$("loadPack").onclick=async()=>{
+ const file=$("packFile").files[0];
+ if(!file){$("packImportStatus").className="status err";$("packImportStatus").textContent="กรุณาเลือกไฟล์ .stagemix ก่อน";return}
+ const button=$("loadPack");button.disabled=true;$("packImportStatus").className="status";$("packImportStatus").textContent="กำลังตรวจสอบ Pack และเตรียม Stem ทั้ง 4…";
+ resetForNewTrack(file.name.replace(/\.stagemix$/i,""));
+ const fd=new FormData();fd.append("file",file);
+ try{
+  const r=await fetch("/api/import-pack",{method:"POST",body:fd}),d=await r.json();
+  if(!r.ok)throw Error(d.detail||"เปิด Song Pack ไม่สำเร็จ");
+  const manifest=d.manifest||{},q=await fetch("/api/jobs/"+d.jobId),job=await q.json();
+  if(!q.ok||job.state!=="done")throw Error(job.error||"เตรียม Stem จาก Pack ไม่สำเร็จ");
+  jobId=d.jobId;ready=true;analysis=manifest.analysis&&typeof manifest.analysis==="object"?manifest.analysis:null;
+  sections=Array.isArray(manifest.sections)?manifest.sections.map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1)})):[];
+  $("title").value=manifest.title||file.name.replace(/\.stagemix$/i,"");$("artist").value=manifest.artist||"";
+  $("baseBpm").value=String(manifest.baseBpm||120);$("playBpm").value=String(manifest.playBpm||manifest.baseBpm||120);
+  $("meter").value=String(manifest.meter||4);$("bars").value=String(manifest.bars||2);
+  $("clickOn").checked=manifest.clickOn!==false;$("countOn").checked=manifest.countOn!==false;$("sectionCountOn").checked=manifest.sectionCountOn!==false;
+  $("clickVol").value=String(manifest.clickVol??.65);$("countVol").value=String(manifest.countVol??.65);
+  $("startVoiceOn").checked=manifest.startVoiceOn!==false;$("startVoiceVol").value=String(manifest.startVoiceVol??.8);
+  $("clickPct").textContent=Math.round(+$("clickVol").value*100)+"%";$("countPct").textContent=Math.round(+$("countVol").value*100)+"%";$("startVoicePct").textContent=Math.round(+$("startVoiceVol").value*100)+"%";
+  $("baseKey").value=manifest.key&&manifest.keyMode?manifest.key+" "+manifest.keyMode:"";transposeSemitones=Number(manifest.transposeSemitones)||0;updateKeyUI();
+  songStartSeconds=Math.max(0,Number(manifest.songStartSeconds)||0);$("songStartInput").value=songStartSeconds.toFixed(2);$("songStartStatus").textContent="Song Start จาก Pack · "+songStartSeconds.toFixed(2)+" วินาที";
+  updateTempoBounds();applyPCTranspose();
+  if(analysis){
+   $("beatOffset").value=Number(analysis.downbeatOffset??analysis.firstBeatTime??0).toFixed(2);$("correctBpm").value=String(analysis.bpm||manifest.baseBpm||120);
+   $("baseBpm").value=String(manifest.baseBpm||analysis.bpm||120);
+   $("analysisSummary").textContent="โหลด Beat Grid จาก Song Pack แล้ว · "+analysis.bpm+" BPM · "+sections.length+" Marker";
+   renderMarkers();$("useSuggestedStart").disabled=!Number.isFinite(Number(analysis.suggestedSongStartSeconds));
+  }else{$("analysisSummary").textContent="Pack นี้ไม่มี Beat Grid · สามารถกดวิเคราะห์เพลงใหม่ได้";$("markerEditor").textContent="ยังไม่มี Marker ที่ผูกกับ Beat Grid";$("useSuggestedStart").disabled=true}
+  $("export").disabled=false;$("analyze").disabled=false;$("separate").disabled=false;
+  renderStems(job);
+  ids.forEach(id=>{const value=Math.max(0,Math.min(1.5,Number(manifest.stems?.[id]?.gain??1)));gains[id]=value;const slider=$("g_"+id);if(slider){slider.value=String(value);$("g_"+id+"_v").textContent=Math.round(value*100)+"%"}});
+  $("bar").style.width="100%";$("job").className="status ok";$("job").textContent="เปิด Song Pack สำเร็จ · พร้อมแก้ไข BPM, Key, Marker และส่งออกใหม่";
+  $("packImportStatus").className="status ok";$("packImportStatus").textContent="เปิด Pack สำเร็จ: "+(manifest.title||file.name)+" · โหลด Stem 4 แทร็กและค่าตั้งต้นแล้ว";
+ }catch(e){$("packImportStatus").className="status err";$("packImportStatus").textContent="เปิด Pack ไม่สำเร็จ: "+e.message}
+ finally{button.disabled=false}
 };
 
 $("importMoises").onclick=async()=>{
