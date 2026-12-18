@@ -63,8 +63,18 @@ def main() -> None:
             assert page.title() == "StageMix Live Stream"
             assert page.locator("#tracks .track").count() == 4
             assert page.locator("#pack").count() == 1
+            worklet_loaded = page.evaluate("""async () => {
+                const context = new AudioContext();
+                try {
+                    await context.audioWorklet.addModule("./vendor/soundtouch/soundtouch-processor.js");
+                    return true;
+                } finally {
+                    await context.close();
+                }
+            }""")
+            assert worklet_loaded, "SoundTouch AudioWorklet did not load while offline"
             assert not errors, errors
-            print("PASS: Live service worker installs, caches all app/worklet modules, and reloads fully offline")
+            print("PASS: Live service worker caches the app and SoundTouch worklet, then reloads and loads DSP fully offline")
             await context.close()
     finally:
         if browser:
