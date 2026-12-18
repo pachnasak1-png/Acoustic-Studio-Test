@@ -216,6 +216,19 @@ def main() -> None:
                 })""")
                 assert beat_offset_state == {"value": "0.51", "firstBeat": 0.51, "downbeat": 0.51}, beat_offset_state
                 pc_page.evaluate("() => { analysis = null; sections = []; }")
+                # Song Start is independent of Beat 1 and can be set from the AI onset suggestion.
+                pc_page.evaluate("""() => {
+                    analysis = {duration: 12, suggestedSongStartSeconds: 2.25,
+                        downbeatOffset: .50, firstBeatTime: .50, beatTimes: [.50, 1, 1.50, 2, 2.50, 3]};
+                    setSongStartSeconds(2.25, false);
+                    $("useSuggestedStart").disabled = false;
+                }""")
+                assert pc_page.locator("#songStartInput").input_value() == "2.25"
+                assert pc_page.locator("#songStartMarker").count() == 1
+                pc_page.locator("#useSuggestedStart").click()
+                start_state = pc_page.evaluate("() => ({start: songStartSeconds, beat1: analysis.beatTimes[0]})")
+                assert start_state == {"start": 2.25, "beat1": .50}, start_state
+                pc_page.evaluate("() => { analysis = null; sections = []; setSongStartSeconds(0, false); }")
 
                 # Exercise the actual PC 4-track transport, SoundTouch tempo path,
                 # and audible Click / Count-in schedulers using short synthetic WAVs.
@@ -277,7 +290,7 @@ def main() -> None:
                 )
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_function(
-                    "() => document.querySelector('#transportStatus').textContent.includes('Count-in 2 ห้อง')",
+                    "() => document.querySelector('#transportStatus').textContent.includes('Count-in 1 ห้อง')",
                     timeout=10000,
                 )
                 pc_page.wait_for_function(
@@ -311,7 +324,7 @@ def main() -> None:
                 }""")
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_function(
-                    "() => document.querySelector('#transportStatus').textContent.includes('Count-in 2 ห้อง')",
+                    "() => document.querySelector('#transportStatus').textContent.includes('Count-in 1 ห้อง')",
                     timeout=10000,
                 )
                 pc_page.wait_for_function(
