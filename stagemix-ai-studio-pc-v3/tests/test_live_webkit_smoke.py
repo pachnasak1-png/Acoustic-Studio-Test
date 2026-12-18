@@ -224,6 +224,7 @@ def main() -> None:
                     $("useSuggestedStart").disabled = false;
                 }""")
                 assert pc_page.locator("#songStartInput").input_value() == "2.25"
+                pc_page.evaluate("() => { ensureTimeline(); renderTimeline(); }")
                 assert pc_page.locator("#songStartMarker").count() == 1
                 pc_page.locator("#useSuggestedStart").click()
                 start_state = pc_page.evaluate("() => ({start: songStartSeconds, beat1: analysis.beatTimes[0]})")
@@ -332,6 +333,31 @@ def main() -> None:
                     timeout=10000,
                 )
                 pc_page.locator("#masterPause").click()
+                # A non-zero Song Start is applied identically to all four stems;
+                # the spoken cue must complete before the first Count-in click.
+                pc_page.evaluate("""() => {
+                    masterStop(); setSongStartSeconds(2.5, false); $("startVoiceOn").checked = true;
+                    $("countOn").checked = true; window.__preRollOrder = [];
+                    window.__originalFireForPreRoll = fireMasterClick;
+                    window.__originalSpeakForPreRoll = speakStartCue;
+                    fireMasterClick = (when, beat) => window.__preRollOrder.push("click:" + beat);
+                    speakStartCue = async () => { window.__preRollOrder.push("START"); };
+                    getMasterAudio().forEach(audio => { audio.currentTime = 0; });
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_function("() => document.querySelector('#transportStatus').textContent.includes('Count-in 1 ห้อง')", timeout=10000)
+                pre_roll_order = pc_page.evaluate("() => window.__preRollOrder")
+                assert pre_roll_order and pre_roll_order[0] == "START", pre_roll_order
+                pc_page.wait_for_function("() => document.querySelector('#transportStatus').textContent.includes('กำลังเล่น 4 Stem พร้อมกัน')", timeout=10000)
+                aligned_starts = pc_page.evaluate("() => getMasterAudio().map(audio => audio.currentTime)")
+                assert min(aligned_starts) >= 2.5, aligned_starts
+                assert max(aligned_starts) - min(aligned_starts) < .15, aligned_starts
+                pc_page.locator("#masterPause").click()
+                pc_page.evaluate("""() => {
+                    fireMasterClick = window.__originalFireForPreRoll;
+                    speakStartCue = window.__originalSpeakForPreRoll;
+                    setSongStartSeconds(0, false); getMasterAudio().forEach(audio => { audio.currentTime = 0; });
+                }""")
 
                 # The first beat at t=0 must not be skipped just because media.currentTime
                 # has advanced a few milliseconds by the time the scheduler starts.
