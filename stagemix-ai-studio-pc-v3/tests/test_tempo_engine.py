@@ -52,6 +52,10 @@ require_pc('nativePCPitchTempo=("preservesPitch" in pitchProbe)', "PC detects na
 require_pc("audio.preservesPitch=nativePCPitchTempo", "PC media element selects the matching pitch mode")
 require_pc("pitch.playbackRate.setValueAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime)", "PC avoids double pitch compensation")
 require_pc("pitchNodes[id].playbackRate.setTargetAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime,.025)", "PC tempo changes retain the selected pitch mode")
+require_pc("function cancelFutureMasterClicks()", "future Click events are cancelled before tempo rescheduling")
+require_pc("osc._stageMixWhen=when", "Click events retain their scheduled AudioContext time")
+require_pc("lookAhead=.30*rate", "Click scheduler keeps a 300 ms tempo-scaled scheduling horizon")
+require_pc('$("correctBpm").value=Number(d.bpm).toFixed(2);', "BPM correction field starts from the same detected BPM as the base tempo")
 require_pc("a.preservesPitch=nativePCPitchTempo", "PC transport keeps native pitch mode during playback")
 
 print("PASS: PC/Live native pitch mode, SoundTouch fallback, 1-BPM controls, tempo-scaled Count-in, 4-stem routing and underrun diagnostics")
