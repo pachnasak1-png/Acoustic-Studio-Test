@@ -148,6 +148,8 @@ def main() -> None:
                             if (Math.abs(Number(value) - 2.25) < .001) {
                                 window.__liveSongStartSeekOffsets.push(Number(value));
                                 window.__liveFirstAudio = this;
+                                window.__liveAudioElements = window.__liveAudioElements || [];
+                                if (!window.__liveAudioElements.includes(this)) window.__liveAudioElements.push(this);
                             }
                             return descriptor.set.call(this, value);
                         }
@@ -684,10 +686,16 @@ def main() -> None:
                     page.locator("#liveKeyDown").click()
                 page.locator("#bpm").fill("132")
                 page.locator("#bpm").dispatch_event("change")
+                page.wait_for_function(
+                    "() => window.__liveAudioElements && window.__liveAudioElements.length === 4 "
+                    "&& window.__liveAudioElements.every(a => !a.paused && a.currentTime > 8.5)",
+                    timeout=10000,
+                )
                 faster_measurement = page.evaluate("""async () => {
-                    const audio = window.__liveFirstAudio, before = audio.currentTime;
+                    const audios = window.__liveAudioElements, before = audios.map(a => a.currentTime);
                     await new Promise(resolve => setTimeout(resolve, 1000));
-                    const elapsed = audio.currentTime - before;
+                    const elapsed = audios.map((a, i) => a.currentTime - before[i]);
+                    const rates = audios.map(a => a.playbackRate), paused = audios.map(a => a.paused);
                     const output = window.__liveMasterOutput, context = output.context;
                     const analyser = context.createAnalyser(); analyser.fftSize = 32768;
                     output.connect(analyser); analyser.connect(context.destination);
@@ -697,21 +705,23 @@ def main() -> None:
                     let peak = -Infinity, index = 0;
                     for (let i = 1; i < bins.length; i++) if (bins[i] > peak) { peak = bins[i]; index = i; }
                     analyser.disconnect();
-                    return {elapsed, frequency: index * context.sampleRate / analyser.fftSize, peakDb: peak};
+                    return {elapsed, rates, paused, frequency: index * context.sampleRate / analyser.fftSize, peakDb: peak};
                 }""")
                 print("LIVE +10 BPM MEASUREMENT:", faster_measurement)
-                assert 1.03 <= faster_measurement["elapsed"] <= 1.17, faster_measurement
+                assert all(1.03 <= value <= 1.17 for value in faster_measurement["elapsed"]), faster_measurement
+                assert all(abs(value - 1.1) < 0.01 for value in faster_measurement["rates"]), faster_measurement
+                assert not any(faster_measurement["paused"]), faster_measurement
                 assert abs(faster_measurement["frequency"] - 440) / 440 < 0.04, faster_measurement
 
                 page.locator("#bpm").fill("108")
                 page.locator("#bpm").dispatch_event("change")
                 slower_measurement = page.evaluate("""async () => {
-                    const audio = window.__liveFirstAudio, before = audio.currentTime;
+                    const audios = window.__liveAudioElements, before = audios.map(a => a.currentTime);
                     await new Promise(resolve => setTimeout(resolve, 1000));
-                    return {elapsed: audio.currentTime - before, playbackRate: audio.playbackRate};
+                    return {elapsed: audios.map((a, i) => a.currentTime - before[i]), playbackRate: audios.map(a => a.playbackRate)};
                 }""")
                 print("LIVE -10 BPM MEASUREMENT:", slower_measurement)
-                assert 0.83 <= slower_measurement["elapsed"] <= 0.97, slower_measurement
+                assert all(0.83 <= value <= 0.97 for value in slower_measurement["elapsed"]), slower_measurement
                 page.locator("#stop").click()
                 assert not errors, errors
 
