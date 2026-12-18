@@ -334,6 +334,56 @@ def main() -> None:
                     })"""))
                     print("PC PAGE ERRORS:", errors)
                     raise
+                # Verify audible frequency through the real SoundTouch AudioWorklet,
+                # rather than trusting only the selected semitone value or nonzero RMS.
+                pc_page.wait_for_function(
+                    "() => pitchNodes.vocals.pitchSemitones.value === 2",
+                    timeout=5000,
+                )
+                pitch_measurements = pc_page.evaluate("""async () => {
+                    const ctx = new AudioContext();
+                    await ctx.audioWorklet.addModule('/vendor/soundtouch/soundtouch-processor.js');
+                    const measure = async (semitones) => {
+                        const oscillator = ctx.createOscillator();
+                        oscillator.type = 'sine';
+                        oscillator.frequency.value = 440;
+                        const node = new StageMixSoundTouchNode({
+                            context: ctx,
+                            stretchParameters: {sequenceMs: 80, seekWindowMs: 20, overlapMs: 8}
+                        });
+                        const analyser = ctx.createAnalyser();
+                        analyser.fftSize = 32768;
+                        node.pitchSemitones.setValueAtTime(semitones, ctx.currentTime);
+                        node.playbackRate.setValueAtTime(1, ctx.currentTime);
+                        oscillator.connect(node);
+                        node.connect(analyser);
+                        analyser.connect(ctx.destination);
+                        await ctx.resume();
+                        oscillator.start();
+                        await new Promise(resolve => setTimeout(resolve, 1800));
+                        const spectrum = new Float32Array(analyser.frequencyBinCount);
+                        analyser.getFloatFrequencyData(spectrum);
+                        let peak = -Infinity, peakBin = 0;
+                        for (let i = 1; i < spectrum.length; i++) {
+                            if (spectrum[i] > peak) { peak = spectrum[i]; peakBin = i; }
+                        }
+                        oscillator.stop();
+                        node.disconnect(); analyser.disconnect();
+                        return {semitones, frequency: peakBin * ctx.sampleRate / analyser.fftSize, peakDb: peak};
+                    };
+                    const result = [];
+                    for (const shift of [0, 2, -2]) result.push(await measure(shift));
+                    await ctx.close();
+                    return result;
+                }""")
+                print("SOUNDTOUCH PITCH FREQUENCY:", pitch_measurements)
+                expected_pitch = {0: 440, 2: 440 * (2 ** (2 / 12)), -2: 440 * (2 ** (-2 / 12))}
+                for measured in pitch_measurements:
+                    expected = expected_pitch[measured["semitones"]]
+                    assert abs(measured["frequency"] - expected) / expected < 0.04, {
+                        "measured": measured, "expectedHz": expected
+                    }
+
                 # A tiny nonzero media clock at the beginning must still trigger Count-in
                 # and normalize the four stems to the same true song start.
                 pc_page.locator("#masterPause").click()
