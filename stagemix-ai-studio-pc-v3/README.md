@@ -34,6 +34,9 @@ If Python 3.11 is not installed, install Python 3.11 x64 from https://www.python
 - A previous Windows PC run confirmed PyTorch 2.5.1+cu121, CUDA available, and NVIDIA GeForce RTX 4060. The user also confirmed all four stems played normally at stereo 44.1 kHz and successfully exported a 155.22 MB `.stagemix` pack. Current CI now repeats real Demucs separation, BPM/Beat Grid analysis and Song Pack export on CPU; the latest Windows CUDA package and API checks validate Windows compatibility. iPad Safari hardware import/playback still needs its own device verification.
 - HTDemucs separation quality depends on the source mix and may include bleed or artifacts. Always audition stems.
 
+## Third-party audio processing
+- The bundled `vendor/soundtouch` AudioWorklet is based on `@soundtouchjs/audio-worklet` 2.1.1 (upstream SoundTouchJS, pinned source commit `d9e39a7ddcf74c7a145bbba45856f30068c82b79`). It is distributed under the Mozilla Public License 2.0. The complete license and upstream notice are included beside the bundled source in `vendor/soundtouch/`.
+
 ## Song Pack compatibility
 The exporter writes:
 - `manifest.json` with `format: StageMixAI`, `version: 1`, BPM, meter, count-in/click defaults and per-stem metadata.
