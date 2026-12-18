@@ -202,8 +202,8 @@ async function masterPlay(){
   await Promise.all(list.map(a=>a.play()));masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;scheduleMasterClick();if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);startMasterSectionMonitor();updateMasterUI();
  }catch(e){masterPlaying=false;masterCounting=false;$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
 }
-function masterPause(){masterTestToken++;masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
-function masterStop(){masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=songStartSeconds}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value="0";$("transportTime").textContent="00:00.0";$("transportStatus").textContent="หยุดแล้ว"}
+function masterPause(){masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
+function masterStop(){masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=songStartSeconds}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value=String(Math.round(songStartSeconds*1000));$("transportTime").textContent=fmtTime(songStartSeconds);$("transportStatus").textContent="หยุดแล้ว"}
 
 function stopMasterSectionMonitor(){if(masterSectionTimer){clearInterval(masterSectionTimer);masterSectionTimer=null}}
 function startMasterSectionMonitor(){
@@ -438,7 +438,7 @@ $("importMoises").onclick=async()=>{
   const r=await fetch("/api/import-stems",{method:"POST",body:fd}),d=await r.json();if(!r.ok)throw Error(d.detail||"นำเข้า Stem ไม่สำเร็จ");
   jobId=d.jobId;const q=await fetch("/api/jobs/"+jobId),j=await q.json();if(j.state!=="done")throw Error(j.error||"เตรียม Stem ไม่สำเร็จ");
   ready=true;$("bar").style.width="100%";$("export").disabled=false;$("analyze").disabled=false;$("separate").disabled=false;
-  renderStems(j);loadTimelineWaveforms();$("job").className="status ok";$("job").textContent="นำเข้า Stem สำเร็จ · พร้อมตรวจฟังและสร้าง Song Pack";$("moisesStatus").className="status ok";$("moisesStatus").textContent="นำเข้าเรียบร้อย · 4 Stem ถูกแปลงเป็น WAV stereo 44.1 kHz แล้ว";
+  renderStems(j);$("job").className="status ok";$("job").textContent="นำเข้า Stem สำเร็จ · พร้อมตรวจฟังและสร้าง Song Pack";$("moisesStatus").className="status ok";$("moisesStatus").textContent="นำเข้าเรียบร้อย · 4 Stem ถูกแปลงเป็น WAV stereo 44.1 kHz แล้ว";
   
  }catch(e){$("moisesStatus").className="status err";$("moisesStatus").textContent="นำเข้าไม่สำเร็จ: "+e.message}
  finally{button.disabled=false}
