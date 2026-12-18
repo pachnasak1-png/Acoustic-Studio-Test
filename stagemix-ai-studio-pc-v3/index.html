@@ -193,7 +193,7 @@ async function masterPlay(){
  try{
   const list=await ensureMasterAudio();masterTestToken++;cancelMasterClicks();const token=masterTestToken;
   const requestedStart=list[0].currentTime||0,start=requestedStart<=0.05?songStartSeconds:requestedStart,rate=masterRate();list.forEach((a,i)=>{const id=ids[i];a.pause();a.playbackRate=rate;a.preservesPitch=false;a.webkitPreservesPitch=false;if(pitchNodes[id]){pitchNodes[id].playbackRate.setValueAtTime(rate,previewContext.currentTime);pitchNodes[id].pitchSemitones.setTargetAtTime(transposeSemitones,previewContext.currentTime,.025)}a.currentTime=start});
-  if(Math.abs(requestedStart-songStartSeconds)<=0.05&&$("countOn").checked){
+  if((requestedStart<=0.05||Math.abs(requestedStart-songStartSeconds)<=0.05)&&$("countOn").checked){
    masterCounting=true;$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;$("transportStatus").textContent="เตรียมเสียง START ก่อน Count-in";await speakStartCue(token);if(token!==masterTestToken)return;$("transportStatus").textContent="Count-in "+$("bars").value+" ห้อง";
    const bars=Number($("bars").value)||2,meter=Number($("meter").value)||4,total=bars*meter,period=60/getMasterBpm(),vol=+$("countVol").value,cueStart=previewContext.currentTime+.08;
    for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(cueStart+i*period,i%meter,vol)}
