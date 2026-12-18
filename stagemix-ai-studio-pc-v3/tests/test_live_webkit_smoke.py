@@ -134,13 +134,21 @@ def main() -> None:
                     "() => document.querySelector('#setlistStatus').textContent.includes('1 เพลงใน Setlist')",
                     timeout=10000,
                 )
+                page.evaluate("""() => {
+                    window.__liveSongStartSeekOffsets = [];
+                    const originalSeek = seekAudioTo;
+                    seekAudioTo = async (audio, offset) => {
+                        window.__liveSongStartSeekOffsets.push(offset);
+                        return originalSeek(audio, offset);
+                    };
+                }""")
                 page.locator("#setlist .song button").filter(has_text="เล่น").click()
                 page.wait_for_function(
                     "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
                     timeout=15000,
                 )
-                live_start_positions = page.evaluate("() => ids.map(id => audioEls[id] ? audioEls[id].currentTime : null).filter(value => value !== null)")
-                assert live_start_positions and min(live_start_positions) >= 2.25, live_start_positions
+                live_start_positions = page.evaluate("() => window.__liveSongStartSeekOffsets")
+                assert len(live_start_positions) == 4 and all(abs(value - 2.25) < .001 for value in live_start_positions), live_start_positions
                 page.locator("#stop").click()
                 page.wait_for_function(
                     "() => [...document.querySelectorAll('audio')].every(a => a.paused)",
