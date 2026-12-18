@@ -53,6 +53,8 @@ def create_pack(path: Path) -> None:
             "playBpm": 120,
             "meter": 4,
             "bars": 1,
+            "songStartSeconds": 2.25,
+            "startVoiceOn": False,
             "clickOn": False,
             "countOn": True,
             "sectionCountOn": True,
@@ -137,6 +139,8 @@ def main() -> None:
                     "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
                     timeout=15000,
                 )
+                live_start_positions = page.evaluate("() => [...document.querySelectorAll('audio')].map(a => a.currentTime)")
+                assert live_start_positions and min(live_start_positions) >= 2.25, live_start_positions
                 page.locator("#stop").click()
                 page.wait_for_function(
                     "() => [...document.querySelectorAll('audio')].every(a => a.paused)",
