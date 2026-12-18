@@ -618,8 +618,8 @@ def main() -> None:
                 # playback BPM and Beat Grid together before exporting to iPad.
                 pc_page.evaluate("""() => {
                     analysis = {
-                        duration: 20, bpm: 156.6, meter: 4, firstBeatTime: .2, downbeatOffset: .2,
-                        beatTimes: Array.from({length: 52}, (_, i) => .2 + i * 60 / 156.6 + (i % 3 === 0 ? .018 : i % 3 === 1 ? -.012 : 0)),
+                        duration: 60, bpm: 156.6, meter: 4, firstBeatTime: .2, downbeatOffset: .2,
+                        beatTimes: Array.from({length: 156}, (_, i) => .2 + i * 60 / 156.6 + (i % 3 === 0 ? .018 : i % 3 === 1 ? -.012 : 0)),
                         tempoHalfCandidateBpm: 78.0,
                         tempoHalfCandidateOffset: .295
                     };
