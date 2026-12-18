@@ -259,9 +259,11 @@ async function runMasterSectionCountIn(sec,pre,target,bars,meter){
   list.forEach(a=>{a.currentTime=target;a.playbackRate=rate});
   $("transportStatus").textContent="กำลังเตรียมเสียงเข้าท่อน "+(sec.label||"ถัดไป");
   if(!await waitForMasterAudioReady(list,target,token))return;
-  await Promise.all(list.map(a=>a.play()));if(token!==masterTestToken){list.forEach(a=>a.pause());return}
-  masterCounting=false;masterSectionBusy=false;masterPlaying=true;masterLastClock=target;$("transportStatus").textContent="กำลังเล่น · เข้าท่อน "+(sec.label||"ถัดไป");scheduleMasterClick();startMasterSectionMonitor();
- }catch(e){if(token===masterTestToken){masterCounting=false;masterSectionBusy=false;masterPlaying=false;list.forEach(a=>a.pause());$("transportStatus").textContent="Count-in ท่อนถัดไปไม่สำเร็จ: "+e.message}}
+  const playPromises=list.map(a=>a.play());masterCounting=false;masterSectionBusy=false;masterPlaying=true;masterLastClock=target;$("transportStatus").textContent="กำลังเล่น · เข้าท่อน "+(sec.label||"ถัดไป");
+  scheduleMasterClick(startBeat+1);if($("clickOn").checked)fireMasterClick(previewContext.currentTime+.02,startBeat%meter,+$("clickVol").value);
+  await Promise.all(playPromises);if(token!==masterTestToken){list.forEach(a=>a.pause());return}
+  startMasterSectionMonitor();
+ }catch(e){if(token===masterTestToken){masterCounting=false;masterSectionBusy=false;masterPlaying=false;cancelMasterClicks();stopMasterClock();list.forEach(a=>a.pause());$("transportStatus").textContent="Count-in ท่อนถัดไปไม่สำเร็จ: "+e.message}}
 }
 
 function setLoopA(){const a=getMasterAudio()[0];if(!a)return;loopA=a.currentTime||0;if(loopB!==null&&loopB<=loopA)loopB=null;$("transportStatus").textContent="ตั้งจุด A ที่ "+fmtTime(loopA)+ (loopB===null?" · ตั้ง B ต่อ":" · ช่วง Loop พร้อมใช้")}
