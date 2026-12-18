@@ -59,48 +59,35 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     bpm = tracker_bpm
     double_time_candidate_bpm = None
 
-    # Refine a candidate pulse below the hop-size resolution by correlating
-    # the onset envelope at fractional frame offsets. This avoids rounding a
-    # real 78.0 BPM pulse to 78.3 BPM simply because its period falls between
-    # two integer onset frames.
-    def refined_period_bpm(candidate_bpm: float) -> float:
-        target_lag = 60.0 / candidate_bpm * sr / hop
-        candidates = np.arange(max(2.0, target_lag - 1.0), target_lag + 1.0001, 0.05)
-        positions = np.arange(onset.size, dtype=np.float64)
-        best_lag, best_score = target_lag, -1.0
-        for lag in candidates:
-            count = onset.size - int(np.ceil(lag))
-            if count < 8:
-                continue
-            left = onset[:count].astype(np.float64)
-            right = np.interp(np.arange(count, dtype=np.float64) + lag, positions, onset)
-            left -= np.mean(left)
-            right -= np.mean(right)
-            denominator = float(np.linalg.norm(left) * np.linalg.norm(right))
-            score = float(np.dot(left, right) / denominator) if denominator > 1e-12 else 0.0
-            if score > best_score:
-                best_lag, best_score = float(lag), score
-        return 60.0 * sr / (best_lag * hop) if best_lag > 0 else candidate_bpm
-
-    def refined_grid_phase(period_seconds: float) -> float:
+    # Refine a candidate pulse and its phase jointly against the full onset
+    # envelope. Searching a fractional period and phase avoids both integer-hop
+    # BPM bias and a first-beat timestamp that is early/late by one onset frame.
+    def refined_grid_tempo_and_phase(period_guess: float) -> tuple[float, float]:
         frame_seconds = hop / float(sr)
-        beat_numbers = np.arange(max(1, int(duration / period_seconds)), dtype=np.float64)
-        best_phase, best_score = 0.0, -1.0
+        frame_indices = np.arange(onset.size, dtype=np.int64)
+        smoothed_onset = np.maximum.reduce([
+            onset[np.clip(frame_indices + shift, 0, onset.size - 1)]
+            for shift in (-2, -1, 0, 1, 2)
+        ])
+        best_period, best_phase, best_score = period_guess, 0.0, -1.0
+        period_candidates = np.arange(period_guess * 0.99, period_guess * 1.01 + 0.00005, 0.0001)
         phase_step = frame_seconds / 4.0
-        for phase in np.arange(0.0, period_seconds, phase_step):
-            indices = np.rint((phase + beat_numbers * period_seconds) / frame_seconds).astype(np.int64)
-            indices = indices[indices < onset.size]
-            if len(indices) < 8:
-                continue
-            # Allow at most one analysis frame of onset-detection uncertainty.
-            values = np.maximum.reduce([
-                onset[np.clip(indices + shift, 0, onset.size - 1)]
-                for shift in (-1, 0, 1)
-            ])
-            score = float(np.mean(values))
-            if score > best_score:
-                best_phase, best_score = float(phase), score
-        return best_phase
+        for period in period_candidates:
+            phases = np.arange(0.0, period, phase_step, dtype=np.float64)
+            beat_numbers = np.arange(max(1, int(duration / period)), dtype=np.float64)
+            indices = np.rint(
+                (phases[:, None] + beat_numbers[None, :] * period) / frame_seconds
+            ).astype(np.int64)
+            valid = indices < smoothed_onset.size
+            values = smoothed_onset[np.clip(indices, 0, smoothed_onset.size - 1)]
+            counts = np.maximum(1, np.sum(valid, axis=1))
+            scores = np.sum(values * valid, axis=1) / counts
+            phase_index = int(np.argmax(scores))
+            if float(scores[phase_index]) > best_score:
+                best_period = float(period)
+                best_phase = float(phases[phase_index])
+                best_score = float(scores[phase_index])
+        return 60.0 / best_period, best_phase
 
     # Librosa can lock to every second beat in fast material with alternating
     # accents (for example, a 180 BPM pulse may be tracked at 90 BPM). Compare
@@ -138,8 +125,9 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         base_pulse_score = onset_period_score(tracker_bpm)
         half_pulse_score = onset_period_score(tracker_bpm / 2)
         if half_pulse_score > 0.25 and half_pulse_score >= base_pulse_score * 0.85:
-            half_time_candidate_bpm = refined_period_bpm(tracker_bpm / 2)
-            half_time_candidate_offset = refined_grid_phase(60.0 / half_time_candidate_bpm)
+            half_time_candidate_bpm, half_time_candidate_offset = refined_grid_tempo_and_phase(
+                60.0 / (tracker_bpm / 2)
+            )
 
     if not 40 <= bpm <= 240:
         raise ValueError("AI ประเมิน BPM อยู่นอกช่วง 40–240 กรุณากำหนด BPM เอง")
