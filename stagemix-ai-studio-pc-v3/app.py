@@ -186,7 +186,7 @@ async def separate(file: UploadFile = File(...)):
     folder = WORK / job_id
     source = folder / ("source" + ext)
     with LOCK:
-        if any(job.get("state") in {"uploading", "queued", "running"}
+        if any(job.get("state") in {"uploading", "queued", "running", "cancelling"}
                for job in JOBS.values()):
             raise HTTPException(409, "มีงานแยกเสียงกำลังทำงานอยู่ กรุณารอให้งานปัจจุบันเสร็จก่อน")
         JOBS[job_id] = {"state":"uploading","progress":"กำลังรับไฟล์เพลง","source":str(source),"folder":str(folder),"filename":file.filename}
@@ -204,7 +204,9 @@ async def separate(file: UploadFile = File(...)):
                 out.write(chunk)
     except Exception:
         shutil.rmtree(folder, ignore_errors=True)
-        with LOCK: JOBS.pop(job_id, None)
+        with LOCK:
+            JOBS.pop(job_id, None)
+            CANCEL_EVENTS.pop(job_id, None)
         raise
     with LOCK:
         JOBS[job_id].update(state="queued", progress="เข้าคิวแล้ว")
