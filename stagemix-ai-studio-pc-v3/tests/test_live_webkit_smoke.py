@@ -750,6 +750,7 @@ def main() -> None:
                 live_click_times = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
                 live_click_intervals = [b - a for a, b in zip(live_click_times, live_click_times[1:])]
                 assert all(abs(value - .5) < .07 for value in live_click_intervals[1:2]), live_click_intervals
+                page.evaluate("() => { $('clickOn').checked = false; $('clickOn').dispatchEvent(new Event('change')); }")
                 page.wait_for_function(
                     "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
                     timeout=20000,
@@ -811,7 +812,7 @@ def main() -> None:
                 # of the source BPM, not only the displayed BPM or AudioParam values.
                 for _ in range(3):
                     page.locator("#liveKeyDown").click()
-                page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
+                page.evaluate("() => { $('clickOn').checked = true; $('clickOn').dispatchEvent(new Event('change')); window.__liveContinuousClickTimes = []; }")
                 page.locator("#bpm").fill("132")
                 page.locator("#bpm").dispatch_event("change")
                 page.wait_for_function(
@@ -824,6 +825,7 @@ def main() -> None:
                 faster_live_clicks = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
                 faster_live_intervals = [b - a for a, b in zip(faster_live_clicks, faster_live_clicks[1:])]
                 assert all(abs(value - 60 / 132) < .07 for value in faster_live_intervals[1:3]), faster_live_intervals
+                page.evaluate("() => { $('clickOn').checked = false; $('clickOn').dispatchEvent(new Event('change')); }")
                 # Seek all four stems together beyond the only section marker so the
                 # tempo measurement cannot include a section Count-in reposition.
                 page.locator("#seek").evaluate("""el => {
@@ -863,6 +865,7 @@ def main() -> None:
                 assert not any(faster_measurement["paused"]), faster_measurement
                 assert abs(faster_measurement["frequency"] - 440) / 440 < 0.04, faster_measurement
 
+                page.evaluate("() => { $('clickOn').checked = true; $('clickOn').dispatchEvent(new Event('change')); window.__liveContinuousClickTimes = []; }")
                 page.locator("#bpm").fill("108")
                 page.locator("#bpm").dispatch_event("change")
                 page.locator("#seek").evaluate("""el => {
@@ -885,6 +888,7 @@ def main() -> None:
                 slower_live_clicks = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
                 slower_live_intervals = [b - a for a, b in zip(slower_live_clicks, slower_live_clicks[1:])]
                 assert all(abs(value - 60 / 108) < .08 for value in slower_live_intervals[1:3]), slower_live_intervals
+                page.evaluate("() => { $('clickOn').checked = false; $('clickOn').dispatchEvent(new Event('change')); }")
                 slower_measurement = page.evaluate("""async () => {
                     const audio = window.__liveAudioElements[0], before = audio.currentTime, wallStart = window.__liveMasterOutput.context.currentTime;
                     await new Promise(resolve => setTimeout(resolve, 1000));
