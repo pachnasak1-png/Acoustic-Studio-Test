@@ -30,6 +30,7 @@ require("analysis.firstBeatTime=gridOffset;analysis.downbeatOffset=gridOffset", 
 require("nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[best]-oldTime)?i:best,0)", "phase-refined half-time correction remaps section markers by their original song time")
 require("nextBeat=oldBeat*2", "double-time BPM correction remaps section marker beat indices")
 require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
+require("currentSongTime-.06", "PC Click keeps the first beat when media startup advances by up to 60 ms")
 require("for(const sec of sections)", "the live transport monitor checks every section marker")
 require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
 
