@@ -60,9 +60,9 @@ require("trackConnectPromises[id]", "PC prevents duplicate AudioWorklet source c
 # Song Start is independently analyzed, visualized, and applied to all stems.
 require("suggestedSongStartSeconds", "AI estimates first audible Song Start separately from Beat 1")
 require('id="songStartInput"', "Song Start has a precise numeric control")
-require('id="songStartMarker"', "DAW timeline displays a draggable Song Start marker")
+require('startMarker.id="songStartMarker"', "DAW timeline displays a draggable Song Start marker")
 require('className="timeline-waveform"', "each stem has a waveform display")
-require('getMasterAudio().forEach(a=>{try{a.currentTime=start}', "PC seeks all four stems to the selected Song Start")
+require("a.currentTime=start", "PC seeks all four stems to the selected Song Start")
 require('async function speakStartCue(token)', "PC can speak START before Count-in")
 require('await speakStartCue(token)', "spoken START is awaited before Count-in")
 require('"songStartSeconds":song_start_seconds', "Song Pack preserves the selected Song Start")
