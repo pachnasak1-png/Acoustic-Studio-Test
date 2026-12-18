@@ -27,6 +27,10 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     librosa_tempo = float(tempo_values[0]) if tempo_values.size else 0.0
     beat_times = librosa.frames_to_time(beat_frames, sr=sr, hop_length=hop)
     beat_times = beat_times[(beat_times >= 0) & (beat_times < duration)]
+    # Estimate the first audible region independently of Beat 1. This is a
+    # reviewable Song Start suggestion, not a replacement for the downbeat.
+    audible_regions = librosa.effects.split(y, top_db=55, frame_length=2048, hop_length=hop)
+    suggested_song_start = float(audible_regions[0][0] / sr) if len(audible_regions) else 0.0
     if len(beat_times) < 8:
         raise ValueError("AI หา BPM/Beat ที่น่าเชื่อถือไม่พบ กรุณาตรวจเพลงหรือกำหนด BPM เอง")
 
@@ -134,6 +138,7 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         "meter": int(meter),
         "beatTimes": [round(float(t), 4) for t in beat_times],
         "firstBeatTime": round(float(beat_times[0]), 4),
+        "suggestedSongStartSeconds": round(suggested_song_start, 4),
         "downbeatOffset": round(float(beat_times[0]), 4),
         "tempoConfidence": round(stable, 2),
         "key": detected_key,
