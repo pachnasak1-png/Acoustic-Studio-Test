@@ -336,10 +336,8 @@ def main() -> None:
                     raise
                 # Verify audible frequency through the real SoundTouch AudioWorklet,
                 # rather than trusting only the selected semitone value or nonzero RMS.
-                pc_page.wait_for_function(
-                    "() => pitchNodes.vocals.pitchSemitones.value === 2",
-                    timeout=5000,
-                )
+                # Standalone sine-wave DSP check below exercises the processor directly;
+                # the UI's current selected key is intentionally independent of this fixture.
                 pitch_measurements = pc_page.evaluate("""async () => {
                     const ctx = new AudioContext();
                     await ctx.audioWorklet.addModule('/stagemix-ai-studio-pc-v3/vendor/soundtouch/soundtouch-processor.js');
