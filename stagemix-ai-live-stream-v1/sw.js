@@ -2,6 +2,7 @@ const CACHE_NAME = "stagemix-live-shell-v1-20261218";
 const APP_SHELL = [
   new URL("./index.html", self.registration.scope).href,
   new URL("./manifest.webmanifest", self.registration.scope).href,
+  new URL("./vendor/soundtouch/index.js", self.registration.scope).href,
   new URL("./vendor/soundtouch/SoundTouchNode.js", self.registration.scope).href,
   new URL("./vendor/soundtouch/constants.js", self.registration.scope).href,
   new URL("./vendor/soundtouch/soundtouch-processor.js", self.registration.scope).href
