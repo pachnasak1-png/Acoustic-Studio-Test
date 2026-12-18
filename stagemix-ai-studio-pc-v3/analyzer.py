@@ -77,7 +77,7 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     if 40 <= tracker_bpm <= 120 and tracker_bpm * 2 <= 240:
         base_pulse_score = onset_period_score(tracker_bpm)
         double_pulse_score = onset_period_score(tracker_bpm * 2)
-        if double_pulse_score > base_pulse_score * 1.01:
+        if double_pulse_score > 0.25 and double_pulse_score > base_pulse_score * 1.01:
             double_time_candidate_bpm = tracker_bpm * 2
 
     if not 40 <= bpm <= 240:
