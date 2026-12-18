@@ -53,25 +53,31 @@ def main() -> None:
             make_click_mix(source, bpm, meter)
             result = analyze_song(str(source), meter)
             detected = float(result["bpm"])
-            error = abs(detected - bpm)
-            assert error <= max(2.5, bpm * 0.025), {
-                "expectedBpm": bpm, "detectedBpm": detected,
-                "trackerBpm": result.get("tempoTrackerBpm"),
-                "tempoDoubled": result.get("tempoDoubled"),
-                "meter": meter, "tempoConfidence": result.get("tempoConfidence"),
-                "beatCount": len(result.get("beatTimes", [])),
-            }
-            assert result.get("tempoDoubled") is expect_doubled, {
-                "expectedDoubleTimeCorrection": expect_doubled,
-                "trackerBpm": result.get("tempoTrackerBpm"),
-                "detectedBpm": detected,
-            }
+            tracker = float(result["tempoTrackerBpm"])
+            candidate = result.get("tempoDoubleCandidateBpm")
+            if expect_doubled:
+                assert candidate is not None and abs(float(candidate) - bpm) <= max(2.5, bpm * 0.025), {
+                    "expectedDoubleTimeCandidate": bpm, "candidate": candidate,
+                    "trackerBpm": tracker, "detectedBpm": detected,
+                }
+                assert abs(detected - tracker) < 0.01, result
+            else:
+                assert candidate is None, {
+                    "unexpectedDoubleTimeCandidate": candidate,
+                    "expectedBpm": bpm, "detectedBpm": detected,
+                }
+                assert abs(detected - bpm) <= max(2.5, bpm * 0.025), {
+                    "expectedBpm": bpm, "detectedBpm": detected,
+                    "trackerBpm": tracker, "meter": meter,
+                    "tempoConfidence": result.get("tempoConfidence"),
+                }
             beat_times = np.asarray(result["beatTimes"], dtype=np.float64)
             intervals = np.diff(beat_times)
             assert len(intervals) >= 8
             assert np.median(intervals) == np.median(np.diff(beat_times))
             assert abs(60.0 / float(np.median(intervals)) - detected) < 0.15
-            print(f"PASS BPM {bpm} / {meter}/4 -> {detected:.2f} BPM (tracker {result.get('tempoTrackerBpm'):.2f}, double-time={expect_doubled})")
+            suffix = f" · alternative {float(candidate):.2f} BPM (x2)" if candidate is not None else ""
+            print(f"PASS BPM {bpm} / {meter}/4 -> {detected:.2f} BPM{suffix}")
     print(f"PASS: {len(cases)} synthetic BPM analysis cases")
 
 
