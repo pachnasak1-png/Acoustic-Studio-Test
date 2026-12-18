@@ -342,14 +342,18 @@ def main() -> None:
                 )
                 pitch_measurements = pc_page.evaluate("""async () => {
                     const ctx = new AudioContext();
-                    await ctx.audioWorklet.addModule('/vendor/soundtouch/soundtouch-processor.js');
+                    await ctx.audioWorklet.addModule('/stagemix-ai-studio-pc-v3/vendor/soundtouch/soundtouch-processor.js');
                     const measure = async (semitones) => {
                         const oscillator = ctx.createOscillator();
                         oscillator.type = 'sine';
                         oscillator.frequency.value = 440;
-                        const node = new StageMixSoundTouchNode({
-                            context: ctx,
-                            stretchParameters: {sequenceMs: 80, seekWindowMs: 20, overlapMs: 8}
+                        const node = new AudioWorkletNode(ctx, 'soundtouch-processor', {
+                            numberOfInputs: 1,
+                            numberOfOutputs: 1,
+                            outputChannelCount: [2],
+                            processorOptions: {
+                                stretchParameters: {sequenceMs: 80, seekWindowMs: 20, overlapMs: 8}
+                            }
                         });
                         const analyser = ctx.createAnalyser();
                         analyser.fftSize = 32768;
