@@ -139,7 +139,7 @@ def main() -> None:
                     "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
                     timeout=15000,
                 )
-                live_start_positions = page.evaluate("() => [...document.querySelectorAll('audio')].map(a => a.currentTime)")
+                live_start_positions = page.evaluate("() => ids.map(id => audioEls[id] ? audioEls[id].currentTime : null).filter(value => value !== null)")
                 assert live_start_positions and min(live_start_positions) >= 2.25, live_start_positions
                 page.locator("#stop").click()
                 page.wait_for_function(
