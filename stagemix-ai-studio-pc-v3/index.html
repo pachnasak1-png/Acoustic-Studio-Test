@@ -389,11 +389,13 @@ function applyManualBaseBpm(){
  const beatSec=60/bpm,first=Number(analysis.firstBeatTime??analysis.beatTimes[0]),duration=Number(analysis.duration)||0;
  if(!Number.isFinite(first)||first<0||first>=duration){$("analysisSummary").textContent="ตำแหน่ง Beat 1 ไม่ถูกต้อง";return}
  const originalBeats=Array.isArray(analysis.beatTimes)?analysis.beatTimes.map(Number):[];
- let correctedBeats=null;
- if(originalBeats.length>1&&Math.abs(bpm-old/2)<.5){correctedBeats=originalBeats.filter((_,i)=>i%2===0)}
- else if(originalBeats.length>1&&Math.abs(bpm-old*2)<1){correctedBeats=[];for(let i=0;i<originalBeats.length-1;i++){correctedBeats.push(originalBeats[i],Number(((originalBeats[i]+originalBeats[i+1])/2).toFixed(4)))}correctedBeats.push(originalBeats[originalBeats.length-1])}
+ let correctedBeats=null,halfTimeCorrection=false,doubleTimeCorrection=false;
+ if(originalBeats.length>1&&Math.abs(bpm-old/2)<.5){halfTimeCorrection=true;correctedBeats=originalBeats.filter((_,i)=>i%2===0)}
+ else if(originalBeats.length>1&&Math.abs(bpm-old*2)<1){doubleTimeCorrection=true;correctedBeats=[];for(let i=0;i<originalBeats.length-1;i++){correctedBeats.push(originalBeats[i],Number(((originalBeats[i]+originalBeats[i+1])/2).toFixed(4)))}correctedBeats.push(originalBeats[originalBeats.length-1])}
  if(correctedBeats&&correctedBeats.length>1){analysis.beatTimes=correctedBeats.filter(t=>Number.isFinite(t)&&t<duration)}
  else{const count=Math.max(1,Math.ceil((duration-first)/beatSec));analysis.beatTimes=Array.from({length:count},(_,i)=>Number((first+i*beatSec).toFixed(4)));}
+ if(halfTimeCorrection)sections.forEach(m=>{if(Number.isInteger(Number(m.startBeat)))m.startBeat=Math.round(Number(m.startBeat)/2)});
+ if(doubleTimeCorrection)sections.forEach(m=>{if(Number.isInteger(Number(m.startBeat)))m.startBeat=Number(m.startBeat)*2});
  analysis.bpm=bpm;analysis.firstBeatTime=first;analysis.downbeatOffset=first;analysis.tempoConfidence=0;
  $("correctBpm").value=String(bpm);
  if(playTempoFollowsBase)$("playBpm").value=String(bpm);
