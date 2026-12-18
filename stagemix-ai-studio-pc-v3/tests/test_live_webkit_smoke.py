@@ -637,6 +637,7 @@ def main() -> None:
                     beatInterval: analysis.beatTimes[1] - analysis.beatTimes[0],
                     firstBeatTime: analysis.firstBeatTime,
                     downbeatOffset: analysis.downbeatOffset,
+                    beatOffsetControl: $("beatOffset").value,
                     beatCount: analysis.beatTimes.length,
                     playbackRate: $("preview_vocals").playbackRate
                 })""")
@@ -646,6 +647,7 @@ def main() -> None:
                 assert abs(candidate_tempo["beatInterval"] - 60 / 78.0) < .001, candidate_tempo
                 assert abs(candidate_tempo["firstBeatTime"] - .295) < .0001, candidate_tempo
                 assert abs(candidate_tempo["downbeatOffset"] - .295) < .0001, candidate_tempo
+                assert abs(float(candidate_tempo["beatOffsetControl"]) - .29) < .001, candidate_tempo
                 assert candidate_tempo["beatCount"] >= 25, candidate_tempo
                 assert abs(candidate_tempo["playbackRate"] - 1) < .01, candidate_tempo
 
