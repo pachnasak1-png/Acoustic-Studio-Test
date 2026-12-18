@@ -22,54 +22,55 @@ def make_wav(path: Path, seconds=5, rate=44100):
 def main():
     original_work = studio.WORK
     original_jobs = dict(studio.JOBS)
-    with tempfile.TemporaryDirectory() as td:
-        root = Path(td)
-        studio.WORK = root / "workspace"
-        studio.WORK.mkdir()
-        stems = {}
-        for key in ("vocals", "drums", "bass", "other"):
-            path = root / f"{key}.wav"
-            make_wav(path)
-            stems[key] = str(path)
-        source_job = "pack-roundtrip-source"
-        studio.JOBS[source_job] = {
-            "state": "done", "folder": str(root), "stems": stems,
-            "infos": {key: studio.wav_info(Path(path)) for key, path in stems.items()}
-        }
-        analysis = {
-            "bpm": 120, "meter": 4, "duration": 5.0, "firstBeatTime": 0.1,
-            "downbeatOffset": 0.1, "beatTimes": [round(0.1 + i * 0.5, 4) for i in range(10)]
-        }
-        pack = studio.export_pack(source_job, {
-            "title": "Pack Reopen Test", "baseBpm": 120, "playBpm": 96,
-            "meter": 4, "bars": 2, "key": "C", "keyMode": "major",
-            "transposeSemitones": 2, "songStartSeconds": 0.2,
-            "analysis": analysis,
-            "sections": [
-                {"id": "intro", "label": "Intro", "startTime": 0.1, "startBeat": 0, "startBar": 1, "countInBars": 0},
-                {"id": "solo-return", "label": "After Solo", "startTime": 4.1, "startBeat": 8, "startBar": 3, "countInBars": 1}
-            ],
-            "gains": {"vocals": 0.8, "drums": 0.9, "bass": 1.0, "other": 0.7}
-        })
-        with zipfile.ZipFile(pack.path) as archive:
-            assert set(archive.namelist()) == {
-                "manifest.json", "stems/vocals.audio", "stems/drums.audio",
-                "stems/bass.audio", "stems/other.audio"
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            studio.WORK = root / "workspace"
+            studio.WORK.mkdir()
+            stems = {}
+            for key in ("vocals", "drums", "bass", "other"):
+                path = root / f"{key}.wav"
+                make_wav(path)
+                stems[key] = str(path)
+            source_job = "pack-roundtrip-source"
+            studio.JOBS[source_job] = {
+                "state": "done", "folder": str(root), "stems": stems,
+                "infos": {key: studio.wav_info(Path(path)) for key, path in stems.items()}
             }
-        with Path(pack.path).open("rb") as stream:
-            upload = UploadFile(filename="reopen.stagemix", file=stream)
-            result = asyncio.run(studio.import_pack(upload))
-        imported = studio.JOBS[result["jobId"]]
-        assert imported["state"] == "done"
-        assert imported["device"] == "pack"
-        assert set(imported["stems"]) == {"vocals", "drums", "bass", "other"}
-        assert result["manifest"]["baseBpm"] == 120
-        assert result["manifest"]["playBpm"] == 96
-        assert result["manifest"]["key"] == "C"
-        assert result["manifest"]["transposeSemitones"] == 2
-        assert result["manifest"]["stems"]["vocals"]["gain"] == 0.8
-        assert Path(imported["source"]).is_file()
-        print("PASS: StageMix Pack reopen, four WAV stems, metadata, gains and re-analysis mix")
+            analysis = {
+                "bpm": 120, "meter": 4, "duration": 5.0, "firstBeatTime": 0.1,
+                "downbeatOffset": 0.1, "beatTimes": [round(0.1 + i * 0.5, 4) for i in range(10)]
+            }
+            pack = studio.export_pack(source_job, {
+                "title": "Pack Reopen Test", "baseBpm": 120, "playBpm": 96,
+                "meter": 4, "bars": 2, "key": "C", "keyMode": "major",
+                "transposeSemitones": 2, "songStartSeconds": 0.2,
+                "analysis": analysis,
+                "sections": [
+                    {"id": "intro", "label": "Intro", "startTime": 0.1, "startBeat": 0, "startBar": 1, "countInBars": 0},
+                    {"id": "solo-return", "label": "After Solo", "startTime": 4.1, "startBeat": 8, "startBar": 3, "countInBars": 1}
+                ],
+                "gains": {"vocals": 0.8, "drums": 0.9, "bass": 1.0, "other": 0.7}
+            })
+            with zipfile.ZipFile(pack.path) as archive:
+                assert set(archive.namelist()) == {
+                    "manifest.json", "stems/vocals.audio", "stems/drums.audio",
+                    "stems/bass.audio", "stems/other.audio"
+                }
+            with Path(pack.path).open("rb") as stream:
+                upload = UploadFile(filename="reopen.stagemix", file=stream)
+                result = asyncio.run(studio.import_pack(upload))
+            imported = studio.JOBS[result["jobId"]]
+            assert imported["state"] == "done"
+            assert imported["device"] == "pack"
+            assert set(imported["stems"]) == {"vocals", "drums", "bass", "other"}
+            assert result["manifest"]["baseBpm"] == 120
+            assert result["manifest"]["playBpm"] == 96
+            assert result["manifest"]["key"] == "C"
+            assert result["manifest"]["transposeSemitones"] == 2
+            assert result["manifest"]["stems"]["vocals"]["gain"] == 0.8
+            assert Path(imported["source"]).is_file()
+            print("PASS: StageMix Pack reopen, four WAV stems, metadata, gains and re-analysis mix")
     finally:
         studio.WORK = original_work
         studio.JOBS.clear()
