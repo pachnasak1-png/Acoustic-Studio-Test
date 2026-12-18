@@ -168,7 +168,7 @@ async function ensureMasterAudio(){
 }
 function fireMasterClick(when,beat,volume){
  if(!previewContext||!clickBus)return;
- const osc=previewContext.createOscillator(),gain=previewContext.createGain();osc.type="sine";osc.frequency.value=beat===0?1320:920;gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume))*.32,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.055);osc.connect(gain);gain.connect(clickBus);osc._stageMixWhen=when;masterCueNodes.push(osc);osc.onended=()=>{masterCueNodes=masterCueNodes.filter(n=>n!==osc)};osc.start(when);osc.stop(when+.06);
+ const osc=previewContext.createOscillator(),gain=previewContext.createGain();osc.type="sine";osc.frequency.value=beat===0?1320:920;gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume))*.32,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.055);osc.connect(gain);gain.connect(clickBus);osc._stageMixWhen=when;masterCueNodes.push(osc);osc.onended=()=>{masterCueNodes=masterCueNodes.filter(n=>n!==osc);try{osc.disconnect();gain.disconnect()}catch{}};osc.start(when);osc.stop(when+.06);
 }
 function cancelMasterClicks(){masterCueNodes.forEach(n=>{try{n.stop()}catch{}});masterCueNodes=[]}
 function cancelFutureMasterClicks(){if(!previewContext)return;const cutoff=previewContext.currentTime+.012;masterCueNodes.slice().forEach(n=>{if(Number(n._stageMixWhen)>cutoff){try{n.stop()}catch{}}})}
@@ -388,8 +388,12 @@ function applyManualBaseBpm(){
  const playTempoFollowsBase=Math.abs(getMasterBpm()-old)<.05;
  const beatSec=60/bpm,first=Number(analysis.firstBeatTime??analysis.beatTimes[0]),duration=Number(analysis.duration)||0;
  if(!Number.isFinite(first)||first<0||first>=duration){$("analysisSummary").textContent="ตำแหน่ง Beat 1 ไม่ถูกต้อง";return}
- const count=Math.max(1,Math.ceil((duration-first)/beatSec));
- analysis.beatTimes=Array.from({length:count},(_,i)=>Number((first+i*beatSec).toFixed(4)));
+ const originalBeats=Array.isArray(analysis.beatTimes)?analysis.beatTimes.map(Number):[];
+ let correctedBeats=null;
+ if(originalBeats.length>1&&Math.abs(bpm-old/2)<.5){correctedBeats=originalBeats.filter((_,i)=>i%2===0)}
+ else if(originalBeats.length>1&&Math.abs(bpm-old*2)<1){correctedBeats=[];for(let i=0;i<originalBeats.length-1;i++){correctedBeats.push(originalBeats[i],Number(((originalBeats[i]+originalBeats[i+1])/2).toFixed(4)))}correctedBeats.push(originalBeats[originalBeats.length-1])}
+ if(correctedBeats&&correctedBeats.length>1){analysis.beatTimes=correctedBeats.filter(t=>Number.isFinite(t)&&t<duration)}
+ else{const count=Math.max(1,Math.ceil((duration-first)/beatSec));analysis.beatTimes=Array.from({length:count},(_,i)=>Number((first+i*beatSec).toFixed(4)));}
  analysis.bpm=bpm;analysis.firstBeatTime=first;analysis.downbeatOffset=first;analysis.tempoConfidence=0;
  $("correctBpm").value=String(bpm);
  if(playTempoFollowsBase)$("playBpm").value=String(bpm);
@@ -408,7 +412,7 @@ $("analyze").onclick=async()=>{
  try{
   const r=await fetch("/api/jobs/"+jobId+"/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({meter:+$("meter").value})});
   const d=await r.json();if(!r.ok)throw Error(d.detail||"วิเคราะห์ไม่สำเร็จ");
-  analysis=d;updateTempoCandidateButton();setSongStartSeconds(d.suggestedSongStartSeconds??0,true);$("useSuggestedStart").disabled=!Number.isFinite(Number(d.suggestedSongStartSeconds));if(d.key&&d.keyMode){const detected=d.key+" "+d.keyMode;if([...$("baseKey").options].some(o=>o.value===detected))$("baseKey").value=detected}updateKeyUI();$("beatOffset").value=Number(d.downbeatOffset||0).toFixed(2);sections=(d.sections||[]).map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1),countInBars:i===0?0:0}));
+  analysis=d;updateTempoCandidateButton();setSongStartSeconds(d.suggestedSongStartSeconds??0,true);$("useSuggestedStart").disabled=!Number.isFinite(Number(d.suggestedSongStartSeconds));if(d.key&&d.keyMode){const detected=d.key+" "+d.keyMode;if([...$("baseKey").options].some(o=>o.value===detected))$("baseKey").value=detected}updateKeyUI();$("beatOffset").value=Number(d.downbeatOffset||0).toFixed(2);sections=(d.sections||[]).map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1),countInBars:i===0?0:(Number(m.countInBars)||2)}));
   $("baseBpm").value=Number(d.bpm).toFixed(2);$("correctBpm").value=Number(d.bpm).toFixed(2);$("playBpm").value=Number(d.bpm).toFixed(2);updateTempoBounds();$("analysisSummary").textContent="ประมาณ "+Number(d.bpm).toFixed(2)+" BPM · ความสม่ำเสมอ Beat "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
   renderMarkers();
   if(d.tempoDoubleCandidateBpm!==null&&d.tempoDoubleCandidateBpm!==undefined&&Number.isFinite(Number(d.tempoDoubleCandidateBpm)))$("analysisSummary").textContent+=" · อาจเป็น "+Number(d.tempoDoubleCandidateBpm).toFixed(2)+" BPM (Pulse x2) · ฟังยืนยันก่อน Export";else if(d.tempoHalfCandidateBpm!==null&&d.tempoHalfCandidateBpm!==undefined&&Number.isFinite(Number(d.tempoHalfCandidateBpm)))$("analysisSummary").textContent+=" · อาจเป็น "+Number(d.tempoHalfCandidateBpm).toFixed(2)+" BPM (Pulse x0.5) · ฟังยืนยันก่อน Export";
