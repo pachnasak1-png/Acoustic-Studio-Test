@@ -65,9 +65,9 @@ def main():
             occupied = run_launcher(root, system_root)
             output = occupied.stdout + occupied.stderr
             assert occupied.returncode != 0, output
-            assert "Port 8765 is already in use by another program" in output, output
+            assert "Port 8765 is already in use by another or incompatible StageMix version" in output, output
             assert not (root / ".venv").exists(), "Occupied port check created an unnecessary virtual environment"
-        print("PASS: Windows launcher reuses StageMix on port 8765 and refuses unrelated port conflicts without creating a venv")
+        print("PASS: Windows launcher reuses matching StageMix builds and refuses stale/unrelated port conflicts without creating a venv")
     finally:
         server.shutdown()
         server.server_close()
