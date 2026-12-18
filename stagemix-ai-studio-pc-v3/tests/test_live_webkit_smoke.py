@@ -746,10 +746,10 @@ def main() -> None:
                     timeout=10000,
                 )
                 page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
-                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 3", timeout=5000)
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 2", timeout=3000)
                 live_click_times = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
                 live_click_intervals = [b - a for a, b in zip(live_click_times, live_click_times[1:])]
-                assert all(abs(value - .5) < .07 for value in live_click_intervals[1:2]), live_click_intervals
+                assert all(abs(value - .5) < .07 for value in live_click_intervals[:1]), live_click_intervals
                 page.evaluate("() => { document.getElementById('clickOn').checked = false; document.getElementById('clickOn').dispatchEvent(new Event('change')); }")
                 page.wait_for_function(
                     "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
