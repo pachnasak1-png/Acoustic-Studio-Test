@@ -15,6 +15,14 @@ require('Math.floor((Number(m.startBeat)-previousBeat-1)/meter)', "Count-in cann
 # Manual BPM correction keeps reference metadata aligned with the rebuilt grid.
 require('analysis.firstBeatTime=first;analysis.downbeatOffset=first', "Beat 1 and downbeat metadata stay synchronized")
 require('analysis.beatTimes=Array.from({length:count}', "manual BPM rebuilds the beat grid")
+require("const playTempoFollowsBase=Math.abs(getMasterBpm()-old)<.05", "manual source BPM correction detects when playback tempo is still following the old base")
+require('if(playTempoFollowsBase)$("playBpm").value=String(bpm)', "manual source BPM correction follows the new base unless playback tempo was independently changed")
+require("const previousBaseBpm=Number(analysis.bpm),playTempoFollowsBase=Math.abs(getMasterBpm()-previousBaseBpm)<.05", "Beat Grid correction compares playback tempo with the previous source BPM")
+apply_bpm_start = source.index('$("applyBpm").onclick=()=>{')
+apply_bpm_end = source.index("function nudgeBeatOffset", apply_bpm_start)
+apply_bpm_handler = source[apply_bpm_start:apply_bpm_end]
+assert apply_bpm_handler.index("previousBaseBpm") < apply_bpm_handler.index("analysis.bpm=Number(bpm.toFixed(2))"), "BPM correction must compare against the old base before replacing it"
+assert apply_bpm_handler.index("applyPCPlaybackRate()") > apply_bpm_handler.index("analysis.bpm=Number(bpm.toFixed(2))"), "BPM correction must immediately apply the corrected playback ratio"
 require("let timelineZoom=34", "DAW timeline has a controllable zoom state")
 require("zoom.min=\"1\";zoom.max=\"120\"", "timeline zoom supports detailed editing and overview")
 require("fit.textContent=\"Fit\"", "timeline provides a fit-to-song overview")
