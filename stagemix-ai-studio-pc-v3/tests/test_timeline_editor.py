@@ -48,7 +48,8 @@ require("for(const sec of sections)", "the live transport monitor checks every s
 require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
 
 # Section Count-in must rewind every stem to the exact pre-roll beat before scheduling clicks.
-require("list.forEach(a=>{a.pause();a.currentTime=pre})", "section Count-in rewinds all stems to the pre-roll beat")
+require("list.forEach(a=>{a.pause();a.currentTime=target})", "section Count-in prebuffers the target beat before its countdown")
+require("list.forEach(a=>{a.currentTime=pre})", "section Count-in rewinds all stems to the pre-roll beat after buffering the target")
 require("(target-pre)/rate*1000)+100", "section Count-in waits through the full pre-roll including the scheduled click lead-in")
 require("masterSectionBusy=true;masterPlaying=false;cancelMasterClicks()", "section Count-in pauses transport and cancels the previous click schedule")
 
