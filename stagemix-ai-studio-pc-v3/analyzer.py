@@ -80,6 +80,16 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         if double_pulse_score > 0.25 and double_pulse_score > base_pulse_score * 1.01:
             double_time_candidate_bpm = tracker_bpm * 2
 
+    # The inverse ambiguity also occurs: a dense eighth-note pattern can make
+    # a 90 BPM song track near 180 BPM. Surface the half-time pulse as a review
+    # candidate when its periodicity remains strong, but never select it silently.
+    half_time_candidate_bpm = None
+    if 130 <= tracker_bpm <= 240 and tracker_bpm / 2 >= 40:
+        base_pulse_score = onset_period_score(tracker_bpm)
+        half_pulse_score = onset_period_score(tracker_bpm / 2)
+        if half_pulse_score > 0.25 and half_pulse_score >= base_pulse_score * 0.85:
+            half_time_candidate_bpm = tracker_bpm / 2
+
     if not 40 <= bpm <= 240:
         raise ValueError("AI ประเมิน BPM อยู่นอกช่วง 40–240 กรุณากำหนด BPM เอง")
 
@@ -169,6 +179,7 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         "bpm": round(bpm, 2),
         "tempoTrackerBpm": round(tracker_bpm, 2),
         "tempoDoubleCandidateBpm": round(double_time_candidate_bpm, 2) if double_time_candidate_bpm else None,
+        "tempoHalfCandidateBpm": round(half_time_candidate_bpm, 2) if half_time_candidate_bpm else None,
         "meter": int(meter),
         "beatTimes": [round(float(t), 4) for t in beat_times],
         "firstBeatTime": round(float(beat_times[0]), 4),
