@@ -2,6 +2,14 @@ import json
 from pathlib import Path
 
 
+def test_live_click_scheduler_skips_late_beats_and_uses_a_longer_lookahead():
+    source = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
+    assert "if(when<now-.035)return null" in source
+    assert "o._stageMixWhen=t" in source
+    assert "nowSong=playbackClock(),lookAhead=.35" in source
+    assert "const t=Math.max(now,when)" in source
+
+
 def test_live_tempo_buttons_change_exactly_one_bpm():
     source = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
     assert "(Number($('bpm').value)||120)-1" in source
@@ -104,7 +112,7 @@ def test_runtime_tempo_diagnostics_accept_native_pitch_worklet_rate():
 
 
 if __name__ == "__main__":
-    test_live_tempo_buttons_change_exactly_one_bpm()
+    test_live_click_scheduler_skips_late_beats_and_uses_a_longer_lookahead()\n    test_live_tempo_buttons_change_exactly_one_bpm()
     test_initial_count_in_runs_after_all_stems_are_seek_ready()
     test_section_count_in_prepares_all_stems_before_count_starts()
     test_pause_and_stop_cancel_pending_section_count_in()
