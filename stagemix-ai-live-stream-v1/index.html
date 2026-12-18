@@ -118,7 +118,17 @@ function initializeLiveKeySelector(){
   });
   grid.append(button);
  }));
- $("liveKeyChoose").onclick=()=>{selectLiveTargetKey.firstSource=false;dialog.showModal()};
+ $("liveKeyChoose").onclick=()=>{
+  const hint=dialog.querySelector(".key-dialog-head .small");
+  hint.textContent=baseKey
+   ?"คีย์ต้นฉบับ "+baseKey+" "+baseKeyMode+" · เลือกคีย์เป้าหมายเพื่อเปลี่ยนเสียงจริง"
+   :"ยังไม่มีคีย์ต้นฉบับ · เลือกคีย์หนึ่งครั้งเพื่อกำหนดต้นฉบับ แล้วเลือกคีย์เป้าหมาย";
+  grid.querySelectorAll("button").forEach(button=>{
+   const mode=button.textContent.endsWith("Major")?"major":"minor";
+   button.disabled=!!baseKey&&mode!==baseKeyMode;
+  });
+  dialog.showModal();
+ };
  $("liveKeyClose").onclick=()=>dialog.close();
  $("liveKeyClear").onclick=()=>{select.value="";baseKey="";baseKeyMode="";transposeSemitones=0;applyLiveKeyShift();dialog.close()};
  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close()});
