@@ -14,6 +14,7 @@ import app as studio
 
 
 def main():
+    assert studio.ping()["ok"] is True
     job_id = "cancel-test"
     studio.JOBS[job_id] = {"state": "running", "progress": "test"}
     studio.CANCEL_EVENTS[job_id] = __import__("threading").Event()
