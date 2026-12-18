@@ -245,6 +245,21 @@ jobs:
             stagemix-ai-studio-pc-v3/requirements.txt \
             stagemix-ai-studio-pc-v3/vendor/soundtouch
           unzip -t release/StageMix-AI-Studio-PC-V3.zip
+          unzip -Z1 release/StageMix-AI-Studio-PC-V3.zip > release/contents.txt
+          for required in \\
+            stagemix-ai-studio-pc-v3/README.md \\
+            stagemix-ai-studio-pc-v3/START_WINDOWS.bat \\
+            stagemix-ai-studio-pc-v3/app.py \\
+            stagemix-ai-studio-pc-v3/analyzer.py \\
+            stagemix-ai-studio-pc-v3/index.html \\
+            stagemix-ai-studio-pc-v3/requirements.txt \\
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/SoundTouchNode.js \\
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/soundtouch-processor.js \\
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/LICENSE \\
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/MPL-2.0.txt \\
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/NOTICE.txt; do
+            grep -Fx "$required" release/contents.txt >/dev/null || { echo "Missing release file: $required"; exit 1; }
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: StageMix-AI-Studio-PC-V3
