@@ -320,6 +320,8 @@ async def import_pack(file: UploadFile = File(...)):
                 total += len(chunk)
                 if total > 1500 * 1024 * 1024:
                     raise HTTPException(413, "Song Pack ใหญ่เกินกำหนด (สูงสุด 1.5 GB)")
+                if shutil.disk_usage(WORK).free < MIN_FREE_DISK_BYTES + len(chunk):
+                    raise HTTPException(507, "พื้นที่ไดรฟ์ไม่พอสำหรับเปิด Pack โดยยังเหลือพื้นที่สำรอง 1 GB")
                 out.write(chunk)
         expected = {"manifest.json"} | {f"stems/{key}.audio" for key in ("vocals", "drums", "bass", "other")}
         try:
@@ -328,12 +330,35 @@ async def import_pack(file: UploadFile = File(...)):
                 names = [item.filename for item in members]
                 if len(names) != len(expected) or set(names) != expected:
                     raise HTTPException(422, "โครงสร้าง Song Pack ไม่ถูกต้อง หรือมีไฟล์ที่ไม่รองรับ")
+                if sum(item.file_size for item in members) > 1500 * 1024 * 1024:
+                    raise HTTPException(422, "ขนาดข้อมูลภายใน Song Pack ใหญ่เกินกำหนด (สูงสุด 1.5 GB)")
                 manifest_info = archive.getinfo("manifest.json")
                 if manifest_info.file_size > 2 * 1024 * 1024:
                     raise HTTPException(422, "ไฟล์ Manifest ใหญ่เกินกำหนด")
                 manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
                 if not isinstance(manifest, dict) or manifest.get("format") != "StageMixAI" or manifest.get("version") != 1:
                     raise HTTPException(422, "ไม่รู้จักรูปแบบ Song Pack นี้")
+                try:
+                    meter = int(manifest.get("meter", 4))
+                    bars = int(manifest.get("bars", 2))
+                    base_bpm = float(manifest.get("baseBpm", 120))
+                    play_bpm = float(manifest.get("playBpm", base_bpm))
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise HTTPException(422, "ค่า BPM, Meter หรือ Count-in ใน Pack ไม่ถูกต้อง") from exc
+                if meter not in (3, 4) or bars not in (1, 2, 4) or not (40 <= base_bpm <= 240 and 40 <= play_bpm <= 240):
+                    raise HTTPException(422, "ค่า BPM, Meter หรือ Count-in ใน Pack อยู่นอกช่วงที่รองรับ")
+                if manifest.get("keyMode", "") not in ("", "major", "minor"):
+                    raise HTTPException(422, "รูปแบบคีย์ใน Pack ไม่ถูกต้อง")
+                try:
+                    transpose = int(manifest.get("transposeSemitones", 0))
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise HTTPException(422, "ค่า Transpose ใน Pack ไม่ถูกต้อง") from exc
+                if not -12 <= transpose <= 12:
+                    raise HTTPException(422, "ค่า Transpose ใน Pack อยู่นอกช่วงที่รองรับ")
+                if not isinstance(manifest.get("sections", []), list) or len(manifest.get("sections", [])) > 100:
+                    raise HTTPException(422, "ข้อมูล Section Marker ใน Pack ไม่ถูกต้อง")
+                if manifest.get("analysis") is not None and not isinstance(manifest.get("analysis"), dict):
+                    raise HTTPException(422, "ข้อมูล Beat Grid ใน Pack ไม่ถูกต้อง")
                 stem_meta = manifest.get("stems")
                 if not isinstance(stem_meta, dict):
                     raise HTTPException(422, "Song Pack ไม่มีข้อมูล Stem ครบถ้วน")
@@ -370,6 +395,12 @@ async def import_pack(file: UploadFile = File(...)):
             raise HTTPException(422, "ความยาว Stem ใน Song Pack ไม่ตรงกันเกิน 0.10 วินาที")
         if len(set(rates)) != 1:
             raise HTTPException(422, "Sample Rate ของ Stem ใน Song Pack ไม่ตรงกัน")
+        try:
+            song_start = float(manifest.get("songStartSeconds", 0))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise HTTPException(422, "ตำแหน่ง Song Start ใน Pack ไม่ถูกต้อง") from exc
+        if not 0 <= song_start <= min(durations):
+            raise HTTPException(422, "ตำแหน่ง Song Start ใน Pack เกินความยาว Stem")
         import imageio_ffmpeg
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         runtime_env = os.environ.copy()
