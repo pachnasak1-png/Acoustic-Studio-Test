@@ -86,6 +86,7 @@ def test_live_app_shell_is_cached_for_offline_launch():
     assert 'id="offlineStatus"' in source
     assert "พร้อมใช้งานออฟไลน์" in source
     assert 'cache.addAll(APP_SHELL)' in worker
+    assert '"./vendor/soundtouch/index.js"' in worker
     assert '"./vendor/soundtouch/SoundTouchNode.js"' in worker
     assert '"./vendor/soundtouch/constants.js"' in worker
     assert '"./vendor/soundtouch/soundtouch-processor.js"' in worker
