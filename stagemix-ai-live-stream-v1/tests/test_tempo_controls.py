@@ -110,4 +110,5 @@ if __name__ == "__main__":
     test_pause_and_stop_cancel_pending_section_count_in()
     test_soundtouch_reports_startup_ready_and_runtime_underruns()
     test_live_app_shell_is_cached_for_offline_launch()
-    print("PASS: 1-BPM controls, Count-in cancellation, SoundTouch diagnostics, and offline app shell")
+    test_runtime_tempo_diagnostics_accept_native_pitch_worklet_rate()
+    print("PASS: 1-BPM controls, Count-in cancellation, native-pitch diagnostics, SoundTouch and offline app shell")
