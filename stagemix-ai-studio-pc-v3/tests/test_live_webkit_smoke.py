@@ -167,6 +167,24 @@ def main() -> None:
                     wait_until="load",
                 )
                 assert pc_response and pc_response.status == 200
+                # With a known source key, choosing a target key must calculate and apply
+                # the actual semitone shift, not merely change the displayed label.
+                pc_page.evaluate("""() => {
+                    $("baseKey").value = "C major";
+                    transposeSemitones = 0;
+                    updateKeyUI();
+                }""")
+                pc_page.locator("#keyChoose").click()
+                pc_page.locator("#pcKeyOptions button").filter(has_text="D Major").click()
+                target_key_state = pc_page.evaluate("""() => ({
+                    source: $("baseKey").value,
+                    transpose: transposeSemitones,
+                    label: $("songKeyInline").textContent
+                })""")
+                assert target_key_state == {"source": "C major", "transpose": 2, "label": "Key: D major"}, target_key_state
+                pc_page.locator("#keyReset").click()
+                assert pc_page.locator("#songKeyInline").inner_text() == "Key: C major"
+                pc_page.locator("#pcKeyClear").click()
                 pc_page.locator("#keyChoose").click()
                 pc_page.locator("#pcKeyOptions button").filter(has_text="F# Major").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
@@ -210,6 +228,10 @@ def main() -> None:
                     "&& [...document.querySelectorAll('#stems audio')].every(a => a.readyState >= 1 && a.duration === 12)",
                     timeout=15000,
                 )
+                # A tiny nonzero media clock at the beginning must still trigger Count-in.
+                pc_page.evaluate("""() => {
+                    document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = 0.02; });
+                }""")
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_function(
                     "() => document.querySelector('#transportStatus').textContent.includes('Count-in 2 ห้อง')",
@@ -241,6 +263,10 @@ def main() -> None:
                 assert abs(tempo_state["sourceRate"] - 1.1) < 0.01, tempo_state
                 assert abs(tempo_state["workletRate"] - 1.1) < 0.01, tempo_state
                 assert tempo_state["status"] == "132 BPM", tempo_state
+                pc_page.locator("#tempoUp").click()
+                assert pc_page.locator("#playBpm").input_value() == "133"
+                pc_page.locator("#tempoDown").click()
+                assert pc_page.locator("#playBpm").input_value() == "132"
                 pc_page.locator("#masterPause").click()
                 pc_page.locator("#testClick").click()
                 pc_page.wait_for_function(
