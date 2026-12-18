@@ -384,16 +384,21 @@ function applyManualBaseBpm(){
  const bpm=Number($("baseBpm").value),old=Number(analysis.bpm);
  if(!Number.isFinite(bpm)||bpm<40||bpm>240){$("analysisSummary").textContent="BPM ต้นฉบับต้องอยู่ระหว่าง 40–240";return}
  if(!Number.isFinite(old)||old<=0)return;
+ const playTempoFollowsBase=Math.abs(getMasterBpm()-old)<.05;
  const beatSec=60/bpm,first=Number(analysis.firstBeatTime??analysis.beatTimes[0]),duration=Number(analysis.duration)||0;
  if(!Number.isFinite(first)||first<0||first>=duration){$("analysisSummary").textContent="ตำแหน่ง Beat 1 ไม่ถูกต้อง";return}
  const count=Math.max(1,Math.ceil((duration-first)/beatSec));
  analysis.beatTimes=Array.from({length:count},(_,i)=>Number((first+i*beatSec).toFixed(4)));
  analysis.bpm=bpm;analysis.firstBeatTime=first;analysis.downbeatOffset=first;analysis.tempoConfidence=0;
+ $("correctBpm").value=String(bpm);
+ if(playTempoFollowsBase)$("playBpm").value=String(bpm);
  sections.forEach((m,i)=>{const beat=Number(m.startBeat);if(Number.isInteger(beat)&&analysis.beatTimes[beat]!=null)m.startTime=analysis.beatTimes[beat];else if(i===0)m.startTime=first});
  sections.sort((a,b)=>a.startTime-b.startTime);
  sections.forEach((m,i)=>{m.endTime=i+1<sections.length?sections[i+1].startTime:duration;m.startBar=Math.floor((Number(m.startBeat)||0)/(Number(analysis.meter)||4))+1});
+ updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick();
+ $("studioTempo").textContent=getMasterBpm()+" BPM";
  renderMarkers();
- $("analysisSummary").textContent="ตั้ง BPM ต้นฉบับเป็น "+bpm+" แล้ว · สร้าง Beat Grid ใหม่ตาม BPM นี้ · กรุณาตรวจ Beat 1 และ Marker ก่อน Export";
+ $("analysisSummary").textContent="ตั้ง BPM ต้นฉบับเป็น "+bpm+" แล้ว · "+(playTempoFollowsBase?"BPM เล่นจริงปรับตามฐานใหม่แล้ว · ":"รักษา BPM เล่นจริงที่ตั้งเอง · ")+"สร้าง Beat Grid ใหม่ · กรุณาตรวจ Beat 1 และ Marker ก่อน Export";
 }
 $("baseBpm").addEventListener("change",applyManualBaseBpm);
 $("analyze").onclick=async()=>{
@@ -417,7 +422,10 @@ $("applyBpm").onclick=()=>{
  analysis.beatTimes=beats;analysis.bpm=Number(bpm.toFixed(2));analysis.firstBeatTime=offset;analysis.downbeatOffset=offset;
  sections.forEach((m,i)=>{const oldBar=Number.isInteger(m.startBar)?m.startBar:(Math.floor(Number(m.startBeat||0)/meter)+1),bi=(oldBar-1)*meter;if(bi>=beats.length){m.startBeat=beats.length-1;m.startBar=Math.floor((beats.length-1)/meter)+1}else{m.startBeat=bi;m.startBar=oldBar}m.startTime=beats[m.startBeat]});
  sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((m,i)=>m.endTime=i+1<sections.length?sections[i+1].startTime:dur);
- $("baseBpm").value=String(bpm);$("correctBpm").value=String(bpm);updateTempoBounds();$("analysisSummary").textContent="สร้าง Beat Grid ใหม่ที่ "+bpm+" BPM แล้ว · "+beats.length+" beats · ตรวจ Marker และ Click ก่อน Export";renderMarkers();
+ const playTempoFollowsBase=Math.abs(getMasterBpm()-Number(analysis.bpm))<.05;
+ $("baseBpm").value=String(bpm);$("correctBpm").value=String(bpm);if(playTempoFollowsBase)$("playBpm").value=String(bpm);
+ updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick();$("studioTempo").textContent=getMasterBpm()+" BPM";
+ $("analysisSummary").textContent="สร้าง Beat Grid ใหม่ที่ "+bpm+" BPM แล้ว · "+beats.length+" beats · "+(playTempoFollowsBase?"BPM เล่นจริงปรับตามฐานใหม่แล้ว":"รักษา BPM เล่นจริงที่ตั้งเอง")+" · ตรวจ Marker และ Click ก่อน Export";renderMarkers();
 };
 function nudgeBeatOffset(delta){const input=$("beatOffset"),current=Number(input.value)||0;input.value=Math.max(0,Math.min(5,Math.round((current+delta)*100)/100)).toFixed(2);$("applyOffset").click()}
 $("beatOffsetDown").onclick=()=>nudgeBeatOffset(-.01);$("beatOffsetUp").onclick=()=>nudgeBeatOffset(.01);
