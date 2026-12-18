@@ -718,6 +718,39 @@ def main() -> None:
                     OscillatorNode.prototype.start = window.__pcOriginalOscillatorStartForSoak;
                 }""")
 
+                # Exercise the section transition Count-in with real four-stem media.
+                # All tracks must buffer at the pre-roll and target positions before
+                # the Count-in and resumed playback begin.
+                pc_page.evaluate("""() => {
+                    masterPause();
+                    analysis = {duration: 60, bpm: 120, meter: 4,
+                        beatTimes: Array.from({length: 120}, (_, i) => i * .5)};
+                    sections = [
+                        {id: "intro", label: "Intro", startBeat: 0, startTime: 0, countInBars: 0},
+                        {id: "verse", label: "Verse", startBeat: 20, startTime: 10, countInBars: 1}
+                    ];
+                    $("baseBpm").value = "120";
+                    $("playBpm").value = "120";
+                    $("meter").value = "4";
+                    $("clickOn").checked = true;
+                    $("sectionCountOn").checked = true;
+                    getMasterAudio().forEach(a => { a.pause(); a.currentTime = 8; a.playbackRate = 1; });
+                    masterPlaying = true;
+                    runMasterSectionCountIn(sections[1], 8, 10, 1, 4);
+                }""")
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('Count-in ก่อน Verse')",
+                    timeout=8000,
+                )
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('กำลังเล่น · เข้าท่อน Verse')",
+                    timeout=12000,
+                )
+                section_resume = pc_page.evaluate("() => ({playing: masterPlaying, paused: getMasterAudio().map(a => a.paused), times: getMasterAudio().map(a => a.currentTime)})")
+                assert section_resume["playing"] and not any(section_resume["paused"]), section_resume
+                assert min(section_resume["times"]) >= 10 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
+                pc_page.locator("#masterPause").click()
+
                 # Correcting the detected source BPM must not invert the playback-rate
                 # relationship. If playback was following the old base, it follows the
                 # corrected base; an independently selected playback tempo is preserved.
