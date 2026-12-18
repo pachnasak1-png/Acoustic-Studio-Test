@@ -575,6 +575,7 @@ def main() -> None:
                     timeout=10000,
                 )
                 pc_page.locator("#masterStop").click()
+                pc_page.wait_for_function("() => masterCueNodes.length === 0", timeout=3000)
 
                 # Verify the PC Click scheduler follows the actual tempo-scaled beat
                 # timeline, then re-anchors cleanly when BPM changes during playback.
@@ -647,6 +648,26 @@ def main() -> None:
                 assert abs(candidate_tempo["downbeatOffset"] - .295) < .0001, candidate_tempo
                 assert candidate_tempo["beatCount"] >= 25, candidate_tempo
                 assert abs(candidate_tempo["playbackRate"] - 1) < .01, candidate_tempo
+
+                # Play the phase-refined 78 BPM grid through the real PC transport.
+                # The click scheduler must follow its 0.769 s pulse without drifting
+                # back to the old 156 BPM subdivision or freezing the four stems.
+                pc_page.evaluate("""() => {
+                    $("clickOn").checked = true;
+                    $("countOn").checked = false;
+                    window.__pcHalfTimeClickTimes = [];
+                    window.__pcHalfTimeOriginalFire = fireMasterClick;
+                    fireMasterClick = (when, beat) => window.__pcHalfTimeClickTimes.push({when, beat});
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_function("() => window.__pcHalfTimeClickTimes.length >= 6", timeout=8000)
+                half_time_clicks = pc_page.evaluate("() => window.__pcHalfTimeClickTimes.map(x => x.when)")
+                half_time_click_intervals = [b - a for a, b in zip(half_time_clicks, half_time_clicks[1:])]
+                assert all(abs(value - 60 / 78.0) < .07 for value in half_time_click_intervals[:5]), half_time_click_intervals
+                assert pc_page.evaluate("() => masterPlaying && getMasterAudio().every(a => !a.paused)"), "four stems must keep playing while the half-time click is active"
+                pc_page.locator("#masterPause").click()
+                pc_page.evaluate("() => { fireMasterClick = window.__pcHalfTimeOriginalFire; }")
+
 
                 # Correcting the detected source BPM must not invert the playback-rate
                 # relationship. If playback was following the old base, it follows the
