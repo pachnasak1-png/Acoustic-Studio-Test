@@ -732,11 +732,23 @@ def main() -> None:
 
                 page.locator("#bpm").fill("108")
                 page.locator("#bpm").dispatch_event("change")
+                page.locator("#seek").evaluate("""el => {
+                    const audio = window.__liveAudioElements[0];
+                    el.value = String(Math.round(20 / audio.duration * 1000));
+                    el.dispatchEvent(new Event("input", {bubbles: true}));
+                    el.dispatchEvent(new Event("change", {bubbles: true}));
+                }""")
+                page.wait_for_function(
+                    "() => { const a=window.__liveAudioElements; return a && a.length===4 "
+                    "&& a.every(x=>!x.paused&&x.currentTime>=20) "
+                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    timeout=15000,
+                )
                 slower_measurement = page.evaluate("""async () => {
                     const audio = window.__liveAudioElements[0], before = audio.currentTime, wallStart = performance.now();
                     await new Promise(resolve => setTimeout(resolve, 1000));
                     const wallElapsed = (performance.now() - wallStart) / 1000;
-                    return {elapsed: audio.currentTime - before, wallElapsed, ratio: (audio.currentTime - before) / wallElapsed, playbackRate: audio.playbackRate};
+                    return {before, after: audio.currentTime, elapsed: audio.currentTime - before, wallElapsed, ratio: (audio.currentTime - before) / wallElapsed, playbackRate: audio.playbackRate};
                 }""")
                 print("LIVE -10 BPM MEASUREMENT:", slower_measurement)
                 assert 0.83 <= slower_measurement["ratio"] <= 0.97, slower_measurement
