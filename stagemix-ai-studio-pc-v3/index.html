@@ -410,7 +410,7 @@ $("analyze").onclick=async()=>{
   analysis=d;setSongStartSeconds(d.suggestedSongStartSeconds??0,true);$("useSuggestedStart").disabled=!Number.isFinite(Number(d.suggestedSongStartSeconds));if(d.key&&d.keyMode){const detected=d.key+" "+d.keyMode;if([...$("baseKey").options].some(o=>o.value===detected))$("baseKey").value=detected}updateKeyUI();$("beatOffset").value=Number(d.downbeatOffset||0).toFixed(2);sections=(d.sections||[]).map((m,i)=>({...m,label:m.label||"ท่อน "+(i+1),countInBars:i===0?0:2}));
   $("baseBpm").value=Number(d.bpm).toFixed(2);$("correctBpm").value=Number(d.bpm).toFixed(2);$("playBpm").value=Number(d.bpm).toFixed(2);updateTempoBounds();$("analysisSummary").textContent="ประมาณ "+Number(d.bpm).toFixed(2)+" BPM · ความสม่ำเสมอ Beat "+Math.round(d.tempoConfidence*100)+"% · "+sections.length+" จุด";
   renderMarkers();
-  if(d.tempoDoubled)$("analysisSummary").textContent+=" · พบ Pulse x2 จาก "+Number(d.tempoTrackerBpm).toFixed(2)+" BPM · กรุณาฟังยืนยัน";
+  if(Number.isFinite(Number(d.tempoDoubleCandidateBpm)))$("analysisSummary").textContent+=" · อาจเป็น "+Number(d.tempoDoubleCandidateBpm).toFixed(2)+" BPM (Pulse x2) · ฟังยืนยันก่อน Export";
   if(d.keyLabel)$("analysisSummary").textContent+=" · ประเมินคีย์ "+d.keyLabel+" ("+Math.round((d.keyConfidence||0)*100)+"%)";
  }catch(e){$("analysisSummary").textContent=e.message}finally{$("analyze").disabled=false}
 };
