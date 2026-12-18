@@ -424,7 +424,6 @@ def main() -> None:
                 print("PC -10 BPM MEASUREMENT:", pc_slower)
                 assert all(abs(value-.9)<.01 for value in pc_slower["playbackRates"]), pc_slower
                 assert pc_slower["workletRate"] == 1 and pc_slower["nativePCPitchTempo"] is True, pc_slower
-                pc_page.locator("#masterStop").click()
 
                 # Verify audible frequency through the real SoundTouch AudioWorklet,
                 # rather than trusting only the selected semitone value or nonzero RMS.
