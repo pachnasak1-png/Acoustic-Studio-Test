@@ -634,6 +634,7 @@ def main() -> None:
                 # and normalize the four stems to the same true song start.
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("""() => {
+                    masterPausedSongTime = 0.02;
                     document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = 0.02; });
                 }""")
                 pc_page.locator("#masterPlay").click()
