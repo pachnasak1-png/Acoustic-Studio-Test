@@ -864,7 +864,16 @@ def main() -> None:
                                 when, contextNow: previewContext.currentTime,
                                 audioNow: getMasterPosition(),
                                 beatIndex: this._stageMixBeatIndex,
-                                rate: masterTransportRate
+                                rate: masterTransportRate,
+                                transportStartSong: masterTransportStartSong,
+                                transportStartContext: masterTransportStartContext,
+                                pausedSongTime: masterPausedSongTime,
+                                engineAnchorSongTime: metronomeEngine?.anchorSongTime,
+                                engineAnchorContextTime: metronomeEngine?.anchorContextTime,
+                                engineGridAnchorSongTime: metronomeEngine?.gridAnchorSongTime,
+                                engineBpm: metronomeEngine?.bpm,
+                                engineRate: metronomeEngine?.rate,
+                                engineBeatSongTime: metronomeEngine?.beatSongTime(this._stageMixBeatIndex)
                             });
                         }
                         return window.__pcOriginalOscillatorStartForSoak.call(this, when);
