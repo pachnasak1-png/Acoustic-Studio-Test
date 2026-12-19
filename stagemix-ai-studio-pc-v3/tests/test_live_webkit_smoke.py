@@ -937,7 +937,7 @@ def main() -> None:
                 assert len(section_resume["clicks"]) == 4, section_resume
                 assert [event["beat"] for event in section_resume["clicks"]] == [0, 1, 2, 3], section_resume
                 assert all(event["playing"] and not event["counting"] for event in section_resume["clicks"]), section_resume
-                pc_page.locator("#masterPause").click()
+                pc_page.evaluate("() => masterPause()")
                 pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
                 
                 # Regression: crossing a section marker during ordinary playback
