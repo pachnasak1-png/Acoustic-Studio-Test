@@ -253,7 +253,7 @@ async function masterPlay(){
   scheduleMasterSources(start,audibleStartContext);startMetronomeTransport(start,openingCountInUsed,audibleStartContext);
   masterPlaying=true;masterCounting=openingCountInUsed;masterPausedSongTime=null;
   $("transportStatus").textContent=openingCountInUsed?openingCountInLabel:"กำลังเล่น 4 Stem พร้อมกัน · Master Clock";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;
-  if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(()=>{if(masterCounting&&previewContext.currentTime>=masterTransportStartContext){masterCounting=false;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน · Master Clock"}updateMasterUI()},40);updateMasterUI();
+  if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(()=>{if(masterCounting&&previewContext.currentTime>=masterTransportStartContext){masterCounting=false;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน · Master Clock"}updateMasterUI()},16);updateMasterUI();
  }catch(error){masterPlaying=false;masterCounting=false;cancelMasterClicks();stopMasterClock();stopMasterSources();$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+error.message}
 }
 function masterPause(){masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPausedSongTime=getMasterPosition();masterPlaying=false;masterCounting=false;cancelMasterClicks();stopMasterClock();stopMasterSources();getMasterAudio().forEach(audio=>audio.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
