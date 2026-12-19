@@ -1,0 +1,1 @@
+Validation-only marker. Runtime source is identical to stagemix/metronome-core-v1 at the branch point. This file is intentionally excluded from the release ZIP.
