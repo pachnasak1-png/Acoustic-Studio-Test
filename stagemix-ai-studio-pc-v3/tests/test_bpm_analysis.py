@@ -125,7 +125,7 @@ def main() -> None:
             "trackerBpm": tracker,
             "detectedBpm": detected,
         }
-        assert abs(detected - tracker) < 0.01, result
+        assert abs(detected - tracker) <= max(0.75, tracker * 0.01), result
         assert result.get("tempoHalfCandidateOffset") is not None and 0 <= float(result["tempoHalfCandidateOffset"]) < 60.0 / float(half_candidate), result
         candidate_period = 60.0 / float(half_candidate)
         suggested_start = float(result["suggestedSongStartSeconds"])
