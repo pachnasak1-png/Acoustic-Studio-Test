@@ -905,6 +905,10 @@ def main() -> None:
                     });
                     getMasterAudio().forEach(a => {
                         a.pause(); a.currentTime = 8; a.playbackRate = 1;
+                    });
+                    await Promise.all(getMasterAudio().map(a => a.play()));
+                    await new Promise(resolve => setTimeout(resolve, 120));
+                    getMasterAudio().forEach(a => {
                         a.addEventListener("pause", () => {
                             if (masterPlaying) window.__sectionInterruptions.push({type:"pause",time:a.currentTime});
                         });
@@ -912,10 +916,9 @@ def main() -> None:
                             if (masterPlaying) window.__sectionInterruptions.push({type:"seeking",time:a.currentTime});
                         });
                     });
-                    await Promise.all(getMasterAudio().map(a => a.play()));
                     masterPlaying = true;
                     masterCounting = false;
-                    startMetronomeTransport(8);
+                    startMetronomeTransport(getMasterAudio()[0]?.currentTime||8);
                 }""")
                 pc_page.wait_for_function(
                     "() => getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused && a.currentTime >= 10.55) && window.__sectionClickEvents.filter(event => event.volume === .7).length >= 4",
