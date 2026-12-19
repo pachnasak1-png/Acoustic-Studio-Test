@@ -194,6 +194,7 @@ function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTime
 function ensureMetronomeEngine(){
  if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
  if(!clickBus){clickBus=previewContext.createGain();clickBus.connect(ensureMasterBus())}
+ if(metronomeEngine&&metronomeEngine.context!==previewContext){metronomeEngine.stop();metronomeEngine=null}
  if(!metronomeEngine){
   if(!window.StageMixMetronomeEngine)throw Error("โหลด Metronome Engine ไม่สำเร็จ กรุณารีเฟรชหน้า PC");
   metronomeEngine=new window.StageMixMetronomeEngine({context:previewContext,scheduleClick:(when,beat,volume,kind,beatIndex)=>fireMasterClick(when,beat,volume,beatIndex,kind)});
