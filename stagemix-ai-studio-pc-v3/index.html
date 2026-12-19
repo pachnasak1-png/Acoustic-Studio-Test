@@ -122,7 +122,7 @@ async function measureSoundTouchLatency(){
  if(typeof OfflineAudioContext!=="function")return .12;
  const rate=previewContext.sampleRate,length=Math.ceil(rate*.9),offline=new OfflineAudioContext(2,length,rate);
  await offline.audioWorklet.addModule("/vendor/soundtouch/soundtouch-processor.js");
- const buffer=offline.createBuffer(2,length,rate),begin=Math.floor(rate*.18),end=Math.floor(rate*.48);
+ const buffer=offline.createBuffer(2,length,rate),begin=Math.floor(rate*.002),end=Math.floor(rate*.302);
  for(let ch=0;ch<2;ch++){const data=buffer.getChannelData(ch);for(let i=begin;i<end;i++)data[i]=.2*Math.sin(2*Math.PI*440*(i-begin)/rate)}
  const source=offline.createBufferSource(),node=new window.StageMixSoundTouchNode({context:offline,stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8}});source.buffer=buffer;source.connect(node);node.connect(offline.destination);source.start(0);
  const rendered=await offline.startRendering(),out=rendered.getChannelData(0);let first=-1;for(let i=0;i<out.length;i++){if(Math.abs(out[i])>1e-5){first=i;break}}
