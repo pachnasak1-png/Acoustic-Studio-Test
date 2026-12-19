@@ -824,7 +824,7 @@ def main() -> None:
                     window.__pcHalfTimeOriginalFire = fireMasterClick;
                     fireMasterClick = (when, beat) => window.__pcHalfTimeClickTimes.push({
                         when, beat, contextNow: previewContext.currentTime,
-                        audioNow: masterTransportStartSong + (when-masterTransportStartContext)*masterTransportRate
+                        audioNow: getMasterPosition()
                     });
                 }""")
                 pc_page.locator("#masterPlay").click()
