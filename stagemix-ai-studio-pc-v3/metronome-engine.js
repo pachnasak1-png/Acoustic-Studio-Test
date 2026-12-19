@@ -15,7 +15,7 @@ export class StageMixMetronomeEngine {
     this.rate = 1;
     this.anchorSongTime = 0;
     this.anchorContextTime = 0;
-    this.beatTimes = [];
+    this.gridAnchorSongTime = 0;
     this.nextBeat = 0;
     this.sections = [];
     this.handledSections = new Set();
@@ -24,7 +24,7 @@ export class StageMixMetronomeEngine {
     this.countVolume = 0.5;
   }
 
-  configure({ bpm, meter, rate = 1, anchorSongTime = 0, anchorContextTime, beatTimes = [], sections = [], clickEnabled = true, clickVolume = 0.5, countVolume = 0.5 }) {
+  configure({ bpm, meter, rate = 1, anchorSongTime = 0, gridAnchorSongTime = anchorSongTime, anchorContextTime, sections = [], clickEnabled = true, clickVolume = 0.5, countVolume = 0.5 }) {
     const nextBpm = Number(bpm), nextMeter = Number(meter), nextRate = Number(rate);
     if (!Number.isFinite(nextBpm) || nextBpm < 40 || nextBpm > 240) throw new RangeError("BPM must be between 40 and 240");
     if (!Number.isInteger(nextMeter) || nextMeter < 1 || nextMeter > 12) throw new RangeError("Meter must be an integer from 1 to 12");
@@ -34,7 +34,7 @@ export class StageMixMetronomeEngine {
     this.rate = nextRate;
     this.anchorSongTime = Math.max(0, Number(anchorSongTime) || 0);
     this.anchorContextTime = Number.isFinite(Number(anchorContextTime)) ? Number(anchorContextTime) : this.context.currentTime;
-    this.beatTimes = Array.isArray(beatTimes) ? beatTimes.map(Number).filter(Number.isFinite) : [];
+    this.gridAnchorSongTime = Math.max(0, Number(gridAnchorSongTime) || 0);
     this.sections = Array.isArray(sections) ? sections.map((section, index) => ({ ...section, _key: section.id ?? index })) : [];
     this.clickEnabled = Boolean(clickEnabled);
     this.clickVolume = Math.max(0, Math.min(1, Number(clickVolume) || 0));
@@ -54,25 +54,17 @@ export class StageMixMetronomeEngine {
     return this.anchorContextTime + (Number(songTime) - this.anchorSongTime) / this.rate;
   }
 
+  // A metronome is a uniform BPM grid anchored by Beat 1 offset.
+  // Transient-by-transient beat estimates do not change its tempo.
   beatSongTime(index) {
-    if (this.beatTimes.length) return this.beatTimes[index];
-    // Convert wall-clock beat spacing into media-time units. Otherwise
-    // playbackRate would scale the fallback metronome tempo a second time.
-    return this.anchorSongTime + index * this.period() * this.rate;
+    return this.gridAnchorSongTime + index * this.period() * this.rate;
   }
 
   findBeatAtOrAfter(songTime) {
-    if (this.beatTimes.length) {
-      let lo = 0, hi = this.beatTimes.length;
-      while (lo < hi) { const mid = (lo + hi) >>> 1; if (this.beatTimes[mid] < songTime) lo = mid + 1; else hi = mid; }
-      if (lo > 0 && Math.abs(this.beatTimes[lo - 1] - songTime) <= 0.06) return lo - 1;
-      if (lo < this.beatTimes.length && Math.abs(this.beatTimes[lo] - songTime) <= 0.06) return lo;
-      return lo;
-    }
     const sourcePeriod = this.period() * this.rate;
-    const position = (songTime - this.anchorSongTime) / sourcePeriod;
+    const position = (songTime - this.gridAnchorSongTime) / sourcePeriod;
     const nearest = Math.round(position);
-    return Math.max(0, Math.abs(this.anchorSongTime + nearest * sourcePeriod - songTime) <= 0.06 ? nearest : Math.ceil(position - 1e-7));
+    return Math.max(0, Math.abs(this.gridAnchorSongTime + nearest * sourcePeriod - songTime) <= 0.06 ? nearest : Math.ceil(position - 1e-7));
   }
 
   start() {
@@ -144,7 +136,7 @@ export class StageMixMetronomeEngine {
     }
     // Ordinary Click is emitted by this same scheduler and omitted inside a
     // section Count-in window, so the user never hears doubled clicks.
-    while (this.nextBeat < (this.beatTimes.length || Number.MAX_SAFE_INTEGER)) {
+    while (this.nextBeat < Number.MAX_SAFE_INTEGER) {
       const songBeat = this.beatSongTime(this.nextBeat);
       const when = this.contextTimeAt(songBeat);
       if (when > horizon) break;
