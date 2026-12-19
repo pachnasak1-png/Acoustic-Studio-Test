@@ -953,6 +953,13 @@ def main() -> None:
                         a.pause();
                         a.currentTime = 9.4;
                         a.playbackRate = 1;
+                    });
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_function("() => masterPlaying && getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused)", timeout=10000)
+                pc_page.wait_for_timeout(120)
+                pc_page.evaluate("""() => {
+                    getMasterAudio().forEach(a => {
                         a.addEventListener("pause", () => {
                             if (masterPlaying) window.__plainPlaybackInterruptions.push({type:"pause", time:a.currentTime});
                         });
@@ -961,7 +968,6 @@ def main() -> None:
                         });
                     });
                 }""")
-                pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_timeout(2500)
                 plain_playback = pc_page.evaluate("""() => ({
                     playing: masterPlaying,
