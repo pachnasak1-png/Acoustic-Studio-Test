@@ -903,7 +903,7 @@ def main() -> None:
                 # AudioBuffer sources as playback crosses the 10.5s marker.
                 pc_page.evaluate("""() => {
                     masterPause();
-                    analysis = {duration:60,bpm:120,meter:4,beatTimes:Array.from({length:120},(_,i)=>i*.5)};
+                    analysis = {duration:60,bpm:120,meter:4,firstBeatTime:0,downbeatOffset:0,beatTimes:Array.from({length:120},(_,i)=>i*.5)};
                     sections = [
                         {id:"intro",label:"Intro",startBeat:0,startTime:0,countInBars:0},
                         {id:"verse",label:"Verse",startBeat:21,startTime:10.5,countInBars:1}
