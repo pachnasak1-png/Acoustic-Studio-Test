@@ -184,9 +184,9 @@ async function ensureMasterAudio(){
  $("studioTrackCount").textContent="4 / 4 READY";$("studioTempo").textContent=getMasterBpm()+" BPM";$("studioMeter").textContent=$("meter").value+"/4";$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF";
  return list;
 }
-function fireMasterClick(when,beat,volume){
+function fireMasterClick(when,beat,volume,beatIndex=null,kind="click"){
  if(!previewContext||!clickBus)return;
- const osc=previewContext.createOscillator(),gain=previewContext.createGain();osc.type="sine";osc.frequency.value=beat===0?1320:920;gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume))*.32,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.055);osc.connect(gain);gain.connect(clickBus);osc._stageMixWhen=when;masterCueNodes.push(osc);osc.onended=()=>{masterCueNodes=masterCueNodes.filter(n=>n!==osc);try{osc.disconnect();gain.disconnect()}catch{}};osc.start(when);osc.stop(when+.06);
+ const osc=previewContext.createOscillator(),gain=previewContext.createGain();osc.type="sine";osc.frequency.value=beat===0?1320:920;gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(Math.max(0,Math.min(1,volume))*.32,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.055);osc.connect(gain);gain.connect(clickBus);osc._stageMixWhen=when;osc._stageMixBeatIndex=beatIndex;osc._stageMixKind=kind;masterCueNodes.push(osc);osc.onended=()=>{masterCueNodes=masterCueNodes.filter(n=>n!==osc);try{osc.disconnect();gain.disconnect()}catch{}};osc.start(when);osc.stop(when+.06);
 }
 function cancelMasterClicks(){masterCueNodes.forEach(n=>{try{n.stop()}catch{}});masterCueNodes=[]}
 function cancelFutureMasterClicks(){if(!previewContext)return;const cutoff=previewContext.currentTime+.012;masterCueNodes.slice().forEach(n=>{if(Number(n._stageMixWhen)>cutoff){try{n.stop()}catch{}}})}
@@ -196,7 +196,7 @@ function ensureMetronomeEngine(){
  if(!clickBus){clickBus=previewContext.createGain();clickBus.connect(ensureMasterBus())}
  if(!metronomeEngine){
   if(!window.StageMixMetronomeEngine)throw Error("โหลด Metronome Engine ไม่สำเร็จ กรุณารีเฟรชหน้า PC");
-  metronomeEngine=new window.StageMixMetronomeEngine({context:previewContext,scheduleClick:(when,beat,volume)=>fireMasterClick(when,beat,volume)});
+  metronomeEngine=new window.StageMixMetronomeEngine({context:previewContext,scheduleClick:(when,beat,volume,kind,beatIndex)=>fireMasterClick(when,beat,volume,beatIndex,kind)});
  }
  return metronomeEngine;
 }
