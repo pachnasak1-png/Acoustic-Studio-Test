@@ -525,6 +525,7 @@ def main() -> None:
                 # has advanced by 50 ms while the media starts.
                 pc_page.evaluate("""() => {
                     masterPause();
+                    $("clickOn").checked = true;
                     analysis = {duration: 12, bpm: 120, beatTimes: [0, .5, 1, 1.5, 2, 2.5]};
                     document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = .05; });
                     window.__scheduledClickBeats = [];
