@@ -824,7 +824,8 @@ def main() -> None:
                     window.__pcHalfTimeOriginalFire = fireMasterClick;
                     fireMasterClick = (when, beat) => window.__pcHalfTimeClickTimes.push({
                         when, beat, contextNow: previewContext.currentTime,
-                        audioNow: masterTransportStartSong + (previewContext.currentTime-masterTransportStartContext)*masterTransportRate
+                        audioNow: masterTransportStartSong + (previewContext.currentTime-masterTransportStartContext)*masterTransportRate,
+                        rate: masterTransportRate
                     });
                 }""")
                 pc_page.locator("#masterPlay").click()
@@ -834,7 +835,7 @@ def main() -> None:
                 first_click_delay = half_time_events[0]["when"] - half_time_events[0]["contextNow"]
                 first_click_audio_time = half_time_events[0]["audioNow"]
                 grid_anchor = candidate_tempo["downbeatOffset"]
-                grid_period = 60 / 78.0
+                grid_period = (60 / 78.0) * half_time_events[0]["rate"]
                 grid_position = (first_click_audio_time - grid_anchor) / grid_period
                 nearest_grid_beat = round(grid_position)
                 if abs(grid_anchor + nearest_grid_beat * grid_period - first_click_audio_time) <= .06:
@@ -842,7 +843,7 @@ def main() -> None:
                 else:
                     expected_grid_beat = max(0, math.ceil(grid_position - 1e-7))
                 expected_grid_time = grid_anchor + expected_grid_beat * grid_period
-                expected_first_click_delay = max(.005, expected_grid_time - first_click_audio_time)
+                expected_first_click_delay = max(.005, (expected_grid_time - first_click_audio_time) / half_time_events[0]["rate"])
                 assert 0 <= first_click_delay <= .35, first_click_delay
                 assert abs(first_click_delay - expected_first_click_delay) < .03, (first_click_delay, expected_first_click_delay)
                 assert abs(first_click_audio_time + first_click_delay - expected_grid_time) < .03, (first_click_audio_time, first_click_delay, expected_grid_time)
@@ -888,8 +889,8 @@ def main() -> None:
                 soak_intervals = [b-a for a,b in zip(pc_soak["times"],pc_soak["times"][1:])]
                 assert all(abs(value-60/78.0)<.07 for value in soak_intervals), soak_intervals
                 for event in pc_soak["events"]:
-                    beat_time = candidate_tempo["firstBeatTime"] + event["beatIndex"]*60/78.0
-                    expected_delay = max(0, beat_time-event["audioNow"])
+                    beat_time = candidate_tempo["downbeatOffset"] + event["beatIndex"]*(60/78.0)*event["rate"]
+                    expected_delay = max(0, (beat_time-event["audioNow"])/event["rate"])
                     assert abs((event["when"]-event["contextNow"])-expected_delay)<.07, event
                 assert pc_soak["pendingNodes"] <= 2, pc_soak
                 pc_page.locator("#masterPause").click()
