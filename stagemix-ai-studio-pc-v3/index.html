@@ -227,7 +227,7 @@ async function masterPlay(){
  if(!ready)return;
  try{
   const list=await ensureMasterAudio();masterTestToken++;cancelMasterClicks();const token=masterTestToken;
-  const requestedStart=list[0].currentTime||0,start=requestedStart<=0.05?songStartSeconds:requestedStart,rate=masterRate();list.forEach((a,i)=>{const id=ids[i];a.pause();a.playbackRate=rate;a.preservesPitch=nativePCPitchTempo;a.webkitPreservesPitch=nativePCPitchTempo;a.mozPreservesPitch=nativePCPitchTempo;if(pitchNodes[id]){pitchNodes[id].playbackRate.setValueAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime);pitchNodes[id].pitchSemitones.setTargetAtTime(transposeSemitones,previewContext.currentTime,.025)}a.currentTime=start});
+  const requestedStart=list[0].currentTime||0,start=requestedStart<=0.05?songStartSeconds:requestedStart,rate=masterRate();masterSectionCountInUntil=-Infinity;list.forEach((a,i)=>{const id=ids[i];a.pause();a.playbackRate=rate;a.preservesPitch=nativePCPitchTempo;a.webkitPreservesPitch=nativePCPitchTempo;a.mozPreservesPitch=nativePCPitchTempo;if(pitchNodes[id]){pitchNodes[id].playbackRate.setValueAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime);pitchNodes[id].pitchSemitones.setTargetAtTime(transposeSemitones,previewContext.currentTime,.025)}a.currentTime=start});
   $("transportStatus").textContent="กำลังเตรียมเสียงทั้ง 4 Stem ให้พร้อมและเริ่มพร้อมกัน";
   if(!await waitForMasterAudioReady(list,start,token))return;
   if((requestedStart<=0.05||Math.abs(requestedStart-songStartSeconds)<=0.05)&&$("countOn").checked){
@@ -244,8 +244,8 @@ async function masterPlay(){
   if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);startMasterSectionMonitor();updateMasterUI();
  }catch(e){masterPlaying=false;masterCounting=false;cancelMasterClicks();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+e.message}
 }
-function masterPause(){masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
-function masterStop(){masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=songStartSeconds}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value=String(Math.round(songStartSeconds*1000));$("transportTime").textContent=fmtTime(songStartSeconds);$("transportStatus").textContent="หยุดแล้ว"}
+function masterPause(){masterSectionCountInUntil=-Infinity;masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>a.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("transportStatus").textContent="พักการเล่น"}
+function masterStop(){masterSectionCountInUntil=-Infinity;masterTestToken++;if(window.speechSynthesis)window.speechSynthesis.cancel();masterPlaying=false;masterCounting=false;masterSectionBusy=false;masterHandledSections.clear();cancelMasterClicks();stopMasterSectionMonitor();stopMasterClock();getMasterAudio().forEach(a=>{a.pause();try{a.currentTime=songStartSeconds}catch{}});$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("masterSeek").value=String(Math.round(songStartSeconds*1000));$("transportTime").textContent=fmtTime(songStartSeconds);$("transportStatus").textContent="หยุดแล้ว"}
 
 function stopMasterSectionMonitor(){if(masterSectionTimer){clearInterval(masterSectionTimer);masterSectionTimer=null}}
 function startMasterSectionMonitor(){
@@ -269,6 +269,7 @@ function runMasterSectionCountIn(sec,pre,target,bars,meter){
  if(firstCountBeat<now-.06){
   $("transportStatus").textContent="Count-in ก่อน "+(sec.label||"ท่อนถัดไป")+" · ข้ามจังหวะที่ผ่านไปแล้ว";
  }
+ cancelFutureMasterClicks();
  masterSectionCountInUntil=target;
  for(let i=0;i<bars*meter;i++){
   const beatTime=Number(beats[preBeat+i]);
