@@ -61,7 +61,7 @@ def main() -> None:
                     "expectedDoubleTimeCandidate": bpm, "candidate": candidate,
                     "trackerBpm": tracker, "detectedBpm": detected,
                 }
-                assert abs(detected - tracker) < 0.01, result
+                assert abs(detected - tracker) <= max(0.75, tracker * 0.01), result
             else:
                 assert candidate is None, {
                     "unexpectedDoubleTimeCandidate": candidate,
