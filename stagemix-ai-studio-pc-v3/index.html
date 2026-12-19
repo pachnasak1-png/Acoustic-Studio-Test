@@ -255,7 +255,7 @@ function startMasterSectionMonitor(){
   const beats=analysis.beatTimes,now=getMasterAudio()[0]?.currentTime||0,previous=masterLastClock,meter=Number(analysis.meter)||Number($("meter").value)||4;masterLastClock=now;
   for(const sec of sections){const bars=Number(sec.countInBars)||0,startBeat=Number(sec.startBeat);if(bars<1||!Number.isInteger(startBeat)||masterHandledSections.has(sec.id||sec))continue;
    const preBeat=startBeat-bars*meter;if(preBeat<0||startBeat>=beats.length)continue;const pre=Number(beats[preBeat]),target=Number(beats[startBeat]);if(!Number.isFinite(pre)||!Number.isFinite(target)||target<=pre)continue;
-   if((previous<=pre&&now>=pre||previous>=pre&&previous<target)&&now<target){masterHandledSections.add(sec.id||sec);runMasterSectionCountIn(sec,pre,target,bars,meter);break}
+   if((previous<=pre-.30&&now>=pre-.30||previous>=pre-.30&&previous<target)&&now<target){masterHandledSections.add(sec.id||sec);runMasterSectionCountIn(sec,pre,target,bars,meter);break}
   }
  },25);
 }
