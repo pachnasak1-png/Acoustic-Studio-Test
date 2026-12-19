@@ -878,7 +878,7 @@ def main() -> None:
                         beatTimes: Array.from({length: 120}, (_, i) => i * .5)};
                     sections = [
                         {id: "intro", label: "Intro", startBeat: 0, startTime: 0, countInBars: 0},
-                        {id: "verse", label: "Verse", startBeat: 20, startTime: 10, countInBars: 1}
+                        {id: "verse", label: "Verse", startBeat: 21, startTime: 10.5, countInBars: 1}
                     ];
                     $("baseBpm").value = "120";
                     $("playBpm").value = "120";
@@ -895,18 +895,21 @@ def main() -> None:
                     });
                     getMasterAudio().forEach(a => {
                         a.pause(); a.currentTime = 8; a.playbackRate = 1;
+                    });
+                    await Promise.all(getMasterAudio().map(a => a.play()));
+                    await new Promise(resolve => setTimeout(resolve, 120));
+                    getMasterAudio().forEach(a => {
                         a.addEventListener("pause", () => window.__sectionInterruptions.push({type:"pause",time:a.currentTime}));
                         a.addEventListener("seeking", () => window.__sectionInterruptions.push({type:"seeking",time:a.currentTime}));
                     });
-                    await Promise.all(getMasterAudio().map(a => a.play()));
                     masterPlaying = true;
                     masterCounting = false;
                     masterSectionBusy = false;
                     masterHandledSections.clear();
-                    runMasterSectionCountIn(sections[1], 8, 10, 1, 4);
+                    runMasterSectionCountIn(sections[1], 8.5, 10.5, 1, 4);
                 }""")
                 pc_page.wait_for_function(
-                    "() => getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused && a.currentTime >= 10.05)",
+                    "() => getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused && a.currentTime >= 10.55)",
                     timeout=12000,
                 )
                 section_resume = pc_page.evaluate("""() => ({
@@ -917,7 +920,7 @@ def main() -> None:
                     clicks: window.__sectionClickEvents
                 })""")
                 assert section_resume["playing"] and not any(section_resume["paused"]), section_resume
-                assert min(section_resume["times"]) >= 10 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
+                assert min(section_resume["times"]) >= 10.5 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
                 assert not section_resume["interruptions"], section_resume
                 assert len(section_resume["clicks"]) == 4, section_resume
                 assert [event["beat"] for event in section_resume["clicks"]] == [0, 1, 2, 3], section_resume
