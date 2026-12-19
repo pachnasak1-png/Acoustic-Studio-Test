@@ -265,15 +265,16 @@ function runMasterSectionCountIn(sec,pre,target,bars,meter){
  if(preBeat<0||startBeat>=beats.length)return;
  // Count over the existing playback: never pause or seek any stem.
  // Schedule only beats that have not already passed when the monitor notices the marker.
- const startAt=previewContext.currentTime+Math.max(.02,(Number(beats[preBeat])-now)/rate);
- if(Number(beats[preBeat])<now-.06){
-  $("transportStatus").textContent="Count-in ก่อน "+(sec.label||"ท่อนถัดไป")+" ข้ามจังหวะที่ผ่านไปแล้ว";
+ const firstCountBeat=Number(beats[preBeat]);
+ if(firstCountBeat<now-.06){
+  $("transportStatus").textContent="Count-in ก่อน "+(sec.label||"ท่อนถัดไป")+" · ข้ามจังหวะที่ผ่านไปแล้ว";
  }
  masterSectionCountInUntil=target;
  for(let i=0;i<bars*meter;i++){
   const beatTime=Number(beats[preBeat+i]);
   if(!Number.isFinite(beatTime)||beatTime<now-.06)continue;
-  fireMasterClick(startAt+(beatTime-Number(beats[preBeat]))/rate,i%meter,+$("countVol").value);
+  const when=previewContext.currentTime+Math.max(.02,(beatTime-now)/rate);
+  fireMasterClick(when,i%meter,+$("countVol").value);
  }
  $("transportStatus").textContent="กำลังเล่นต่อเนื่อง · Count-in ก่อน "+(sec.label||"ท่อนถัดไป");
 }
