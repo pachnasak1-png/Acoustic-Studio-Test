@@ -52,7 +52,7 @@ require_pc('nativePCPitchTempo=("preservesPitch" in pitchProbe)', "PC detects na
 require_pc("audio.preservesPitch=nativePCPitchTempo", "PC media element selects the matching pitch mode")
 require_pc("pitch.playbackRate.setValueAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime)", "PC avoids double pitch compensation")
 require_pc("pitchNodes[id].playbackRate.setTargetAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime,.025)", "PC tempo changes retain the selected pitch mode")
-require_pc("function cancelFutureMasterClicks()", "future Click events are cancelled before tempo rescheduling")
+require_pc("function cancelFutureMasterClicks(kind=null)", "future Click events are cancelled by event type before tempo rescheduling")
 require_pc("osc._stageMixWhen=when", "Click events retain their scheduled AudioContext time")
 ENGINE = ROOT / "stagemix-ai-studio-pc-v3" / "metronome-engine.js"
 engine_source = ENGINE.read_text(encoding="utf-8")
