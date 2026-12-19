@@ -300,14 +300,14 @@ def main() -> None:
                     ready = true;
                     songStartSeconds = 0;
                     masterPlaying = false;
-                    window.__pcOpeningPlayTimes = [];
+                    window.__pcOpeningSourceTimes = [];
                     window.__pcOpeningClickTimes = [];
                     window.__pcOpeningStart = previewContext.currentTime;
-                    const originalPlay = HTMLMediaElement.prototype.play;
+                    const originalSourceStart = AudioBufferSourceNode.prototype.start;
                     const originalOscillatorStart = OscillatorNode.prototype.start;
-                    HTMLMediaElement.prototype.play = function() {
-                        if (this.id.startsWith("preview_")) window.__pcOpeningPlayTimes.push(previewContext.currentTime);
-                        return originalPlay.call(this);
+                    AudioBufferSourceNode.prototype.start = function(when,offset) {
+                        window.__pcOpeningSourceTimes.push({when,offset});
+                        return originalSourceStart.call(this, when, offset);
                     };
                     OscillatorNode.prototype.start = function(when) {
                         window.__pcOpeningClickTimes.push({when,kind:this._stageMixKind});
@@ -317,7 +317,7 @@ def main() -> None:
                         await masterPlay();
                         await new Promise(resolve => setTimeout(resolve, 1100));
                     } finally {
-                        HTMLMediaElement.prototype.play = originalPlay;
+                        AudioBufferSourceNode.prototype.start = originalSourceStart;
                         OscillatorNode.prototype.start = originalOscillatorStart;
                     }
                     const countTimes = window.__pcOpeningClickTimes.filter(event => event.kind === "count-in").map(event => event.when);
@@ -327,8 +327,8 @@ def main() -> None:
                         clickTimes:countTimes,
                         intervals,
                         normalTimes,
-                        playTimes:window.__pcOpeningPlayTimes,
-                        handoff:window.__pcOpeningPlayTimes[0]-countTimes[countTimes.length-1],
+                        sourceTimes:window.__pcOpeningSourceTimes,
+                        handoff:window.__pcOpeningSourceTimes[0].when+soundTouchLatencySeconds-countTimes[countTimes.length-1],
                         firstBeatGap:normalTimes[0]-countTimes[countTimes.length-1],
                         playing:masterPlaying,
                         status:document.querySelector("#transportStatus").textContent
@@ -345,6 +345,8 @@ def main() -> None:
                     previewContext = null;
                     clickBus = null;
                     masterBus = null;
+                    masterBuffers = {};
+                    soundTouchLatencySeconds = null;
                     soundTouchRegistration = originalSoundTouchRegistration;
                     // Restore the real PC transport fixture defaults for the following
                     // 4-stem AudioWorklet test.
@@ -360,7 +362,7 @@ def main() -> None:
                 print("PC OPENING COUNT-IN WEBKIT (78 BPM, 2 bars):", opening_count_result)
                 assert len(opening_count_result["clickTimes"]) == 8, opening_count_result
                 assert all(abs(value - 60/78) < .04 for value in opening_count_result["intervals"]), opening_count_result
-                assert len(opening_count_result["playTimes"]) == 4, opening_count_result
+                assert len(opening_count_result["sourceTimes"]) == 4, opening_count_result
                 assert abs(opening_count_result["handoff"]) < .06, opening_count_result
                 assert len(opening_count_result["normalTimes"]) >= 1, opening_count_result
                 assert abs(opening_count_result["firstBeatGap"] - 60/78) < .05, opening_count_result
