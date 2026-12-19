@@ -56,7 +56,9 @@ export class StageMixMetronomeEngine {
 
   beatSongTime(index) {
     if (this.beatTimes.length) return this.beatTimes[index];
-    return this.anchorSongTime + index * this.period();
+    // Convert wall-clock beat spacing into media-time units. Otherwise
+    // playbackRate would scale the fallback metronome tempo a second time.
+    return this.anchorSongTime + index * this.period() * this.rate;
   }
 
   findBeatAtOrAfter(songTime) {
@@ -67,9 +69,10 @@ export class StageMixMetronomeEngine {
       if (lo < this.beatTimes.length && Math.abs(this.beatTimes[lo] - songTime) <= 0.06) return lo;
       return lo;
     }
-    const position = (songTime - this.anchorSongTime) / this.period();
+    const sourcePeriod = this.period() * this.rate;
+    const position = (songTime - this.anchorSongTime) / sourcePeriod;
     const nearest = Math.round(position);
-    return Math.max(0, Math.abs(this.anchorSongTime + nearest * this.period() - songTime) <= 0.06 ? nearest : Math.ceil(position - 1e-7));
+    return Math.max(0, Math.abs(this.anchorSongTime + nearest * sourcePeriod - songTime) <= 0.06 ? nearest : Math.ceil(position - 1e-7));
   }
 
   start() {
