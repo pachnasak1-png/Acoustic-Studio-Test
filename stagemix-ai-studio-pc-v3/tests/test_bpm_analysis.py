@@ -52,6 +52,7 @@ def main() -> None:
             source = root / f"pulse_{bpm}_{meter}.wav"
             make_click_mix(source, bpm, meter)
             result = analyze_song(str(source), meter)
+            assert result.get("rhythmSources") == ["full_mix"], result
             detected = float(result["bpm"])
             tracker = float(result["tempoTrackerBpm"])
             candidate = result.get("tempoDoubleCandidateBpm")
@@ -60,7 +61,7 @@ def main() -> None:
                     "expectedDoubleTimeCandidate": bpm, "candidate": candidate,
                     "trackerBpm": tracker, "detectedBpm": detected,
                 }
-                assert abs(detected - tracker) < 0.01, result
+                assert abs(detected - tracker) <= max(0.75, tracker * 0.01), result
             else:
                 assert candidate is None, {
                     "unexpectedDoubleTimeCandidate": candidate,
@@ -124,7 +125,7 @@ def main() -> None:
             "trackerBpm": tracker,
             "detectedBpm": detected,
         }
-        assert abs(detected - tracker) < 0.01, result
+        assert abs(detected - tracker) <= max(0.75, tracker * 0.01), result
         assert result.get("tempoHalfCandidateOffset") is not None and 0 <= float(result["tempoHalfCandidateOffset"]) < 60.0 / float(half_candidate), result
         candidate_period = 60.0 / float(half_candidate)
         suggested_start = float(result["suggestedSongStartSeconds"])

@@ -64,7 +64,7 @@ require_pc("engine.start()", "transport starts the central metronome clock")
 require_pc("engine.scheduleCountIn(", "opening Count-in uses the central engine")
 require_pc("metronomeEngine.setTempo(", "live BPM edits update the central engine")
 require_pc("metronomeEngine.setClickEnabled(", "Click toggle controls the central engine")
-require_pc("startMetronomeTransport(t)", "seeking re-anchors the shared clock")
+require_pc("startMetronomeTransport(t,false,target)", "seeking schedules stems and re-anchors the shared clock together")
 require_pc("gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0", "Beat 1 Offset anchors a uniform BPM grid")
 require_pc('sections:$("sectionCountOn").checked?sections:[]', "section Count-in is supplied to the shared clock")
 for fragment, description in [

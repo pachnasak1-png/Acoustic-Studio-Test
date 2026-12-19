@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-def analyze_song(path: str, meter: int = 4) -> dict:
+def analyze_song(path: str, meter: int = 4, drum_path: str | None = None, rhythm_paths: dict[str, str] | None = None) -> dict:
     """Estimate BPM, beat grid and likely section boundaries.
 
     Section boundaries and labels are suggestions. They must be reviewed in
@@ -16,11 +16,56 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     if y.size < sr * 8:
         raise ValueError("เพลงสั้นเกินไปสำหรับวิเคราะห์โครงสร้าง (ต้องยาวอย่างน้อย 8 วินาที)")
     duration = float(y.size / sr)
+    # Analyze the full mix on every song. Available stems are additional evidence,
+    # never a requirement: a song without drums must still be analyzable.
+    rhythm_inputs: list[tuple[str, object]] = [("full_mix", y)]
+    supplied_paths = dict(rhythm_paths or {})
+    if drum_path and "drums" not in supplied_paths:
+        supplied_paths["drums"] = drum_path
+    for source_name in ("drums", "bass", "other", "vocals"):
+        source_path = supplied_paths.get(source_name)
+        if not source_path:
+            continue
+        try:
+            stem_y, _ = librosa.load(source_path, sr=sr, mono=True)
+            if stem_y.size < sr * 8 or abs((stem_y.size / sr) - duration) > 0.25:
+                continue
+            rhythm_inputs.append((source_name, stem_y))
+        except (OSError, ValueError):
+            # A missing/unreadable optional stem must not block full-mix analysis.
+            continue
     # A 256-sample hop gives beat timestamps finer than the old 23 ms grid;
     # the coarser grid caused measurable BPM bias at faster tempos.
     hop = 256
 
-    onset = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
+    def normalized_onset(audio: object) -> np.ndarray:
+        envelope = librosa.onset.onset_strength(y=audio, sr=sr, hop_length=hop)
+        reference = float(np.percentile(envelope, 95)) if envelope.size else 0.0
+        if not np.isfinite(reference) or reference <= 1e-8:
+            return np.zeros_like(envelope, dtype=np.float32)
+        return np.clip(envelope / reference, 0.0, 2.0).astype(np.float32)
+
+    mix_onset = normalized_onset(y)
+    stem_envelopes = [
+        (name, normalized_onset(audio))
+        for name, audio in rhythm_inputs if name != "full_mix"
+    ]
+    active_stems = [
+        (name, env) for name, env in stem_envelopes
+        if env.size and float(np.max(env)) > 0.05
+    ]
+    if active_stems:
+        # The strongest transient evidence across the available stems is blended
+        # with the original mix, so a weak/sparse drum stem cannot dominate.
+        common_length = min([mix_onset.size] + [env.size for _, env in active_stems])
+        stem_onset = np.maximum.reduce([env[:common_length] for _, env in active_stems])
+        onset = (0.45 * mix_onset[:common_length] + 0.55 * stem_onset).astype(np.float32)
+        rhythm_sources = ["full_mix"] + [name for name, _ in active_stems]
+    else:
+        onset = mix_onset
+        rhythm_sources = ["full_mix"]
+    rhythm_source = "+".join(rhythm_sources)
+    # Use the fused full-mix/optional-stem onset envelope built above.
     tempo_arr, beat_frames = librosa.beat.beat_track(
         onset_envelope=onset, sr=sr, hop_length=hop,
         units="frames", trim=False
@@ -110,6 +155,16 @@ def analyze_song(path: str, meter: int = 4) -> dict:
                 scores.append(float(np.dot(left, right) / denominator))
         return max(scores, default=0.0)
 
+    # Correct an octave-high tracker lock when the slower pulse has materially
+    # stronger periodic evidence. This is deliberately conservative: ordinary
+    # 120 BPM grooves also correlate at 60 BPM, so require a clear score margin.
+    if 100 <= tracker_bpm <= 160:
+        fast_pulse_score = onset_period_score(tracker_bpm)
+        slow_pulse_score = onset_period_score(tracker_bpm / 2.0)
+        if slow_pulse_score > 0.25 and slow_pulse_score > fast_pulse_score * 1.15:
+            tracker_bpm = tracker_bpm / 2.0
+            bpm = tracker_bpm
+
     if 40 <= tracker_bpm <= 120 and tracker_bpm * 2 <= 240:
         base_pulse_score = onset_period_score(tracker_bpm)
         double_pulse_score = onset_period_score(tracker_bpm * 2)
@@ -141,6 +196,19 @@ def analyze_song(path: str, meter: int = 4) -> dict:
 
     if not 40 <= bpm <= 240:
         raise ValueError("AI ประเมิน BPM อยู่นอกช่วง 40–240 กรุณากำหนด BPM เอง")
+
+    # Fit pulse period and phase against the fused rhythmic evidence. The periodic
+    # phase lets the grid be extrapolated backward to the song beginning.
+    refined_bpm, refined_phase = refined_grid_tempo_and_phase(60.0 / tracker_bpm)
+    if 40 <= refined_bpm <= 240:
+        bpm = refined_bpm
+        period = 60.0 / bpm
+        first_index = int(np.ceil((0.0 - refined_phase) / period))
+        last_index = int(np.floor((duration - 1e-6 - refined_phase) / period))
+        beat_times = refined_phase + np.arange(first_index, last_index + 1, dtype=np.float64) * period
+        beat_times = beat_times[(beat_times >= 0) & (beat_times < duration)]
+    if len(beat_times) < 8:
+        raise ValueError("AI หา Beat Grid จากเสียงเพลงได้ไม่เพียงพอ กรุณาตรวจจังหวะหรือกำหนด BPM เอง")
 
     # Chroma novelty suggests possible arrangement changes, not semantic labels.
     chroma = librosa.feature.chroma_stft(y=y, sr=sr, hop_length=hop)
@@ -227,6 +295,9 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         "duration": round(duration, 3),
         "bpm": round(bpm, 2),
         "tempoTrackerBpm": round(tracker_bpm, 2),
+        "rhythmSource": rhythm_source,
+        "rhythmSources": rhythm_sources,
+        "drumPhaseFit": "drums" in rhythm_sources,
         "tempoDoubleCandidateBpm": round(double_time_candidate_bpm, 2) if double_time_candidate_bpm else None,
         "tempoHalfCandidateBpm": round(half_time_candidate_bpm, 2) if half_time_candidate_bpm else None,
         "tempoHalfCandidateOffset": round(half_time_candidate_offset, 4) if half_time_candidate_offset is not None else None,

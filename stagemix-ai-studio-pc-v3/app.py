@@ -16,7 +16,7 @@ JOB_PROCESSES: dict[str, subprocess.Popen] = {}
 LOCK = threading.Lock()
 JOB_RETENTION_SECONDS = 24 * 60 * 60
 MIN_FREE_DISK_BYTES = 1024 * 1024 * 1024
-APP_BUILD_ID = "StageMix-PC-V3-20261219-METRONOME-CORE-1"
+APP_BUILD_ID = "StageMix-PC-V3-20261220-MASTER-CLOCK-1"
 app = FastAPI(title="StageMix AI Studio PC")
 app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets") if (ROOT / "assets").exists() else None
 app.mount("/vendor", StaticFiles(directory=str(ROOT / "vendor")), name="vendor") if (ROOT / "vendor").exists() else None
@@ -550,7 +550,14 @@ def analyze_job(job_id: str, data: dict):
     source = Path(j["folder"]) / "source_normalized.wav"
     if not source.exists(): raise HTTPException(404, "ไม่พบไฟล์ต้นฉบับที่เตรียมไว้")
     try:
-        result = analyze_song(str(source), meter)
+        available_stems = j.get("stems", {})
+        rhythm_paths = {
+            name: str(Path(path))
+            for name, path in available_stems.items()
+            if name in {"drums", "bass", "other", "vocals"} and Path(path).is_file()
+        }
+        # Stem files improve rhythm evidence when present, but are optional.
+        result = analyze_song(str(source), meter, rhythm_paths=rhythm_paths)
         with LOCK: JOBS[job_id]["analysis"] = result
         return result
     except Exception as e:
