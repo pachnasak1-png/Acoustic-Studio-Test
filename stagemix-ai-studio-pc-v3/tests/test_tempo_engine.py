@@ -72,7 +72,7 @@ for fragment, description in [
     ("scheduleCountIn(", "opening and test Count-ins share the same scheduler"),
     ('"section-count-in"', "section Count-in clicks are emitted by the central scheduler"),
     ('"click"', "ordinary Click is emitted by the central scheduler"),
-    ("setTempo({ bpm, rate = this.rate })", "tempo changes re-anchor without creating a second clock"),
+    ("setTempo({ bpm, rate = this.rate, anchorSongTime })", "tempo changes re-anchor without creating a second clock"),
     ("this.handledSections", "section cues are scheduled once"),
     ("this.lookAhead", "the central scheduler uses a bounded look-ahead"),
 ]:
