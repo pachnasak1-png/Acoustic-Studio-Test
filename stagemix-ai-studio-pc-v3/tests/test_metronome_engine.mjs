@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { StageMixMetronomeEngine } from "../metronome-engine.js";
+import { readFile } from "node:fs/promises";
+const engineSource = await readFile(new URL("../metronome-engine.js", import.meta.url), "utf8");
+const { StageMixMetronomeEngine } = await import("data:text/javascript;base64," + Buffer.from(engineSource).toString("base64"));
 
 const clock = { currentTime: 0 };
 const scheduled = [];
