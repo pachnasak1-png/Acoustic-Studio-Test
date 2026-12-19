@@ -265,7 +265,7 @@ function commitTempoChange(){updateTempoBounds();applyPCPlaybackRate();$("studio
 function nudgeTempo(delta){const bounds=updateTempoBounds();$("playBpm").value=String(Math.max(bounds.min,Math.min(bounds.max,getMasterBpm()+delta)));commitTempoChange()}
 $("tempoDown").onclick=()=>nudgeTempo(-1);$("tempoUp").onclick=()=>nudgeTempo(1);
 $("playBpm").addEventListener("change",commitTempoChange);
-$("baseBpm").addEventListener("change",()=>{if(!analysis){updateTempoBounds();applyPCPlaybackRate();if(masterPlaying&&metronomeEngine)metronomeEngine.setTempo({bpm:getMasterBpm(),rate:masterRate()});$("studioTempo").textContent=getMasterBpm()+" BPM"}});
+$("baseBpm").addEventListener("change",()=>{if(!analysis){updateTempoBounds();applyPCPlaybackRate();if(masterPlaying&&metronomeEngine){cancelFutureMasterClicks();metronomeEngine.setTempo({bpm:getMasterBpm(),rate:masterRate(),anchorSongTime:getMasterAudio()[0]?.currentTime||0})}$("studioTempo").textContent=getMasterBpm()+" BPM"}});
 $("masterVolume").oninput=()=>{masterVolume=+$("masterVolume").value;$("masterVolumePct").textContent=Math.round(masterVolume*100)+"%";if(masterBus&&previewContext)masterBus.gain.setTargetAtTime(masterVolume,previewContext.currentTime,.015)};
 $("clickOn").addEventListener("change",()=>{if(metronomeEngine){if(!$("clickOn").checked)cancelFutureMasterClicks("click");metronomeEngine.setClickEnabled($("clickOn").checked)}$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
 $("sectionCountOn").addEventListener("change",()=>{if(masterPlaying)startMetronomeTransport(getMasterAudio()[0]?.currentTime||0)});
