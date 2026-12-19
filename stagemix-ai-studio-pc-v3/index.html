@@ -201,6 +201,7 @@ function ensureMetronomeEngine(){
  return metronomeEngine;
 }
 function startMetronomeTransport(anchorSongTime){
+ cancelFutureMasterClicks();
  const engine=ensureMetronomeEngine();
  engine.configure({bpm:getMasterBpm(),meter:Number($("meter").value)||4,rate:masterRate(),anchorSongTime:Number(anchorSongTime)||0,anchorContextTime:previewContext.currentTime+.025,beatTimes:analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:[],sections:$("sectionCountOn").checked?sections:[],clickEnabled:$("clickOn").checked,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
  engine.start();
@@ -252,13 +253,13 @@ async function previewCue(countIn){
 $("masterPlay").onclick=masterPlay;$("masterPause").onclick=masterPause;$("masterStop").onclick=masterStop;
 $("testClick").onclick=()=>previewCue(false);$("testCountIn").onclick=()=>previewCue(true);$("setLoopA").onclick=setLoopA;$("setLoopB").onclick=setLoopB;$("toggleLoop").onclick=toggleLoop;
 $("masterSeek").onchange=()=>{const t=Math.max(0,Math.min(masterDuration,Number($("masterSeek").value)/1000));getMasterAudio().forEach(a=>{try{a.currentTime=t}catch{}});updateMasterUI();if(masterPlaying)startMetronomeTransport(t)};
-function commitTempoChange(){updateTempoBounds();applyPCPlaybackRate();$("studioTempo").textContent=getMasterBpm()+" BPM";if(masterPlaying&&metronomeEngine)metronomeEngine.setTempo({bpm:getMasterBpm(),rate:masterRate()})}
+function commitTempoChange(){updateTempoBounds();applyPCPlaybackRate();$("studioTempo").textContent=getMasterBpm()+" BPM";if(masterPlaying&&metronomeEngine){cancelFutureMasterClicks();metronomeEngine.setTempo({bpm:getMasterBpm(),rate:masterRate()})}}
 function nudgeTempo(delta){const bounds=updateTempoBounds();$("playBpm").value=String(Math.max(bounds.min,Math.min(bounds.max,getMasterBpm()+delta)));commitTempoChange()}
 $("tempoDown").onclick=()=>nudgeTempo(-1);$("tempoUp").onclick=()=>nudgeTempo(1);
 $("playBpm").addEventListener("change",commitTempoChange);
 $("baseBpm").addEventListener("change",()=>{if(!analysis){updateTempoBounds();applyPCPlaybackRate();if(masterPlaying&&metronomeEngine)metronomeEngine.setTempo({bpm:getMasterBpm(),rate:masterRate()});$("studioTempo").textContent=getMasterBpm()+" BPM"}});
 $("masterVolume").oninput=()=>{masterVolume=+$("masterVolume").value;$("masterVolumePct").textContent=Math.round(masterVolume*100)+"%";if(masterBus&&previewContext)masterBus.gain.setTargetAtTime(masterVolume,previewContext.currentTime,.015)};
-$("clickOn").addEventListener("change",()=>{if(metronomeEngine)metronomeEngine.setClickEnabled($("clickOn").checked);$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
+$("clickOn").addEventListener("change",()=>{if(metronomeEngine){if(!$("clickOn").checked)cancelFutureMasterClicks();metronomeEngine.setClickEnabled($("clickOn").checked)}$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
 $("sectionCountOn").addEventListener("change",()=>{if(masterPlaying)startMetronomeTransport(getMasterAudio()[0]?.currentTime||0)});
 
 
