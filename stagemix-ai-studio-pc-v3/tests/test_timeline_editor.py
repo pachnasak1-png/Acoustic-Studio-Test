@@ -35,6 +35,10 @@ require("osc.disconnect();gain.disconnect()", "completed click nodes are disconn
 require("Math.abs(anchor+nearest*period-Number(time))<=.06", "PC Metronome preserves the nearest Beat 1 grid pulse when media startup advances by up to 60 ms")
 require("t>=nowSong-.06", "PC Click never fires a beat more than 60 ms after its grid position")
 require("function scheduleMasterClick(firstBeatIndex=null)", "PC Click scheduler accepts a pre-scheduled first beat")
+require("function getMetronomePeriod(){return 60/getMasterBpm()}", "Count-in and live Metronome share the exact playback BPM interval")
+require("const rate=masterRate(),grid=getMetronomeGrid(),period=grid.period", "live Click uses the same BPM grid transformed by the actual stem playback rate")
+require("const detectedNext=getMetronomeBeatIndexAt(currentSongTime)", "live Click phase is anchored to Beat 1 Offset rather than AI-detected transient timing")
+
 require("firstBeatIndex+1:null", "PC Click does not duplicate the first beat after synchronized playback start")
 require("fireMasterClick(previewContext.currentTime+.02", "PC schedules the first click alongside the four media play calls")
 require('controls preload="auto"', "PC preloads longer source stems before synchronized playback")
