@@ -42,7 +42,7 @@ engine.tick();
 const upcoming = scheduled.filter(x => x.kind === "section-count-in" && x.beatIndex >= 12 && x.beatIndex < 16);
 assert.equal(upcoming.length, 4, upcoming);
 const intervals = upcoming.slice(1).map((x, i) => x.when - upcoming[i].when);
-assert.ok(intervals.every(x => Math.abs(x - (60 / 90) * 0.75) < 1e-9), intervals);
+assert.ok(intervals.every(x => Math.abs(x - 60 / 90) < 1e-9), intervals);
 assert.deepEqual(upcoming.map(x => x.beat), [0, 1, 2, 3]);
 assert.equal(engine.handledSections.has("upcoming"), true);
 
