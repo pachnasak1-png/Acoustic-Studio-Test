@@ -283,14 +283,6 @@ def main() -> None:
                 assert all(abs(value - 60/78) < .02 for value in intervals), section_count_result
                 assert section_count_result["beats"] == [2,3,0,1,2,3,0,1] * 2, section_count_result
                 assert section_count_result["volumes"] == [.7] * 16, section_count_result
-                print("PC SECTION COUNT-IN WEBKIT (78 BPM, 10.4s + 21.2s):", section_count_result)
-                assert len(section_count_result["clickTimes"]) == 16, section_count_result
-                intervals = [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(7)] + [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(8,15)]
-                assert all(abs(value - 60/78) < .05 for value in intervals), section_count_result
-                assert not any(section_count_result["paused"]), section_count_result
-                assert max(section_count_result["positions"]) - min(section_count_result["positions"]) < .08, section_count_result
-                assert min(section_count_result["positions"]) >= 17.0, section_count_result
-                assert section_count_result["playing"] and not section_count_result["busy"], section_count_result
                 # Verify the opening two-bar Count-in uses the same 78 BPM metronome
                 # and hands off to the four stems on the next beat, without a timing gap.
                 opening_count_result = pc_page.evaluate("""async () => {
