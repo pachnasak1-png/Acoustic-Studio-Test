@@ -262,6 +262,7 @@ $("baseBpm").addEventListener("change",()=>{if(!analysis){updateTempoBounds();ap
 $("masterVolume").oninput=()=>{masterVolume=+$("masterVolume").value;$("masterVolumePct").textContent=Math.round(masterVolume*100)+"%";if(masterBus&&previewContext)masterBus.gain.setTargetAtTime(masterVolume,previewContext.currentTime,.015)};
 $("clickOn").addEventListener("change",()=>{if(metronomeEngine){if(!$("clickOn").checked)cancelFutureMasterClicks();metronomeEngine.setClickEnabled($("clickOn").checked)}$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
 $("sectionCountOn").addEventListener("change",()=>{if(masterPlaying)startMetronomeTransport(getMasterAudio()[0]?.currentTime||0)});
+$("meter").addEventListener("change",()=>{if(masterPlaying)startMetronomeTransport(getMasterAudio()[0]?.currentTime||0)});
 
 
 function ensureMasterBus(){if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();if(!masterBus){masterBus=previewContext.createGain();masterBus.gain.value=masterVolume;masterBus.connect(previewContext.destination)}return masterBus}
@@ -272,7 +273,7 @@ function toggleTrackSolo(id){soloTrack=soloTrack===id?null:id;applyMixerGains();
 updateTempoBounds();
 async function health(){try{const r=await fetch("/api/health"),d=await r.json();$("health").className="status "+(d.ok?"ok":"err");$("health").textContent=d.ok?("Python AI runtime พร้อม\nPyTorch: "+d.torch+"\nอุปกรณ์ประมวลผล: "+d.gpu+"\nCUDA: "+(d.cuda?"พร้อมใช้งาน":"ไม่พบ — ใช้ CPU")):"ยังไม่พร้อม: "+d.error}catch(e){$("health").className="status err";$("health").textContent="เชื่อมต่อ PC service ไม่ได้: "+e.message}}
 $("healthBtn").onclick=health;health();
-$("clickVol").oninput=()=>$("clickPct").textContent=Math.round(+$("clickVol").value*100)+"%";$("countVol").oninput=()=>$("countPct").textContent=Math.round(+$("countVol").value*100)+"%";
+$("clickVol").oninput=()=>{$("clickPct").textContent=Math.round(+$("clickVol").value*100)+"%";if(metronomeEngine)metronomeEngine.clickVolume=+$("clickVol").value};$("countVol").oninput=()=>{$("countPct").textContent=Math.round(+$("countVol").value*100)+"%";if(metronomeEngine)metronomeEngine.countVolume=+$("countVol").value};
 function setJob(t,err=false){$("job").className="status "+(err?"err":"");$("job").textContent=t}
 function resetForNewTrack(trackTitle){
  masterStop();songStartSeconds=0;timelineWaveforms={};$("songStartInput").value="0";$("songStartStatus").textContent="ยังไม่ได้วิเคราะห์ตำแหน่งเสียง";$("useSuggestedStart").disabled=true;masterDuration=0;loopA=null;loopB=null;loopEnabled=false;$("toggleLoop").textContent="Loop OFF";$("toggleLoop").classList.remove("active");
