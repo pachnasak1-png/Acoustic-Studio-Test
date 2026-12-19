@@ -40,7 +40,7 @@ def main():
     system_root = os.environ["SystemRoot"]
     server = ThreadingHTTPServer(("127.0.0.1", 8765), HealthHandler)
     server.health_ok = True
-    server.build = "StageMix-PC-V3-20261219-CLICK-GRID-4"
+    server.build = "StageMix-PC-V3-20261219-SECTION-COUNTIN-5"
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
