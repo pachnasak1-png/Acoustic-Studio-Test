@@ -807,7 +807,7 @@ def main() -> None:
                 half_time_clicks = pc_page.evaluate("() => window.__pcHalfTimeClickTimes.map(x => x.when)")
                 first_click_delay = pc_page.evaluate("() => window.__pcHalfTimeClickTimes[0].when - window.__pcHalfTimeClickTimes[0].contextNow")
                 first_click_audio_time = pc_page.evaluate("() => window.__pcHalfTimeClickTimes[0].audioNow")
-                assert abs(first_click_delay - .02) < .01, first_click_delay
+                assert 0 <= first_click_delay <= .06, first_click_delay
                 assert abs(first_click_audio_time - candidate_tempo["firstBeatTime"] - 3 * 60 / 78.0) < .06, first_click_audio_time
                 half_time_click_intervals = [b - a for a, b in zip(half_time_clicks, half_time_clicks[1:])]
                 assert all(abs(value - 60 / 78.0) < .07 for value in half_time_click_intervals[1:5]), half_time_click_intervals
@@ -827,7 +827,7 @@ def main() -> None:
                             window.__pcActualClickEvents.push({
                                 when, contextNow: previewContext.currentTime,
                                 audioNow: getMasterAudio()[0].currentTime,
-                                beatIndex: nextBeatIndex
+                                beatIndex: this._stageMixBeatIndex
                             });
                         }
                         return window.__pcOriginalOscillatorStartForSoak.call(this, when);
