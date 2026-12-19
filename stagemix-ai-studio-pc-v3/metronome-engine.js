@@ -62,10 +62,14 @@ export class StageMixMetronomeEngine {
   findBeatAtOrAfter(songTime) {
     if (this.beatTimes.length) {
       let lo = 0, hi = this.beatTimes.length;
-      while (lo < hi) { const mid = (lo + hi) >>> 1; if (this.beatTimes[mid] < songTime - 0.025) lo = mid + 1; else hi = mid; }
+      while (lo < hi) { const mid = (lo + hi) >>> 1; if (this.beatTimes[mid] < songTime) lo = mid + 1; else hi = mid; }
+      if (lo > 0 && Math.abs(this.beatTimes[lo - 1] - songTime) <= 0.06) return lo - 1;
+      if (lo < this.beatTimes.length && Math.abs(this.beatTimes[lo] - songTime) <= 0.06) return lo;
       return lo;
     }
-    return Math.max(0, Math.ceil((songTime - this.anchorSongTime) / this.period() - 1e-7));
+    const position = (songTime - this.anchorSongTime) / this.period();
+    const nearest = Math.round(position);
+    return Math.max(0, Math.abs(this.anchorSongTime + nearest * this.period() - songTime) <= 0.06 ? nearest : Math.ceil(position - 1e-7));
   }
 
   start() {
