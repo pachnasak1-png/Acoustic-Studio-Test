@@ -726,7 +726,7 @@ def main() -> None:
                     $("sectionCountOn").checked = true;
                     window.__sectionClickEvents = [];
                     window.__sectionOriginalFire = fireMasterClick;
-                    fireMasterClick = (when, beat, volume) => window.__sectionClickEvents.push({when, beat, contextNow: previewContext.currentTime});
+                    fireMasterClick = (when, beat, volume) => window.__sectionClickEvents.push({when, beat, contextNow: previewContext.currentTime, audioNow: getMasterAudio()[0]?.currentTime || 0, playing: masterPlaying, counting: masterCounting});
                     getMasterAudio().forEach(a => { a.pause(); a.currentTime = 8; a.playbackRate = 1; });
                     masterPlaying = true;
                     $("masterPlay").disabled = true;
