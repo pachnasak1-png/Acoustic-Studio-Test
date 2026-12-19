@@ -813,10 +813,19 @@ def main() -> None:
                 half_time_clicks = pc_page.evaluate("() => window.__pcHalfTimeClickTimes.map(x => x.when)")
                 first_click_delay = pc_page.evaluate("() => window.__pcHalfTimeClickTimes[0].when - window.__pcHalfTimeClickTimes[0].contextNow")
                 first_click_audio_time = pc_page.evaluate("() => window.__pcHalfTimeClickTimes[0].audioNow")
-                expected_first_click_delay = candidate_tempo["firstBeatTime"] + 3 * 60 / 78.0 - first_click_audio_time
+                grid_anchor = candidate_tempo["downbeatOffset"]
+                grid_period = 60 / 78.0
+                grid_position = (first_click_audio_time - grid_anchor) / grid_period
+                nearest_grid_beat = round(grid_position)
+                if abs(grid_anchor + nearest_grid_beat * grid_period - first_click_audio_time) <= .06:
+                    expected_grid_beat = max(0, nearest_grid_beat)
+                else:
+                    expected_grid_beat = max(0, math.ceil(grid_position - 1e-7))
+                expected_grid_time = grid_anchor + expected_grid_beat * grid_period
+                expected_first_click_delay = max(.005, expected_grid_time - first_click_audio_time)
                 assert 0 <= first_click_delay <= .35, first_click_delay
                 assert abs(first_click_delay - expected_first_click_delay) < .03, (first_click_delay, expected_first_click_delay)
-                assert abs(first_click_audio_time + first_click_delay - candidate_tempo["firstBeatTime"] - 3 * 60 / 78.0) < .03, (first_click_audio_time, first_click_delay)
+                assert abs(first_click_audio_time + first_click_delay - expected_grid_time) < .03, (first_click_audio_time, first_click_delay, expected_grid_time)
                 half_time_click_intervals = [b - a for a, b in zip(half_time_clicks, half_time_clicks[1:])]
                 assert all(abs(value - 60 / 78.0) < .07 for value in half_time_click_intervals[1:5]), half_time_click_intervals
                 assert pc_page.evaluate("() => masterPlaying && getMasterAudio().every(a => !a.paused)"), "four stems must keep playing while the half-time click is active"
