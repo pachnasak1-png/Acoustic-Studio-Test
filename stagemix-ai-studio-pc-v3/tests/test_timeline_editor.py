@@ -50,13 +50,13 @@ require("if(masterSectionBusy||!masterPlaying||!previewContext)return", "section
 require("masterSectionCountInUntil=target", "regular click scheduler suppresses duplicate beats during section Count-in")
 require("const when=previewContext.currentTime+Math.max(.02,(beatTime-now)/rate)", "section Count-in clicks are aligned to the current audio clock")
 require('fireMasterClick(when,i%meter,+$("countVol").value)', "section Count-in uses the Count-in click level")
-const sectionCountInStart=source.indexOf("function runMasterSectionCountIn");
-const sectionCountInEnd=source.indexOf("function setLoopA",sectionCountInStart);
-const sectionCountInSource=source.slice(sectionCountInStart,sectionCountInEnd);
-assert(sectionCountInStart>=0&&sectionCountInEnd>sectionCountInStart, "section Count-in implementation is present");
-assert(!sectionCountInSource.includes(".pause("), "section Count-in must not pause any stem");
-assert(!sectionCountInSource.includes("currentTime="), "section Count-in must not seek or jump any stem");
-assert(!sectionCountInSource.includes("list.map(a=>a.play())"), "section Count-in must not restart stems after the cue");
+section_count_in_start = source.index("function runMasterSectionCountIn")
+section_count_in_end = source.index("function setLoopA", section_count_in_start)
+section_count_in_source = source[section_count_in_start:section_count_in_end]
+assert section_count_in_start >= 0 and section_count_in_end > section_count_in_start, "section Count-in implementation is present"
+assert ".pause(" not in section_count_in_source, "section Count-in must not pause any stem"
+assert "currentTime=" not in section_count_in_source, "section Count-in must not seek or jump any stem"
+assert "list.map(a=>a.play())" not in section_count_in_source, "section Count-in must not restart stems after the cue"
 require("for(const sec of sections)", "the live transport monitor checks every section marker")
 require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
 require('$("sectionCountOn").checked=false', "legacy Song Packs cannot unexpectedly trigger section Count-in; opt-in is required after import")
