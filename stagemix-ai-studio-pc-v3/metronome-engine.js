@@ -89,15 +89,17 @@ export class StageMixMetronomeEngine {
     this.running = false;
   }
 
-  setTempo({ bpm, rate = this.rate }) {
-    const currentSongTime = this.songTimeAt(this.context.currentTime);
+  setTempo({ bpm, rate = this.rate, anchorSongTime }) {
+    const predictedSongTime = this.songTimeAt(this.context.currentTime);
+    const currentSongTime = Number.isFinite(Number(anchorSongTime)) ? Number(anchorSongTime) : predictedSongTime;
     const next = Number(bpm), nextRate = Number(rate);
     if (!Number.isFinite(next) || next < 40 || next > 240 || !Number.isFinite(nextRate) || nextRate <= 0) throw new RangeError("Invalid tempo or playback rate");
     this.bpm = next;
     this.rate = nextRate;
     this.anchorSongTime = currentSongTime;
     this.anchorContextTime = this.context.currentTime;
-    this.nextBeat = this.findBeatAtOrAfter(currentSongTime + 0.025);
+    // Re-anchor on the actual media position and continue at the next grid beat.
+    this.nextBeat = this.findBeatAtOrAfter(currentSongTime + 0.061);
     this.handledSections.clear();
     if (this.running) this.tick();
   }
