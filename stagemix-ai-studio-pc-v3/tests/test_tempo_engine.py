@@ -60,7 +60,9 @@ require_pc("a.preservesPitch=nativePCPitchTempo", "PC transport keeps native pit
 # PC section Count-in must seek each stem only to the destination once. The
 # stems stay parked there while Web Audio schedules the count-in, so there is
 # no second seek/readiness wait after the final count click.
-section_count = pc_source.split("async function runMasterSectionCountIn", 1)[1].split("\\n}\\n\\nfunction setLoopA", 1)[0]
+section_start = pc_source.index("async function runMasterSectionCountIn")
+section_end = pc_source.index("function setLoopA", section_start)
+section_count = pc_source[section_start:section_end]
 assert "a.currentTime=target" in section_count, "section Count-in prepares the destination before counting"
 assert "const countEndAt=startAt+(target-pre)/rate" in section_count, "section Count-in ends on the destination beat using the shared tempo"
 assert "list.forEach(a=>{a.currentTime=pre})" not in section_count, "section Count-in does not seek away from the destination"
