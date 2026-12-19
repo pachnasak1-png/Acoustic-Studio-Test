@@ -204,7 +204,7 @@ function ensureMetronomeEngine(){
 function startMetronomeTransport(anchorSongTime){
  cancelFutureMasterClicks();
  const engine=ensureMetronomeEngine();
- engine.configure({bpm:getMasterBpm(),meter:Number($("meter").value)||4,rate:masterRate(),anchorSongTime:Number(anchorSongTime)||0,anchorContextTime:previewContext.currentTime+.025,beatTimes:analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:[],sections:$("sectionCountOn").checked?sections:[],clickEnabled:$("clickOn").checked,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
+ engine.configure({bpm:getMasterBpm(),meter:Number($("meter").value)||4,rate:masterRate(),anchorSongTime:Number(anchorSongTime)||0,gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0,anchorContextTime:previewContext.currentTime+.025,sections:$("sectionCountOn").checked?sections:[],clickEnabled:$("clickOn").checked,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
  engine.start();
 }
 function updateMasterUI(){
@@ -225,7 +225,7 @@ async function masterPlay(){
    await speakStartCue(token);if(token!==masterTestToken)return;
    $("transportStatus").textContent="Count-in "+$("bars").value+" ห้อง";
    const meter=Number($("meter").value)||4,bars=Number($("bars").value)||2,engine=ensureMetronomeEngine();
-   engine.configure({bpm:getMasterBpm(),meter,rate,anchorSongTime:start,anchorContextTime:previewContext.currentTime,beatTimes:[],sections:[],clickEnabled:false,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
+   engine.configure({bpm:getMasterBpm(),meter,rate,anchorSongTime:start,gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0,anchorContextTime:previewContext.currentTime,sections:[],clickEnabled:false,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
    const cue=engine.scheduleCountIn({bars,meter,startContextTime:previewContext.currentTime+.08,volume:+$("countVol").value});
    await new Promise(resolve=>setTimeout(resolve,Math.max(0,(cue.endContextTime-previewContext.currentTime)*1000)));
    if(token!==masterTestToken)return;masterCounting=false;
@@ -246,7 +246,7 @@ function toggleLoop(){if(loopA===null||loopB===null||loopB<=loopA){$("transportS
 async function previewCue(countIn){
  if(!ready)return;
  try{await ensureMasterAudio();masterPause();const token=masterTestToken;const bars=countIn?(Number($("bars").value)||2):1,meter=Number($("meter").value)||4,engine=ensureMetronomeEngine(),vol=+(countIn?$("countVol").value:$("clickVol").value);$("transportStatus").textContent=countIn?"กำลังทดสอบ Count-in":"กำลังทดสอบ Click";
- engine.configure({bpm:getMasterBpm(),meter,rate:masterRate(),anchorSongTime:0,anchorContextTime:previewContext.currentTime,beatTimes:[],sections:[],clickEnabled:false,clickVolume:vol,countVolume:vol});
+ engine.configure({bpm:getMasterBpm(),meter,rate:masterRate(),anchorSongTime:0,gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0,anchorContextTime:previewContext.currentTime,sections:[],clickEnabled:false,clickVolume:vol,countVolume:vol});
  const cue=engine.scheduleCountIn({bars,meter,startContextTime:previewContext.currentTime+.08,volume:vol});
  await new Promise(resolve=>setTimeout(resolve,Math.max(0,(cue.endContextTime-previewContext.currentTime)*1000)));if(token===masterTestToken)$("transportStatus").textContent="ทดสอบเสร็จแล้ว";
  }catch(e){$("transportStatus").textContent="ทดสอบเสียงไม่สำเร็จ: "+e.message}
