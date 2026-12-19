@@ -131,7 +131,7 @@ export class StageMixMetronomeEngine {
         this.handledSections.add(section._key);
         for (let i = firstBeat; i < startBeat; i++) {
           const when = this.contextTimeAt(this.beatSongTime(i));
-          if (when >= now - 0.025) this.scheduleClick(when, i % this.meter, this.countVolume, "section-count-in", i);
+          if (when >= now - 0.06) this.scheduleClick(Math.max(now + 0.005, when), i % this.meter, this.countVolume, "section-count-in", i);
         }
       }
     }
@@ -142,12 +142,12 @@ export class StageMixMetronomeEngine {
       const when = this.contextTimeAt(songBeat);
       if (when > horizon) break;
       const index = this.nextBeat++;
-      if (when < now - 0.025 || !this.clickEnabled) continue;
+      if (when < now - 0.06 || !this.clickEnabled) continue;
       const mutedBySection = this.sections.some(section => {
         const bars = Number(section.countInBars) || 0, start = Number(section.startBeat);
         return bars > 0 && Number.isInteger(start) && index >= start - bars * this.meter && index < start;
       });
-      if (!mutedBySection) this.scheduleClick(when, index % this.meter, this.clickVolume, "click", index);
+      if (!mutedBySection) this.scheduleClick(Math.max(now + 0.005, when), index % this.meter, this.clickVolume, "click", index);
     }
   }
 }
