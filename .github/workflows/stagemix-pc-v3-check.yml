@@ -63,6 +63,7 @@ jobs:
           Path('/tmp/live.js').write_text(live_scripts[0], encoding='utf-8')
           PY
           node --check /tmp/studio.js
+          node --check stagemix-ai-studio-pc-v3/metronome-engine.js
           node --check /tmp/live.js
           node --check stagemix-ai-live-stream-v1/sw.js
 
