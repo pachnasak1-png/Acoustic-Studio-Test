@@ -42,7 +42,7 @@ require("metronomeEngine.setTempo(", "live tempo edits re-anchor the shared cloc
 assert 'this.scheduleClick(when, i % this.meter, this.countVolume, "section-count-in", i)' in metronome_source, "Section Count-in is scheduled by the central engine"
 assert 'this.scheduleClick(when, index % this.meter, this.clickVolume, "click", index)' in metronome_source, "ordinary Click is scheduled by the same engine"
 assert "songTimeAt(contextTime)" in metronome_source and "contextTimeAt(songTime)" in metronome_source, "AudioContext is the common timing authority"
-assert "Math.abs(this.beatTimes[lo - 1] - songTime) <= 0.06" in metronome_source, "nearest Beat 1 pulse is retained through media startup"
+assert "Math.abs(this.gridAnchorSongTime + nearest * sourcePeriod - songTime) <= 0.06" in metronome_source, "nearest Beat 1 pulse is retained through media startup"
 assert "this.handledSections" in metronome_source, "section Count-in cues are scheduled only once"
 assert ".pause(" not in metronome_source and "currentTime =" not in metronome_source, "Metronome Engine never pauses or seeks Stem audio"
 assert "scheduleMasterClick" not in source and "runMasterSectionCountIn" not in source, "legacy parallel click and section schedulers are removed"
