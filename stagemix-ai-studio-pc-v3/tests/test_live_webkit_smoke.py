@@ -307,7 +307,7 @@ def main() -> None:
                     const originalSourceStart = AudioBufferSourceNode.prototype.start;
                     const originalOscillatorStart = OscillatorNode.prototype.start;
                     AudioBufferSourceNode.prototype.start = function(when,offset) {
-                        window.__pcOpeningSourceTimes.push({when,offset});
+                        if (this.context === previewContext) window.__pcOpeningSourceTimes.push({when,offset});
                         return originalSourceStart.call(this, when, offset);
                     };
                     OscillatorNode.prototype.start = function(when) {
