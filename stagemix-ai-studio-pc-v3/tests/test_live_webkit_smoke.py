@@ -759,6 +759,41 @@ def main() -> None:
                         assert abs((event["when"] - event["contextNow"]) - expected_delay) < .07, event
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
+                
+                # Regression: crossing a section marker during ordinary playback
+                # must not pause or seek the stems when both Click and Section Count-in
+                # are disabled. This mirrors the user's reported ~10s interruption.
+                pc_page.evaluate("""() => {
+                    masterPause();
+                    $("clickOn").checked = false;
+                    $("countOn").checked = false;
+                    $("sectionCountOn").checked = false;
+                    window.__plainPlaybackInterruptions = [];
+                    getMasterAudio().forEach(a => {
+                        a.pause();
+                        a.currentTime = 9.4;
+                        a.playbackRate = 1;
+                        a.addEventListener("pause", () => {
+                            if (masterPlaying) window.__plainPlaybackInterruptions.push({type:"pause", time:a.currentTime});
+                        });
+                        a.addEventListener("seeking", () => {
+                            if (masterPlaying) window.__plainPlaybackInterruptions.push({type:"seeking", time:a.currentTime});
+                        });
+                    });
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_timeout(2500)
+                plain_playback = pc_page.evaluate("""() => ({
+                    playing: masterPlaying,
+                    paused: getMasterAudio().map(a => a.paused),
+                    times: getMasterAudio().map(a => a.currentTime),
+                    interruptions: window.__plainPlaybackInterruptions
+                })""")
+                assert plain_playback["playing"] and not any(plain_playback["paused"]), plain_playback
+                assert min(plain_playback["times"]) >= 11.7, plain_playback
+                assert not plain_playback["interruptions"], plain_playback
+                pc_page.locator("#masterPause").click()
+
 
                 # Correcting the detected source BPM must not invert the playback-rate
                 # relationship. If playback was following the old base, it follows the
