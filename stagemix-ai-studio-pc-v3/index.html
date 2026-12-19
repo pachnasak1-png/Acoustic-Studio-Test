@@ -263,23 +263,24 @@ async function runMasterSectionCountIn(sec,pre,target,bars,meter){
  if(masterSectionBusy||!masterPlaying)return;masterSectionBusy=true;masterPlaying=false;cancelMasterClicks();
  if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}
  const token=masterTestToken,rate=masterRate(),beats=analysis.beatTimes,startBeat=Number(sec.startBeat),preBeat=startBeat-bars*meter,total=bars*meter,list=getMasterAudio();
- list.forEach(a=>{a.pause();a.currentTime=target});masterCounting=true;$("transportStatus").textContent="เตรียมเสียงเข้าท่อนและตำแหน่ง Count-in";
+ list.forEach(a=>{a.pause();a.currentTime=target;a.playbackRate=rate});masterCounting=true;$("transportStatus").textContent="เตรียมเสียงเข้าท่อนและตำแหน่ง Count-in";
  try{
-  if(!await waitForMasterAudioReady(list,target,token))return;
-  list.forEach(a=>{a.currentTime=pre});
-  if(!await waitForMasterAudioReady(list,pre,token))return;
+  // Keep every stem parked at the destination while the count-in runs.
+  // Seeking to the pre-count position and back caused a second media seek
+  // after the final click, which introduced a variable silent gap.
+  if(!await waitForMasterAudioReady(list,target,token)){if(token!==masterTestToken)return;throw Error("เตรียมตำแหน่งเข้าท่อนไม่สำเร็จ")}
   $("transportStatus").textContent="Count-in ก่อน "+(sec.label||"ท่อนถัดไป")+" · "+bars+" ห้อง";
   const startAt=previewContext.currentTime+.1;
   for(let i=0;i<total;i++){if(token!==masterTestToken)return;const beatTime=Number(beats[preBeat+i]);fireMasterClick(startAt+(beatTime-pre)/rate,i%meter,+$("countVol").value)}
-  await new Promise(resolve=>setTimeout(resolve,Math.max(0,(target-pre)/rate*1000)+100));
+  const countEndAt=startAt+(target-pre)/rate;
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,(countEndAt-previewContext.currentTime)*1000)));
   if(token!==masterTestToken)return;
-  list.forEach(a=>{a.currentTime=target;a.playbackRate=rate});
-  $("transportStatus").textContent="กำลังเตรียมเสียงเข้าท่อน "+(sec.label||"ถัดไป");
-  if(!await waitForMasterAudioReady(list,target,token))return;
-  const playPromises=list.map(a=>a.play());masterCounting=false;masterSectionBusy=false;masterPlaying=true;masterLastClock=target;
+  // The stems are already seeked and ready at target; start them on the
+  // first beat after the count-in without another seek/readiness round-trip.
+  const playPromises=list.map(a=>a.play());masterCounting=false;masterPlaying=true;masterLastClock=target;
   scheduleMasterClick(startBeat+1);if($("clickOn").checked)fireMasterClick(previewContext.currentTime+.02,startBeat%meter,+$("clickVol").value);
   await Promise.all(playPromises);if(token!==masterTestToken){list.forEach(a=>a.pause());return}
-  $("transportStatus").textContent="กำลังเล่น · เข้าท่อน "+(sec.label||"ถัดไป");startMasterSectionMonitor();
+  masterSectionBusy=false;$("transportStatus").textContent="กำลังเล่น · เข้าท่อน "+(sec.label||"ถัดไป");startMasterSectionMonitor();
  }catch(e){if(token===masterTestToken){masterCounting=false;masterSectionBusy=false;masterPlaying=false;cancelMasterClicks();stopMasterClock();list.forEach(a=>a.pause());$("transportStatus").textContent="Count-in ท่อนถัดไปไม่สำเร็จ: "+e.message}}
 }
 
