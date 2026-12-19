@@ -290,6 +290,61 @@ def main() -> None:
                 assert max(section_count_result["positions"]) - min(section_count_result["positions"]) < .08, section_count_result
                 assert min(section_count_result["positions"]) >= 21.0, section_count_result
                 assert section_count_result["playing"] and not section_count_result["busy"], section_count_result
+                # Verify the opening two-bar Count-in uses the same 78 BPM metronome
+                # and hands off to the four stems on the next beat, without a timing gap.
+                opening_count_result = pc_page.evaluate("""async () => {
+                    const names = ["vocals", "drums", "bass", "other"];
+                    window.StageMixSoundTouchNode = {register:() => Promise.resolve()};
+                    soundTouchRegistration = null;
+                    names.forEach(name => { previewNodes[name] = previewContext.createGain(); });
+                    $("playBpm").value = "78";
+                    $("baseBpm").value = "156";
+                    $("meter").value = "4";
+                    $("bars").value = "2";
+                    $("countOn").checked = true;
+                    $("startVoiceOn").checked = false;
+                    $("clickOn").checked = false;
+                    ready = true;
+                    songStartSeconds = 0;
+                    masterPlaying = false;
+                    window.__pcOpeningPlayTimes = [];
+                    window.__pcOpeningClickTimes = [];
+                    window.__pcOpeningStart = previewContext.currentTime;
+                    const originalPlay = HTMLMediaElement.prototype.play;
+                    const originalOscillatorStart = OscillatorNode.prototype.start;
+                    HTMLMediaElement.prototype.play = function() {
+                        if (this.id.startsWith("preview_")) window.__pcOpeningPlayTimes.push(previewContext.currentTime);
+                        return originalPlay.call(this);
+                    };
+                    OscillatorNode.prototype.start = function(when) {
+                        window.__pcOpeningClickTimes.push(when);
+                        return originalOscillatorStart.call(this, when);
+                    };
+                    try {
+                        await masterPlay();
+                    } finally {
+                        HTMLMediaElement.prototype.play = originalPlay;
+                        OscillatorNode.prototype.start = originalOscillatorStart;
+                    }
+                    const clickTimes = window.__pcOpeningClickTimes;
+                    const intervals = clickTimes.slice(1).map((time,i) => time-clickTimes[i]);
+                    const result = {
+                        clickTimes,
+                        intervals,
+                        playTimes:window.__pcOpeningPlayTimes,
+                        handoff:window.__pcOpeningPlayTimes[0]-clickTimes[clickTimes.length-1],
+                        playing:masterPlaying,
+                        status:document.querySelector("#transportStatus").textContent
+                    };
+                    masterStop();
+                    return result;
+                }""")
+                print("PC OPENING COUNT-IN WEBKIT (78 BPM, 2 bars):", opening_count_result)
+                assert len(opening_count_result["clickTimes"]) == 8, opening_count_result
+                assert all(abs(value - 60/78) < .04 for value in opening_count_result["intervals"]), opening_count_result
+                assert len(opening_count_result["playTimes"]) == 4, opening_count_result
+                assert 0.62 <= opening_count_result["handoff"] <= 0.92, opening_count_result
+                assert opening_count_result["playing"], opening_count_result
                 for audio_name in ("vocals", "drums", "bass", "other"):
                     pc_page.locator("#preview_" + audio_name).evaluate("(audio) => audio.pause()")
 
