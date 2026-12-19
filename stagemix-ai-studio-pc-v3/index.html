@@ -109,7 +109,7 @@ section,section:nth-of-type(n){grid-column:1/-1}
 // PC timeline regression coverage: test_timeline_editor.py
 const $=id=>document.getElementById(id);let jobId=null,jobTimer=null,ready=false,analysis=null,sections=[];const ids=["vocals","drums","bass","other"],names={vocals:"Vocals",drums:"Drums",bass:"Bass",other:"Other"},gains={vocals:1,drums:1,bass:1,other:1};
 const KEY_NAMES=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];let transposeSemitones=0,soundTouchRegistration=null;
-let timelineZoom=34;let songStartSeconds=0,timelineWaveforms={},previewContext=null,masterBus=null,masterVolume=1,soloTrack=null,nativePCPitchTempo=false;const previewNodes={},previewSources={},pitchNodes={},trackConnectPromises={},trackMuted={vocals:false,drums:false,bass:false,other:false};
+let timelineZoom=34;let songStartSeconds=0,timelineWaveforms={},previewContext=null,masterBus=null,masterVolume=1,soloTrack=null,nativePCPitchTempo=false;const previewNodes={},previewSources={},pitchNodes={},trackConnectPromises={},trackMuted={vocals:false,drums:false,bass:false,other:false};let masterBuffers={},masterPlaybackSources=[],masterPitchNodes=[],masterTrackGains={},masterTransportStartContext=0,masterTransportStartSong=0,masterTransportRate=1,masterPausedSongTime=null;
 async function ensurePCSoundTouch(){
  if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
  const pitchProbe=document.createElement("audio");nativePCPitchTempo=("preservesPitch" in pitchProbe)||("webkitPreservesPitch" in pitchProbe)||("mozPreservesPitch" in pitchProbe);
