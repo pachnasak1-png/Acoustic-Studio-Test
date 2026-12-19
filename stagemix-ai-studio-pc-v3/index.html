@@ -253,7 +253,7 @@ async function previewCue(countIn){
 $("masterPlay").onclick=masterPlay;$("masterPause").onclick=masterPause;$("masterStop").onclick=masterStop;
 $("testClick").onclick=()=>previewCue(false);$("testCountIn").onclick=()=>previewCue(true);$("setLoopA").onclick=setLoopA;$("setLoopB").onclick=setLoopB;$("toggleLoop").onclick=toggleLoop;
 $("masterSeek").onchange=()=>{const t=Math.max(0,Math.min(masterDuration,Number($("masterSeek").value)/1000));getMasterAudio().forEach(a=>{try{a.currentTime=t}catch{}});updateMasterUI();if(masterPlaying)startMetronomeTransport(t)};
-function commitTempoChange(){updateTempoBounds();applyPCPlaybackRate();$("studioTempo").textContent=getMasterBpm()+" BPM";if(masterPlaying&&metronomeEngine){cancelFutureMasterClicks();metronomeEngine.setTempo({bpm:getMasterBpm(),rate:masterRate()})}}
+function commitTempoChange(){updateTempoBounds();applyPCPlaybackRate();$("studioTempo").textContent=getMasterBpm()+" BPM";if(masterPlaying&&metronomeEngine){cancelFutureMasterClicks();metronomeEngine.setTempo({bpm:getMasterBpm(),rate:masterRate(),anchorSongTime:getMasterAudio()[0]?.currentTime||0})}}
 function nudgeTempo(delta){const bounds=updateTempoBounds();$("playBpm").value=String(Math.max(bounds.min,Math.min(bounds.max,getMasterBpm()+delta)));commitTempoChange()}
 $("tempoDown").onclick=()=>nudgeTempo(-1);$("tempoUp").onclick=()=>nudgeTempo(1);
 $("playBpm").addEventListener("change",commitTempoChange);
