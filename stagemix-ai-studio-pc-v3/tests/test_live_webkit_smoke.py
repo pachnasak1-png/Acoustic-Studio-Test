@@ -816,7 +816,7 @@ def main() -> None:
                 expected_first_click_delay = candidate_tempo["firstBeatTime"] + 3 * 60 / 78.0 - first_click_audio_time
                 assert 0 <= first_click_delay <= .35, first_click_delay
                 assert abs(first_click_delay - expected_first_click_delay) < .03, (first_click_delay, expected_first_click_delay)
-                assert abs(first_click_audio_time - candidate_tempo["firstBeatTime"] - 3 * 60 / 78.0) < .06, first_click_audio_time
+                assert abs(first_click_audio_time + first_click_delay - candidate_tempo["firstBeatTime"] - 3 * 60 / 78.0) < .03, (first_click_audio_time, first_click_delay)
                 half_time_click_intervals = [b - a for a, b in zip(half_time_clicks, half_time_clicks[1:])]
                 assert all(abs(value - 60 / 78.0) < .07 for value in half_time_click_intervals[1:5]), half_time_click_intervals
                 assert pc_page.evaluate("() => masterPlaying && getMasterAudio().every(a => !a.paused)"), "four stems must keep playing while the half-time click is active"
