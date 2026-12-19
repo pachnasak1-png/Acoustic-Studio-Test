@@ -863,7 +863,8 @@ def main() -> None:
                             window.__pcActualClickEvents.push({
                                 when, contextNow: previewContext.currentTime,
                                 audioNow: getMasterPosition(),
-                                beatIndex: this._stageMixBeatIndex
+                                beatIndex: this._stageMixBeatIndex,
+                                rate: masterTransportRate
                             });
                         }
                         return window.__pcOriginalOscillatorStartForSoak.call(this, when);
