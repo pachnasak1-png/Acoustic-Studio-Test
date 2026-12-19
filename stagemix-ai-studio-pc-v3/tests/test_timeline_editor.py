@@ -45,7 +45,7 @@ require('controls preload="auto"', "PC preloads longer source stems before synch
 require("async function waitForMasterAudioReady(list,target,token)", "PC waits for all four stems to buffer the same seek position before playback")
 require("audio.readyState>=3&&!audio.seeking", "PC starts only when every stem has future audio data at the requested position")
 require("if(!await waitForMasterAudioReady(list,start,token))return", "main transport waits for all four stems before Count-in and playback")
-require("if(!await waitForMasterAudioReady(list,target,token))return", "section Count-in waits for all stems before re-entering the section")
+require('if(!await waitForMasterAudioReady(list,target,token)){if(token!==masterTestToken)return;throw Error("เตรียมตำแหน่งเข้าท่อนไม่สำเร็จ")}', "section Count-in fails visibly if the destination is not ready")
 require("list.forEach(a=>{a.pause();a.currentTime=target})", "section target is prebuffered before the Count-in begins")
 require("scheduleMasterClick(startBeat+1)", "section transition schedules the next grid beat without duplicating the first beat")
 require("fireMasterClick(previewContext.currentTime+.02,startBeat%meter", "section transition aligns the first click with the resumed audio")
@@ -53,10 +53,11 @@ require("for(const sec of sections)", "the live transport monitor checks every s
 require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
 require('$("sectionCountOn").checked=false', "legacy Song Packs cannot unexpectedly trigger a section rewind; opt-in is required after import")
 
-# Section Count-in must rewind every stem to the exact pre-roll beat before scheduling clicks.
-require("list.forEach(a=>{a.pause();a.currentTime=target})", "section Count-in prebuffers the target beat before its countdown")
-require("list.forEach(a=>{a.currentTime=pre})", "section Count-in rewinds all stems to the pre-roll beat after buffering the target")
-require("(target-pre)/rate*1000)+100", "section Count-in waits through the full pre-roll including the scheduled click lead-in")
+# Section Count-in parks all stems at the destination once, runs the metronome
+# count on the shared AudioContext clock, then starts the stems without a second seek.
+require("list.forEach(a=>{a.pause();a.currentTime=target;a.playbackRate=rate})", "section Count-in prepares all stems at the destination before counting")
+require("const countEndAt=startAt+(target-pre)/rate", "section Count-in ends exactly on the destination beat at the active tempo")
+require("const playPromises=list.map(a=>a.play())", "all four stems start together immediately after the final Count-in beat")
 require("masterSectionBusy=true;masterPlaying=false;cancelMasterClicks()", "section Count-in pauses transport and cancels the previous click schedule")
 
 # Manual BPM correction keeps reference metadata aligned with the rebuilt grid.
