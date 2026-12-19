@@ -459,7 +459,7 @@ $("applyOffset").onclick=()=>{
  const delta=next-Number(analysis.downbeatOffset||0);
  if(analysis.beatTimes.some(t=>t+delta<0||t+delta>analysis.duration)){ $("analysisSummary").textContent="Beat 1 Offset ทำให้ Beat บางตำแหน่งอยู่นอกเพลง";return }
  analysis.beatTimes=analysis.beatTimes.map(t=>Number((t+delta).toFixed(4)));
- analysis.firstBeatTime=analysis.beatTimes[0];analysis.downbeatOffset=next;nextBeatIndex=0;cancelFutureMasterClicks();
+ analysis.firstBeatTime=analysis.beatTimes[0];analysis.downbeatOffset=next;cancelFutureMasterClicks();
  sections.forEach(m=>{if(Number.isInteger(m.startBeat)&&analysis.beatTimes[m.startBeat]!=null)m.startTime=analysis.beatTimes[m.startBeat]});
  sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((x,i)=>x.endTime=i+1<sections.length?sections[i+1].startTime:analysis.duration);renderMarkers();
  $("analysisSummary").textContent="ปรับ Beat 1 แล้ว · "+next.toFixed(2)+" วินาที · ตรวจตำแหน่งท่อนอีกครั้ง";
