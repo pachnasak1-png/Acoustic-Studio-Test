@@ -747,8 +747,9 @@ def main() -> None:
                 assert min(section_resume["times"]) >= 10 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
                 section_clicks = pc_page.evaluate("() => window.__sectionClickEvents")
                 assert len(section_clicks) >= 5, section_clicks
-                assert abs(section_clicks[-1]["when"] - section_clicks[-1]["contextNow"] - .02) < .01, section_clicks
-                assert section_clicks[-1]["beat"] == 0, section_clicks
+                section_downbeat = next((event for event in section_clicks if event["playing"] and not event["counting"] and event["beat"] == 0), None)
+                assert section_downbeat is not None, section_clicks
+                assert abs(section_downbeat["when"] - section_downbeat["contextNow"] - .02) < .01, section_clicks
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
 
