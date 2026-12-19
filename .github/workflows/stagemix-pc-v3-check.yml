@@ -245,6 +245,7 @@ jobs:
             stagemix-ai-studio-pc-v3/app.py \
             stagemix-ai-studio-pc-v3/analyzer.py \
             stagemix-ai-studio-pc-v3/index.html \
+            stagemix-ai-studio-pc-v3/metronome-engine.js \
             stagemix-ai-studio-pc-v3/requirements.txt \
             stagemix-ai-studio-pc-v3/vendor/soundtouch
           unzip -t release/StageMix-AI-Studio-PC-V3.zip
@@ -255,6 +256,7 @@ jobs:
             stagemix-ai-studio-pc-v3/app.py \
             stagemix-ai-studio-pc-v3/analyzer.py \
             stagemix-ai-studio-pc-v3/index.html \
+            stagemix-ai-studio-pc-v3/metronome-engine.js \
             stagemix-ai-studio-pc-v3/requirements.txt \
             stagemix-ai-studio-pc-v3/vendor/soundtouch/SoundTouchNode.js \
             stagemix-ai-studio-pc-v3/vendor/soundtouch/soundtouch-processor.js \
