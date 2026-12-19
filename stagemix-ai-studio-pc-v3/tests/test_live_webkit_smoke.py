@@ -683,8 +683,12 @@ def main() -> None:
                     window.__scheduledClickBeats = [];
                     window.__originalFireMasterClick = fireMasterClick;
                     fireMasterClick = (when, beat) => window.__scheduledClickBeats.push({when, beat});
+                    masterPausedSongTime = .05;
+                    masterTransportStartSong = .05;
+                    masterTransportStartContext = previewContext.currentTime;
+                    masterTransportRate = masterRate();
                     masterPlaying = true;
-                    startMetronomeTransport(getMasterAudio()[0]?.currentTime||0);
+                    startMetronomeTransport(.05,false,masterTransportStartContext);
                 }""")
                 pc_page.wait_for_function(
                     "() => window.__scheduledClickBeats && window.__scheduledClickBeats.length > 0",
@@ -743,6 +747,7 @@ def main() -> None:
                     $("playBpm").value = "132";
                     $("countOn").checked = false;
                     $("clickOn").checked = true;
+                    masterPausedSongTime = 2;
                     getMasterAudio().forEach(audio => { audio.currentTime = 2; });
                     window.__pcClickSchedule = [];
                     window.__pcOriginalFireForTempoTest = fireMasterClick;
