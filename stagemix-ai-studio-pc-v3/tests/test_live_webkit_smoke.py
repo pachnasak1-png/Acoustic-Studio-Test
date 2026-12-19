@@ -524,32 +524,37 @@ def main() -> None:
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
                 pc_page.evaluate("() => { AudioParam.prototype.setTargetAtTime = window.__pcOriginalSetTargetAtTime; }")
 
-                # Measure the actual PC 4-stem media clock and master output at
-                # faster and slower BPM, not only the BPM input or AudioParam.
+                # Measure the actual PC AudioContext master transport and tempo output,
+                # not the now-paused HTML media preview elements.
                 pc_page.wait_for_function(
-                    "() => { const a=[...document.querySelectorAll('#stems audio')]; return a.length===4 "
-                    "&& a.every(x=>!x.paused&&x.currentTime>2) "
-                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    "() => masterPlaying && masterPitchNodes.length===4 && masterPlaybackSources.length===4 && getMasterPosition()>2",
                     timeout=10000,
                 )
                 pc_page.wait_for_timeout(1000)
+                pc_page.evaluate("""() => {
+                    window.__pcTempoParamWrites = [];
+                    window.__pcOriginalTempoSetTarget = AudioParam.prototype.setTargetAtTime;
+                    AudioParam.prototype.setTargetAtTime = function(value, time, constant) {
+                        window.__pcTempoParamWrites.push(value);
+                        return window.__pcOriginalTempoSetTarget.call(this, value, time, constant);
+                    };
+                }""")
                 pc_page.locator("#playBpm").fill("132")
                 pc_page.locator("#playBpm").dispatch_event("change")
                 pc_faster = pc_page.evaluate("""async () => {
-                    const audios=[...document.querySelectorAll('#stems audio')];
                     const analyser=previewContext.createAnalyser();analyser.fftSize=32768;masterBus.connect(analyser);analyser.connect(previewContext.destination);
                     await new Promise(resolve=>setTimeout(resolve,1500));
                     const bins=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(bins);
                     let peak=-Infinity,index=0;for(let i=1;i<bins.length;i++)if(bins[i]>peak){peak=bins[i];index=i}
                     analyser.disconnect();
-                    return {playbackRates:audios.map(a=>a.playbackRate),pitchPreservation:audios.map(a=>a.preservesPitch),workletRate:pitchNodes.vocals.playbackRate.value,nativePCPitchTempo,frequency:index*previewContext.sampleRate/analyser.fftSize,peakDb:peak};
+                    return {transportRate:masterTransportRate,tempoWrites:window.__pcTempoParamWrites,frequency:index*previewContext.sampleRate/analyser.fftSize,peakDb:peak};
                 }""")
-                print("PC +10 BPM MEASUREMENT:", pc_faster)
-                assert all(abs(value-1.1)<.01 for value in pc_faster["playbackRates"]), pc_faster
-                assert all(pc_faster["pitchPreservation"]), pc_faster
-                assert pc_faster["workletRate"] == 1 and pc_faster["nativePCPitchTempo"] is True, pc_faster
+                print("PC +10% TEMPO MEASUREMENT:", pc_faster)
+                assert abs(pc_faster["transportRate"]-1.1)<.01, pc_faster
+                assert pc_faster["tempoWrites"].count(1.1) >= 8, pc_faster
                 assert abs(pc_faster["frequency"]-440)/440<.04, pc_faster
 
+                pc_page.evaluate("() => { window.__pcTempoParamWrites = []; }")
                 pc_page.locator("#playBpm").fill("108")
                 pc_page.locator("#playBpm").dispatch_event("change")
                 pc_page.locator("#masterSeek").evaluate("""el => {
@@ -558,20 +563,20 @@ def main() -> None:
                     el.dispatchEvent(new Event("change",{bubbles:true}));
                 }""")
                 pc_page.wait_for_function(
-                    "() => { const a=[...document.querySelectorAll('#stems audio')]; return a.length===4 "
-                    "&& a.every(x=>!x.paused&&x.currentTime>=5) "
-                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    "() => masterPlaying && masterPitchNodes.length===4 && masterPlaybackSources.length===4 && getMasterPosition()>=5",
                     timeout=10000,
                 )
                 pc_page.wait_for_timeout(1000)
                 pc_slower = pc_page.evaluate("""async () => ({
-                    playbackRates:[...document.querySelectorAll('#stems audio')].map(a=>a.playbackRate),
-                    workletRate:pitchNodes.vocals.playbackRate.value,
-                    nativePCPitchTempo
+                    transportRate:masterTransportRate,
+                    tempoWrites:window.__pcTempoParamWrites,
+                    songPosition:getMasterPosition()
                 })""")
-                print("PC -10 BPM MEASUREMENT:", pc_slower)
-                assert all(abs(value-.9)<.01 for value in pc_slower["playbackRates"]), pc_slower
-                assert pc_slower["workletRate"] == 1 and pc_slower["nativePCPitchTempo"] is True, pc_slower
+                print("PC -10% TEMPO MEASUREMENT:", pc_slower)
+                assert abs(pc_slower["transportRate"]-.9)<.01, pc_slower
+                assert pc_slower["tempoWrites"].count(.9) >= 8, pc_slower
+                assert pc_slower["songPosition"] >= 5, pc_slower
+                pc_page.evaluate("() => { AudioParam.prototype.setTargetAtTime = window.__pcOriginalTempoSetTarget; }")
 
                 # Verify audible frequency through the real SoundTouch AudioWorklet,
                 # rather than trusting only the selected semitone value or nonzero RMS.
