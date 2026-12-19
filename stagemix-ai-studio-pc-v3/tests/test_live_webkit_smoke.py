@@ -28,9 +28,13 @@ def create_pack(path: Path) -> None:
                 out.setnchannels(2)
                 out.setsampwidth(2)
                 out.setframerate(RATE)
-                # 220 seconds of stereo PCM silence per stem keeps the 4-stem pack near 155 MB
-                # while testing that Live imports large audio Blobs without decoding them all into RAM.
-                one_second = b"\x00\x00\x00\x00" * RATE
+                # Use a real 440 Hz stereo signal, repeated for the long-pack storage test.
+                # The WebKit test measures the resulting Live output after a +3 semitone shift.
+                tone = bytearray()
+                for sample_index in range(RATE):
+                    sample = int(2500 * math.sin(2 * math.pi * 440 * sample_index / RATE))
+                    tone.extend(struct.pack("<hh", sample, sample))
+                one_second = bytes(tone)
                 for _ in range(SECONDS):
                     out.writeframesraw(one_second)
             stems[stem] = {
@@ -55,7 +59,7 @@ def create_pack(path: Path) -> None:
             "bars": 1,
             "songStartSeconds": 2.25,
             "startVoiceOn": False,
-            "clickOn": False,
+            "clickOn": True,
             "countOn": True,
             "sectionCountOn": True,
             "stems": stems,
@@ -141,10 +145,28 @@ def main() -> None:
                         configurable: true,
                         get() { return descriptor.get.call(this); },
                         set(value) {
-                            if (Math.abs(Number(value) - 2.25) < .001) window.__liveSongStartSeekOffsets.push(Number(value));
+                            if (Math.abs(Number(value) - 2.25) < .001) {
+                                window.__liveSongStartSeekOffsets.push(Number(value));
+                                window.__liveFirstAudio = this;
+                                window.__liveAudioElements = window.__liveAudioElements || [];
+                                if (!window.__liveAudioElements.includes(this)) window.__liveAudioElements.push(this);
+                            }
                             return descriptor.set.call(this, value);
                         }
                     });
+                }""")
+                # Capture the Live master output node when its AudioContext is created.
+                # Module-scoped variables are intentionally not exposed on window.
+                page.evaluate("""() => {
+                    window.__liveMasterOutput = null;
+                    window.__originalAudioNodeConnect = AudioNode.prototype.connect;
+                    AudioNode.prototype.connect = function(destination, ...args) {
+                        if (this.constructor.name === "GainNode" &&
+                            destination && destination.constructor.name === "DynamicsCompressorNode") {
+                            window.__liveMasterOutput = this;
+                        }
+                        return window.__originalAudioNodeConnect.call(this, destination, ...args);
+                    };
                 }""")
                 page.locator("#setlist .song button").filter(has_text="เล่น").click()
                 page.wait_for_function(
@@ -183,6 +205,168 @@ def main() -> None:
                     wait_until="load",
                 )
                 assert pc_response and pc_response.status == 200
+                # Grant WebKit a real user activation before exercising HTMLMediaElement.play().
+                pc_page.locator("#keyChoose").click()
+                pc_page.locator("#pcKeyClose").click()
+                # Exercise two PC section Count-ins at the same source positions as the
+                # user's reported 10.4s and 21.2s stops, using 156 -> 78 BPM.
+                pc_count_wav = bytearray()
+                for sample_index in range(RATE * 24):
+                    sample = int(1800 * math.sin(2 * math.pi * 440 * sample_index / RATE))
+                    pc_count_wav.extend(struct.pack("<hh", sample, sample))
+                pc_count_data = (
+                    b"RIFF" + struct.pack("<I", 36 + len(pc_count_wav)) + b"WAVE"
+                    + b"fmt " + struct.pack("<IHHIIHH", 16, 1, 2, RATE, RATE * 4, 4, 16)
+                    + b"data" + struct.pack("<I", len(pc_count_wav)) + bytes(pc_count_wav)
+                )
+                pc_page.route(
+                    "**/pc-countin.wav",
+                    lambda route: route.fulfill(body=pc_count_data, content_type="audio/wav"),
+                )
+                section_count_result = pc_page.evaluate("""async (dataUrl) => {
+                    const names = ["vocals", "drums", "bass", "other"];
+                    for (const name of names) {
+                        const audio = document.createElement("audio");
+                        audio.id = "preview_" + name;
+                        audio.preload = "auto";
+                        audio.src = dataUrl;
+                        document.body.appendChild(audio);
+                        audio.load();
+                    }
+                    await Promise.all(names.map(name => new Promise((resolve, reject) => {
+                        const audio = document.getElementById("preview_" + name);
+                        if (audio.readyState >= 3) return resolve();
+                        audio.addEventListener("canplay", resolve, {once:true});
+                        audio.addEventListener("error", () => reject(new Error("Synthetic stem failed to load: " + name)), {once:true});
+                    })));
+                    previewContext = new AudioContext();
+                    clickBus = previewContext.createGain();
+                    clickBus.connect(previewContext.destination);
+                    await previewContext.resume();
+                    const period = 60 / 156;
+                    const beatTimes = Array.from({length:80}, (_,i) => .39 + i * period);
+                    analysis = {meter:4, beatTimes, downbeatOffset:.39};
+                    $("playBpm").value = "78";
+                    $("baseBpm").value = "156";
+                    masterTestToken++;
+                    masterPlaying = true;
+                    masterSectionBusy = false;
+                    masterCounting = false;
+                    window.__pcSectionClickTimes = [];
+                    const originalStart = OscillatorNode.prototype.start;
+                    OscillatorNode.prototype.start = function(when) {
+                        window.__pcSectionClickTimes.push(when);
+                        return originalStart.call(this, when);
+                    };
+                    const audios = names.map(name => document.getElementById("preview_" + name));
+                    try {
+                        for (const audio of audios) { audio.currentTime = beatTimes[18] - .02; await audio.play(); }
+                        await runMasterSectionCountIn({label:"Synthetic Verse",startBeat:26},beatTimes[18],beatTimes[26],2,4);
+                        window.__pcFirstSectionClicks = window.__pcSectionClickTimes.slice();
+                        cancelMasterClicks();
+                        window.__pcSectionClickTimes = [];
+                        for (const audio of audios) audio.currentTime = beatTimes[46] - .02;
+                        await runMasterSectionCountIn({label:"Synthetic Chorus",startBeat:54},beatTimes[46],beatTimes[54],2,4);
+                        window.__pcSectionClickTimes = window.__pcFirstSectionClicks.concat(window.__pcSectionClickTimes);
+                    } finally {
+                        OscillatorNode.prototype.start = originalStart;
+                    }
+                    const result = {
+                        clickTimes:window.__pcSectionClickTimes,
+                        paused:audios.map(audio => audio.paused),
+                        positions:audios.map(audio => audio.currentTime),
+                        playing:masterPlaying,
+                        busy:masterSectionBusy,
+                        status:document.querySelector("#transportStatus").textContent
+                    };
+                    masterStop();
+                    return result;
+                }""", "/pc-countin.wav")
+                print("PC SECTION COUNT-IN WEBKIT (78 BPM, 10.4s + 21.2s):", section_count_result)
+                assert len(section_count_result["clickTimes"]) == 16, section_count_result
+                intervals = [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(7)] + [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(8,15)]
+                assert all(abs(value - 60/78) < .05 for value in intervals), section_count_result
+                assert not any(section_count_result["paused"]), section_count_result
+                assert max(section_count_result["positions"]) - min(section_count_result["positions"]) < .08, section_count_result
+                assert min(section_count_result["positions"]) >= 17.0, section_count_result
+                assert section_count_result["playing"] and not section_count_result["busy"], section_count_result
+                # Verify the opening two-bar Count-in uses the same 78 BPM metronome
+                # and hands off to the four stems on the next beat, without a timing gap.
+                opening_count_result = pc_page.evaluate("""async () => {
+                    const names = ["vocals", "drums", "bass", "other"];
+                    const originalSoundTouchRegistration = soundTouchRegistration;
+                    soundTouchRegistration = Promise.resolve();
+                    names.forEach(name => { previewNodes[name] = previewContext.createGain(); });
+                    $("playBpm").value = "78";
+                    $("baseBpm").value = "156";
+                    $("meter").value = "4";
+                    $("bars").value = "2";
+                    $("countOn").checked = true;
+                    $("startVoiceOn").checked = false;
+                    $("clickOn").checked = false;
+                    ready = true;
+                    songStartSeconds = 0;
+                    masterPlaying = false;
+                    window.__pcOpeningPlayTimes = [];
+                    window.__pcOpeningClickTimes = [];
+                    window.__pcOpeningStart = previewContext.currentTime;
+                    const originalPlay = HTMLMediaElement.prototype.play;
+                    const originalOscillatorStart = OscillatorNode.prototype.start;
+                    HTMLMediaElement.prototype.play = function() {
+                        if (this.id.startsWith("preview_")) window.__pcOpeningPlayTimes.push(previewContext.currentTime);
+                        return originalPlay.call(this);
+                    };
+                    OscillatorNode.prototype.start = function(when) {
+                        window.__pcOpeningClickTimes.push(when);
+                        return originalOscillatorStart.call(this, when);
+                    };
+                    try {
+                        await masterPlay();
+                    } finally {
+                        HTMLMediaElement.prototype.play = originalPlay;
+                        OscillatorNode.prototype.start = originalOscillatorStart;
+                    }
+                    const clickTimes = window.__pcOpeningClickTimes;
+                    const intervals = clickTimes.slice(1).map((time,i) => time-clickTimes[i]);
+                    const result = {
+                        clickTimes,
+                        intervals,
+                        playTimes:window.__pcOpeningPlayTimes,
+                        handoff:window.__pcOpeningPlayTimes[0]-clickTimes[clickTimes.length-1],
+                        playing:masterPlaying,
+                        status:document.querySelector("#transportStatus").textContent
+                    };
+                    masterStop();
+                    names.forEach(name => {
+                        document.getElementById("preview_" + name)?.remove();
+                        delete previewNodes[name];
+                        delete previewSources[name];
+                        delete pitchNodes[name];
+                    });
+                    const oldContext = previewContext;
+                    try { if (oldContext && oldContext.state !== "closed") await oldContext.close(); } catch {}
+                    previewContext = null;
+                    clickBus = null;
+                    masterBus = null;
+                    soundTouchRegistration = originalSoundTouchRegistration;
+                    // Restore the real PC transport fixture defaults for the following
+                    // 4-stem AudioWorklet test.
+                    $("baseBpm").value = "120";
+                    $("playBpm").value = "120";
+                    $("bars").value = "1";
+                    $("meter").value = "4";
+                    $("countOn").checked = false;
+                    $("clickOn").checked = false;
+                    updateTempoBounds();
+                    return result;
+                }""")
+                print("PC OPENING COUNT-IN WEBKIT (78 BPM, 2 bars):", opening_count_result)
+                assert len(opening_count_result["clickTimes"]) == 8, opening_count_result
+                assert all(abs(value - 60/78) < .04 for value in opening_count_result["intervals"]), opening_count_result
+                assert len(opening_count_result["playTimes"]) == 4, opening_count_result
+                assert 0.62 <= opening_count_result["handoff"] <= 0.92, opening_count_result
+                assert opening_count_result["playing"], opening_count_result
+                # The synthetic audio elements and AudioContext were removed above.
                 # With a known source key, choosing a target key must calculate and apply
                 # the actual semitone shift, not merely change the displayed label.
                 pc_page.locator("#keyChoose").click()
@@ -261,7 +445,7 @@ def main() -> None:
                         sample = int(7000 * math.sin(2 * math.pi * 440 * sample_index / RATE))
                         tone.extend(struct.pack("<hh", sample, sample))
                     tone_bytes = bytes(tone)
-                    for _ in range(12):
+                    for _ in range(60):
                         out.writeframesraw(tone_bytes)
                 pc_wav_bytes = pc_wav_path.read_bytes()
                 def fulfill_pc_audio(route):
@@ -297,15 +481,17 @@ def main() -> None:
                     ready = true;
                     const infos = Object.fromEntries(
                         ["vocals", "drums", "bass", "other"].map(id => [
-                            id, {duration: 12, channels: 2, sampleRate: 44100}
+                            id, {duration: 60, channels: 2, sampleRate: 44100}
                         ])
                     );
                     renderStems({infos});
                     $("startVoiceOn").checked = false;
+                    // This test explicitly exercises Count-in; production defaults are intentionally OFF.
+                    $("countOn").checked = true;
                 }""")
                 pc_page.wait_for_function(
                     "() => [...document.querySelectorAll('#stems audio')].length === 4 "
-                    "&& [...document.querySelectorAll('#stems audio')].every(a => a.readyState >= 1 && a.duration === 12)",
+                    "&& [...document.querySelectorAll('#stems audio')].every(a => a.readyState >= 1 && a.duration === 60)",
                     timeout=15000,
                 )
                 pc_page.locator("#masterPlay").click()
@@ -317,25 +503,6 @@ def main() -> None:
                     "() => document.querySelector('#transportStatus').textContent.includes('กำลังเล่น 4 Stem พร้อมกัน')",
                     timeout=10000,
                 )
-                try:
-                    pc_page.wait_for_function(
-                        "() => pitchNodes.vocals && pitchNodes.vocals.metrics && pitchNodes.vocals.metrics.outputRms > 0.01",
-                        timeout=10000,
-                    )
-                except Exception:
-                    print("PC PLAYBACK DEBUG:", pc_page.evaluate("""() => ({
-                        status: $("transportStatus").textContent,
-                        masterPlaying,
-                        contextState: previewContext && previewContext.state,
-                        tracks: [...document.querySelectorAll("#stems audio")].map(a => ({
-                            currentTime: a.currentTime, paused: a.paused, readyState: a.readyState,
-                            playbackRate: a.playbackRate, error: a.error && a.error.message
-                        })),
-                        pitchKeys: Object.keys(pitchNodes),
-                        metrics: pitchNodes.vocals && pitchNodes.vocals.metrics
-                    })"""))
-                    print("PC PAGE ERRORS:", errors)
-                    raise
                 # Change PC key while all four real stem processors are connected.
                 pc_page.wait_for_function("() => Object.keys(pitchNodes).length === 4", timeout=10000)
                 pc_page.evaluate("""() => {
@@ -353,6 +520,55 @@ def main() -> None:
                 pc_page.locator("#keyReset").click()
                 assert pc_page.locator("#songKeyInline").inner_text() == "Key: F# major"
                 pc_page.evaluate("() => { AudioParam.prototype.setTargetAtTime = window.__pcOriginalSetTargetAtTime; }")
+
+                # Measure the actual PC 4-stem media clock and master output at
+                # faster and slower BPM, not only the BPM input or AudioParam.
+                pc_page.wait_for_function(
+                    "() => { const a=[...document.querySelectorAll('#stems audio')]; return a.length===4 "
+                    "&& a.every(x=>!x.paused&&x.currentTime>2) "
+                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    timeout=10000,
+                )
+                pc_page.wait_for_timeout(1000)
+                pc_page.locator("#playBpm").fill("132")
+                pc_page.locator("#playBpm").dispatch_event("change")
+                pc_faster = pc_page.evaluate("""async () => {
+                    const audios=[...document.querySelectorAll('#stems audio')];
+                    const analyser=previewContext.createAnalyser();analyser.fftSize=32768;masterBus.connect(analyser);analyser.connect(previewContext.destination);
+                    await new Promise(resolve=>setTimeout(resolve,1500));
+                    const bins=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(bins);
+                    let peak=-Infinity,index=0;for(let i=1;i<bins.length;i++)if(bins[i]>peak){peak=bins[i];index=i}
+                    analyser.disconnect();
+                    return {playbackRates:audios.map(a=>a.playbackRate),pitchPreservation:audios.map(a=>a.preservesPitch),workletRate:pitchNodes.vocals.playbackRate.value,nativePCPitchTempo,frequency:index*previewContext.sampleRate/analyser.fftSize,peakDb:peak};
+                }""")
+                print("PC +10 BPM MEASUREMENT:", pc_faster)
+                assert all(abs(value-1.1)<.01 for value in pc_faster["playbackRates"]), pc_faster
+                assert all(pc_faster["pitchPreservation"]), pc_faster
+                assert pc_faster["workletRate"] == 1 and pc_faster["nativePCPitchTempo"] is True, pc_faster
+                assert abs(pc_faster["frequency"]-440)/440<.04, pc_faster
+
+                pc_page.locator("#playBpm").fill("108")
+                pc_page.locator("#playBpm").dispatch_event("change")
+                pc_page.locator("#masterSeek").evaluate("""el => {
+                    el.value = "5000";
+                    el.dispatchEvent(new Event("input",{bubbles:true}));
+                    el.dispatchEvent(new Event("change",{bubbles:true}));
+                }""")
+                pc_page.wait_for_function(
+                    "() => { const a=[...document.querySelectorAll('#stems audio')]; return a.length===4 "
+                    "&& a.every(x=>!x.paused&&x.currentTime>=5) "
+                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    timeout=10000,
+                )
+                pc_page.wait_for_timeout(1000)
+                pc_slower = pc_page.evaluate("""async () => ({
+                    playbackRates:[...document.querySelectorAll('#stems audio')].map(a=>a.playbackRate),
+                    workletRate:pitchNodes.vocals.playbackRate.value,
+                    nativePCPitchTempo
+                })""")
+                print("PC -10 BPM MEASUREMENT:", pc_slower)
+                assert all(abs(value-.9)<.01 for value in pc_slower["playbackRates"]), pc_slower
+                assert pc_slower["workletRate"] == 1 and pc_slower["nativePCPitchTempo"] is True, pc_slower
 
                 # Verify audible frequency through the real SoundTouch AudioWorklet,
                 # rather than trusting only the selected semitone value or nonzero RMS.
@@ -449,11 +665,12 @@ def main() -> None:
                 }""")
 
                 # The first beat at t=0 must not be skipped just because media.currentTime
-                # has advanced a few milliseconds by the time the scheduler starts.
+                # has advanced by 50 ms while the media starts.
                 pc_page.evaluate("""() => {
                     masterPause();
+                    $("clickOn").checked = true;
                     analysis = {duration: 12, bpm: 120, beatTimes: [0, .5, 1, 1.5, 2, 2.5]};
-                    document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = .02; });
+                    document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = .05; });
                     window.__scheduledClickBeats = [];
                     window.__originalFireMasterClick = fireMasterClick;
                     fireMasterClick = (when, beat) => window.__scheduledClickBeats.push({when, beat});
@@ -504,6 +721,286 @@ def main() -> None:
                     timeout=10000,
                 )
                 pc_page.locator("#masterStop").click()
+                pc_page.wait_for_function("() => masterCueNodes.length === 0", timeout=3000)
+
+                # Verify the PC Click scheduler follows the actual tempo-scaled beat
+                # timeline, then re-anchors cleanly when BPM changes during playback.
+                pc_page.evaluate("""() => {
+                    analysis = {
+                        duration: 220, bpm: 120, meter: 4, firstBeatTime: 0, downbeatOffset: 0,
+                        beatTimes: Array.from({length: 440}, (_, i) => i * .5)
+                    };
+                    $("baseBpm").value = "120";
+                    $("playBpm").value = "132";
+                    $("countOn").checked = false;
+                    $("clickOn").checked = true;
+                    getMasterAudio().forEach(audio => { audio.currentTime = 2; });
+                    window.__pcClickSchedule = [];
+                    window.__pcOriginalFireForTempoTest = fireMasterClick;
+                    fireMasterClick = (when, beat) => window.__pcClickSchedule.push({when, beat});
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_function("() => window.__pcClickSchedule.length >= 5", timeout=7000)
+                faster_clicks = pc_page.evaluate("""() => window.__pcClickSchedule.map(x => x.when)""")
+                faster_click_intervals = [b - a for a, b in zip(faster_clicks, faster_clicks[1:])]
+                assert all(abs(value - 60 / 132) < .07 for value in faster_click_intervals[1:3]), faster_click_intervals
+
+                pc_page.evaluate("""() => {
+                    window.__pcClickSchedule = [];
+                    $("playBpm").value = "108";
+                    commitTempoChange();
+                }""")
+                pc_page.wait_for_function("() => window.__pcClickSchedule.length >= 4", timeout=7000)
+                slower_clicks = pc_page.evaluate("""() => window.__pcClickSchedule.map(x => x.when)""")
+                slower_click_intervals = [b - a for a, b in zip(slower_clicks, slower_clicks[1:])]
+                assert all(abs(value - 60 / 108) < .08 for value in slower_click_intervals[1:3]), slower_click_intervals
+                pc_page.evaluate("""() => {
+                    masterPause();
+                    fireMasterClick = window.__pcOriginalFireForTempoTest;
+                    analysis = null;
+                }""")
+
+                # Selecting a detected half-time alternative must update the source BPM,
+                # playback BPM and Beat Grid together before exporting to iPad.
+                pc_page.evaluate("""() => {
+                    analysis = {
+                        duration: 60, bpm: 156.6, meter: 4, firstBeatTime: .2, downbeatOffset: .2,
+                        beatTimes: Array.from({length: 156}, (_, i) => .2 + i * 60 / 156.6 + (i % 3 === 0 ? .018 : i % 3 === 1 ? -.012 : 0)),
+                        tempoHalfCandidateBpm: 78.0,
+                        tempoHalfCandidateOffset: .295
+                    };
+                    sections = [];
+                    $("baseBpm").value = "156.6";
+                    $("playBpm").value = "156.6";
+                    updateTempoCandidateButton();
+                }""")
+                assert "78.00" in pc_page.locator("#useTempoCandidate").inner_text()
+                pc_page.locator("#useTempoCandidate").click()
+                candidate_tempo = pc_page.evaluate("""() => ({
+                    base: Number($("baseBpm").value),
+                    play: Number($("playBpm").value),
+                    analysis: analysis.bpm,
+                    beatInterval: analysis.beatTimes[1] - analysis.beatTimes[0],
+                    firstBeatTime: analysis.firstBeatTime,
+                    downbeatOffset: analysis.downbeatOffset,
+                    beatOffsetControl: $("beatOffset").value,
+                    beatCount: analysis.beatTimes.length,
+                    playbackRate: $("preview_vocals").playbackRate
+                })""")
+                assert abs(candidate_tempo["base"] - 78.0) < .01, candidate_tempo
+                assert abs(candidate_tempo["play"] - 78.0) < .01, candidate_tempo
+                assert abs(candidate_tempo["analysis"] - 78.0) < .01, candidate_tempo
+                assert abs(candidate_tempo["beatInterval"] - 60 / 78.0) < .001, candidate_tempo
+                assert abs(candidate_tempo["firstBeatTime"] - .295) < .0001, candidate_tempo
+                assert abs(candidate_tempo["downbeatOffset"] - .295) < .0001, candidate_tempo
+                assert abs(float(candidate_tempo["beatOffsetControl"]) - .29) < .001, candidate_tempo
+                assert candidate_tempo["beatCount"] >= 75, candidate_tempo
+                assert abs(candidate_tempo["playbackRate"] - 1) < .01, candidate_tempo
+
+                # Play the phase-refined 78 BPM grid through the real PC transport.
+                # The click scheduler must follow its 0.769 s pulse without drifting
+                # back to the old 156 BPM subdivision or freezing the four stems.
+                pc_page.evaluate("""() => {
+                    $("clickOn").checked = true;
+                    $("countOn").checked = false;
+                    songStartSeconds = analysis.beatTimes[3];
+                    getMasterAudio().forEach(a => { a.pause(); a.currentTime = songStartSeconds; });
+                    window.__pcHalfTimeClickTimes = [];
+                    window.__pcHalfTimeOriginalFire = fireMasterClick;
+                    fireMasterClick = (when, beat) => window.__pcHalfTimeClickTimes.push({when, beat, contextNow: previewContext.currentTime, audioNow: getMasterAudio()[0].currentTime});
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_function("() => window.__pcHalfTimeClickTimes.length >= 6", timeout=8000)
+                half_time_clicks = pc_page.evaluate("() => window.__pcHalfTimeClickTimes.map(x => x.when)")
+                first_click_delay = pc_page.evaluate("() => window.__pcHalfTimeClickTimes[0].when - window.__pcHalfTimeClickTimes[0].contextNow")
+                first_click_audio_time = pc_page.evaluate("() => window.__pcHalfTimeClickTimes[0].audioNow")
+                assert abs(first_click_delay - .02) < .01, first_click_delay
+                assert abs(first_click_audio_time - candidate_tempo["firstBeatTime"] - 3 * 60 / 78.0) < .06, first_click_audio_time
+                half_time_click_intervals = [b - a for a, b in zip(half_time_clicks, half_time_clicks[1:])]
+                assert all(abs(value - 60 / 78.0) < .07 for value in half_time_click_intervals[1:5]), half_time_click_intervals
+                assert pc_page.evaluate("() => masterPlaying && getMasterAudio().every(a => !a.paused)"), "four stems must keep playing while the half-time click is active"
+                pc_page.locator("#masterPause").click()
+                pc_page.evaluate("() => { fireMasterClick = window.__pcHalfTimeOriginalFire; }")
+
+                # 30-second real-audio soak: keep all four stems playing while the
+                # production oscillator Click scheduler runs at the corrected 78 BPM.
+                # Capture actual Web Audio oscillator start times and compare them to
+                # the source Beat Grid, then verify nodes are released on pause.
+                pc_page.evaluate("""() => {
+                    window.__pcActualClickEvents = [];
+                    window.__pcOriginalOscillatorStartForSoak = OscillatorNode.prototype.start;
+                    OscillatorNode.prototype.start = function(when) {
+                        if (window.__pcCaptureActualClick) {
+                            window.__pcActualClickEvents.push({
+                                when, contextNow: previewContext.currentTime,
+                                audioNow: getMasterAudio()[0].currentTime,
+                                beatIndex: nextBeatIndex
+                            });
+                        }
+                        return window.__pcOriginalOscillatorStartForSoak.call(this, when);
+                    };
+                    window.__pcCaptureActualClick = true;
+                    $("clickOn").checked = true;
+                    $("countOn").checked = false;
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_timeout(30000)
+                pc_soak = pc_page.evaluate("""() => ({
+                    playing: masterPlaying,
+                    paused: getMasterAudio().map(a => a.paused),
+                    times: window.__pcActualClickEvents.map(x => x.when),
+                    events: window.__pcActualClickEvents,
+                    pendingNodes: masterCueNodes.length,
+                    currentTimes: getMasterAudio().map(a => a.currentTime)
+                })""")
+                assert pc_soak["playing"] and not any(pc_soak["paused"]), pc_soak
+                assert min(pc_soak["currentTimes"]) > 30, pc_soak
+                assert len(pc_soak["events"]) >= 30, pc_soak
+                soak_intervals = [b - a for a, b in zip(pc_soak["times"], pc_soak["times"][1:])]
+                assert all(abs(value - 60 / 78.0) < .07 for value in soak_intervals), soak_intervals
+                for event in pc_soak["events"]:
+                    beat_time = candidate_tempo["firstBeatTime"] + event["beatIndex"] * 60 / 78.0
+                    expected_delay = max(0, beat_time - event["audioNow"])
+                    assert abs((event["when"] - event["contextNow"]) - expected_delay) < .07, event
+                assert pc_soak["pendingNodes"] <= 2, pc_soak
+                pc_page.locator("#masterPause").click()
+                pc_page.wait_for_function("() => masterCueNodes.length === 0", timeout=3000)
+                pc_page.evaluate("""() => {
+                    window.__pcCaptureActualClick = false;
+                    OscillatorNode.prototype.start = window.__pcOriginalOscillatorStartForSoak;
+                }""")
+
+                # Exercise section Count-in while all four real media elements keep playing.
+                # The cue must schedule clicks on the live media clock without pause/seek/restart.
+                pc_page.evaluate("""async () => {
+                    masterPause();
+                    analysis = {duration: 60, bpm: 120, meter: 4,
+                        beatTimes: Array.from({length: 120}, (_, i) => i * .5)};
+                    sections = [
+                        {id: "intro", label: "Intro", startBeat: 0, startTime: 0, countInBars: 0},
+                        {id: "verse", label: "Verse", startBeat: 21, startTime: 10.5, countInBars: 1}
+                    ];
+                    $("baseBpm").value = "120";
+                    $("playBpm").value = "120";
+                    $("meter").value = "4";
+                    $("clickOn").checked = true;
+                    $("sectionCountOn").checked = true;
+                    window.__sectionClickEvents = [];
+                    window.__sectionInterruptions = [];
+                    window.__sectionOriginalFire = fireMasterClick;
+                    fireMasterClick = (when, beat, volume) => window.__sectionClickEvents.push({
+                        when, beat, contextNow: previewContext.currentTime,
+                        audioNow: getMasterAudio()[0]?.currentTime || 0,
+                        playing: masterPlaying, counting: masterCounting
+                    });
+                    getMasterAudio().forEach(a => {
+                        a.pause(); a.currentTime = 6.5; a.playbackRate = 1;
+                    });
+                    await Promise.all(getMasterAudio().map(a => a.play()));
+                    await new Promise(resolve => setTimeout(resolve, 120));
+                    getMasterAudio().forEach(a => {
+                        a.addEventListener("pause", () => window.__sectionInterruptions.push({type:"pause",time:a.currentTime}));
+                        a.addEventListener("seeking", () => window.__sectionInterruptions.push({type:"seeking",time:a.currentTime}));
+                    });
+                    masterPlaying = true;
+                    masterCounting = false;
+                    masterSectionBusy = false;
+                    masterHandledSections.clear();
+                    runMasterSectionCountIn(sections[1], 8.5, 10.5, 1, 4);
+                }""")
+                pc_page.wait_for_function(
+                    "() => getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused && a.currentTime >= 10.55)",
+                    timeout=12000,
+                )
+                section_resume = pc_page.evaluate("""() => ({
+                    playing: masterPlaying,
+                    paused: getMasterAudio().map(a => a.paused),
+                    times: getMasterAudio().map(a => a.currentTime),
+                    interruptions: window.__sectionInterruptions,
+                    clicks: window.__sectionClickEvents
+                })""")
+                assert section_resume["playing"] and not any(section_resume["paused"]), section_resume
+                assert min(section_resume["times"]) >= 10.5 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
+                assert not section_resume["interruptions"], section_resume
+                assert len(section_resume["clicks"]) == 4, section_resume
+                assert [event["beat"] for event in section_resume["clicks"]] == [0, 1, 2, 3], section_resume
+                assert all(event["playing"] and not event["counting"] for event in section_resume["clicks"]), section_resume
+                pc_page.locator("#masterPause").click()
+                pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
+                
+                # Regression: crossing a section marker during ordinary playback
+                # must not pause or seek the stems when both Click and Section Count-in
+                # are disabled. This mirrors the user's reported ~10s interruption.
+                pc_page.evaluate("""() => {
+                    masterPause();
+                    $("clickOn").checked = false;
+                    $("countOn").checked = false;
+                    $("sectionCountOn").checked = false;
+                    window.__plainPlaybackInterruptions = [];
+                    getMasterAudio().forEach(a => {
+                        a.pause();
+                        a.currentTime = 9.4;
+                        a.playbackRate = 1;
+                        a.addEventListener("pause", () => {
+                            if (masterPlaying) window.__plainPlaybackInterruptions.push({type:"pause", time:a.currentTime});
+                        });
+                        a.addEventListener("seeking", () => {
+                            if (masterPlaying) window.__plainPlaybackInterruptions.push({type:"seeking", time:a.currentTime});
+                        });
+                    });
+                }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_timeout(2500)
+                plain_playback = pc_page.evaluate("""() => ({
+                    playing: masterPlaying,
+                    paused: getMasterAudio().map(a => a.paused),
+                    times: getMasterAudio().map(a => a.currentTime),
+                    interruptions: window.__plainPlaybackInterruptions
+                })""")
+                assert plain_playback["playing"] and not any(plain_playback["paused"]), plain_playback
+                assert min(plain_playback["times"]) >= 11.7, plain_playback
+                assert not plain_playback["interruptions"], plain_playback
+                pc_page.locator("#masterPause").click()
+
+
+                # Correcting the detected source BPM must not invert the playback-rate
+                # relationship. If playback was following the old base, it follows the
+                # corrected base; an independently selected playback tempo is preserved.
+                pc_page.evaluate("""() => {
+                    analysis = {
+                        duration: 60, bpm: 120, meter: 4, firstBeatTime: 0, downbeatOffset: 0,
+                        beatTimes: Array.from({length: 120}, (_, i) => i * .5)
+                    };
+                    sections = [];
+                    $("baseBpm").value = "120";
+                    $("playBpm").value = "120";
+                    $("correctBpm").value = "60";
+                    $("applyBpm").click();
+                }""")
+                corrected_tempo = pc_page.evaluate("""() => ({
+                    base: $("baseBpm").value,
+                    play: $("playBpm").value,
+                    sourceRate: $("preview_vocals").playbackRate,
+                    workletRate: window.__pcTempoApplied
+                })""")
+                assert corrected_tempo["base"] == "60" and corrected_tempo["play"] == "60", corrected_tempo
+                assert abs(corrected_tempo["sourceRate"] - 1) < .01, corrected_tempo
+                assert abs(corrected_tempo["workletRate"] - 1) < .01, corrected_tempo
+
+                pc_page.locator("#playBpm").fill("90")
+                pc_page.locator("#playBpm").dispatch_event("change")
+                pc_page.locator("#correctBpm").fill("70")
+                pc_page.locator("#applyBpm").click()
+                custom_tempo = pc_page.evaluate("""() => ({
+                    base: $("baseBpm").value,
+                    play: $("playBpm").value,
+                    sourceRate: $("preview_vocals").playbackRate,
+                    workletRate: window.__pcTempoApplied
+                })""")
+                expected_custom_rate = 90 / 70
+                assert custom_tempo["base"] == "70" and custom_tempo["play"] == "90", custom_tempo
+                assert abs(custom_tempo["sourceRate"] - expected_custom_rate) < .01, custom_tempo
+                assert abs(custom_tempo["workletRate"] - expected_custom_rate) < .01, custom_tempo
 
                 # Switching to a second song must clear all first-song state.
                 pc_page.evaluate("""() => {
@@ -553,6 +1050,14 @@ def main() -> None:
                 page.locator("#bpmDown").click()
                 assert bpm.input_value() == "120"
 
+                page.evaluate("""() => {
+                    window.__liveContinuousClickTimes = [];
+                    window.__liveOriginalOscillatorStart = OscillatorNode.prototype.start;
+                    OscillatorNode.prototype.start = function(when) {
+                        window.__liveContinuousClickTimes.push(Number.isFinite(when) ? when : this.context.currentTime);
+                        return window.__liveOriginalOscillatorStart.call(this, when);
+                    };
+                }""")
                 page.locator("#play").click()
                 page.wait_for_function(
                     "() => document.querySelector('#playStatus').textContent.includes('Count In · 1 ห้อง')",
@@ -595,8 +1100,160 @@ def main() -> None:
                     "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
                     timeout=10000,
                 )
+                page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 2", timeout=3000)
+                live_click_times = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
+                live_click_intervals = [b - a for a, b in zip(live_click_times, live_click_times[1:])]
+                assert all(abs(value - .5) < .07 for value in live_click_intervals[:1]), live_click_intervals
+                page.evaluate("() => { document.getElementById('clickOn').checked = false; document.getElementById('clickOn').dispatchEvent(new Event('change')); }")
+                live_audio_measurement = page.evaluate("""async () => {
+                    const output = window.__liveMasterOutput;
+                    if (!output) throw new Error("Live master audio output was not captured");
+                    const audioContext = output.context;
+                    const analyser = audioContext.createAnalyser();
+                    analyser.fftSize = 32768;
+                    output.connect(analyser);
+                    analyser.connect(audioContext.destination);
+                    await new Promise(resolve => setTimeout(resolve, 1800));
+                    const spectrum = new Float32Array(analyser.frequencyBinCount);
+                    analyser.getFloatFrequencyData(spectrum);
+                    let peak = -Infinity, peakBin = 0;
+                    for (let i = 1; i < spectrum.length; i++) {
+                        if (spectrum[i] > peak) { peak = spectrum[i]; peakBin = i; }
+                    }
+                    analyser.disconnect();
+                    return {frequency: peakBin * audioContext.sampleRate / analyser.fftSize, peakDb: peak};
+                }""")
+                expected_live_hz = 440 * (2 ** (3 / 12))
+                print("LIVE SOUNDTOUCH OUTPUT:", live_audio_measurement)
+                assert abs(live_audio_measurement["frequency"] - expected_live_hz) / expected_live_hz < 0.04, {
+                    "measured": live_audio_measurement, "expectedHz": expected_live_hz
+                }
+
+                # Verify actual tempo direction and pitch preservation at both sides
+                # of the source BPM, not only the displayed BPM or AudioParam values.
+                for _ in range(3):
+                    page.locator("#liveKeyDown").click()
+                page.evaluate("() => { document.getElementById('clickOn').checked = true; document.getElementById('clickOn').dispatchEvent(new Event('change')); window.__liveContinuousClickTimes = []; }")
+                page.locator("#bpm").fill("132")
+                page.locator("#bpm").dispatch_event("change")
+                page.wait_for_function(
+                    "() => window.__liveAudioElements && window.__liveAudioElements.length === 4 "
+                    "&& window.__liveAudioElements.every(a => !a.paused && a.currentTime > 8.5)",
+                    timeout=10000,
+                )
+                page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 6", timeout=8000)
+                faster_live_clicks = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
+                faster_live_intervals = [b - a for a, b in zip(faster_live_clicks, faster_live_clicks[1:])]
+                assert all(abs(value - 60 / 132) < .07 for value in faster_live_intervals[-2:]), faster_live_intervals
+                page.evaluate("() => { document.getElementById('clickOn').checked = false; document.getElementById('clickOn').dispatchEvent(new Event('change')); }")
+                # Seek all four stems together beyond the only section marker so the
+                # tempo measurement cannot include a section Count-in reposition.
+                page.locator("#seek").evaluate("""el => {
+                    const audio = window.__liveAudioElements[0];
+                    el.value = String(Math.round(10 / audio.duration * 1000));
+                    el.dispatchEvent(new Event("input", {bubbles: true}));
+                    el.dispatchEvent(new Event("change", {bubbles: true}));
+                }""")
+                page.wait_for_function(
+                    "() => { const a=window.__liveAudioElements; return a && a.length===4 "
+                    "&& a.every(x=>!x.paused&&x.currentTime>=10) "
+                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    timeout=15000,
+                )
+                faster_measurement = page.evaluate("""async () => {
+                    const audios = window.__liveAudioElements, audio = audios[0], before = audio.currentTime;
+                    const wallStart = window.__liveMasterOutput.context.currentTime;
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    const wallElapsed = window.__liveMasterOutput.context.currentTime - wallStart;
+                    const elapsed = audio.currentTime - before;
+                    const rates = audios.map(a => a.playbackRate), paused = audios.map(a => a.paused);
+                    const pitchPreservation = audios.map(a => ({preservesPitch: a.preservesPitch, webkitPreservesPitch: a.webkitPreservesPitch}));
+                    const output = window.__liveMasterOutput, context = output.context;
+                    const analyser = context.createAnalyser(); analyser.fftSize = 32768;
+                    output.connect(analyser); analyser.connect(context.destination);
+                    await new Promise(resolve => setTimeout(resolve, 1200));
+                    const bins = new Float32Array(analyser.frequencyBinCount);
+                    analyser.getFloatFrequencyData(bins);
+                    let peak = -Infinity, index = 0;
+                    for (let i = 1; i < bins.length; i++) if (bins[i] > peak) { peak = bins[i]; index = i; }
+                    analyser.disconnect();
+                    return {elapsed, wallElapsed, ratio: elapsed / wallElapsed, rates, paused, pitchPreservation, keyShift: document.querySelector("#liveKeyShift").textContent, frequency: index * context.sampleRate / analyser.fftSize, peakDb: peak};
+                }""")
+                print("LIVE +10 BPM MEASUREMENT:", faster_measurement)
+                assert 1.03 <= faster_measurement["ratio"] <= 1.17, faster_measurement
+                assert all(abs(value - 1.1) < 0.01 for value in faster_measurement["rates"]), faster_measurement
+                assert not any(faster_measurement["paused"]), faster_measurement
+                assert abs(faster_measurement["frequency"] - 440) / 440 < 0.04, faster_measurement
+
+                page.evaluate("() => { document.getElementById('clickOn').checked = true; document.getElementById('clickOn').dispatchEvent(new Event('change')); window.__liveContinuousClickTimes = []; }")
+                page.locator("#bpm").fill("108")
+                page.locator("#bpm").dispatch_event("change")
+                page.locator("#seek").evaluate("""el => {
+                    const audio = window.__liveAudioElements[0];
+                    el.value = String(Math.round(20 / audio.duration * 1000));
+                    el.dispatchEvent(new Event("input", {bubbles: true}));
+                    el.dispatchEvent(new Event("change", {bubbles: true}));
+                }""")
+                page.wait_for_function(
+                    "() => { const a=window.__liveAudioElements; return a && a.length===4 "
+                    "&& a.every(x=>!x.paused&&x.currentTime>=20) "
+                    "&& Math.max(...a.map(x=>x.currentTime))-Math.min(...a.map(x=>x.currentTime))<.1; }",
+                    timeout=15000,
+                )
+                # Let the section scheduler observe the new seek position before
+                # starting the slow-tempo clock measurement.
+                page.wait_for_timeout(1000)
+                page.evaluate("() => { window.__liveContinuousClickTimes = []; }")
+                page.wait_for_function("() => window.__liveContinuousClickTimes.length >= 6", timeout=8000)
+                slower_live_clicks = page.evaluate("() => window.__liveContinuousClickTimes.slice()")
+                slower_live_intervals = [b - a for a, b in zip(slower_live_clicks, slower_live_clicks[1:])]
+                assert all(abs(value - 60 / 108) < .08 for value in slower_live_intervals[-2:]), slower_live_intervals
+                page.evaluate("() => { document.getElementById('clickOn').checked = false; document.getElementById('clickOn').dispatchEvent(new Event('change')); }")
+                slower_measurement = page.evaluate("""async () => {
+                    const audio = window.__liveAudioElements[0], before = audio.currentTime, wallStart = window.__liveMasterOutput.context.currentTime;
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    const wallElapsed = window.__liveMasterOutput.context.currentTime - wallStart;
+                    return {before, after: audio.currentTime, elapsed: audio.currentTime - before, wallElapsed, ratio: (audio.currentTime - before) / wallElapsed, playbackRate: audio.playbackRate};
+                }""")
+                print("LIVE -10 BPM MEASUREMENT:", slower_measurement)
+                assert 0.83 <= slower_measurement["ratio"] <= 0.97, slower_measurement
                 page.locator("#stop").click()
                 assert not errors, errors
+
+                # The app shell and AudioWorklet must survive a real offline reload.
+                page.wait_for_function(
+                    "() => navigator.serviceWorker && navigator.serviceWorker.controller",
+                    timeout=20000,
+                )
+                page.wait_for_function(
+                    "() => document.querySelector('#offlineStatus').textContent.includes('พร้อมใช้งานออฟไลน์')",
+                    timeout=20000,
+                )
+                page.context.set_offline(True)
+                offline_response = page.reload(wait_until="load")
+                assert offline_response and offline_response.status == 200, offline_response
+                page.wait_for_function(
+                    "() => document.querySelector('#libraryStatus').textContent.includes('1 เพลงในคลัง')",
+                    timeout=15000,
+                )
+                page.locator("#library .song button").filter(has_text="เปิด").click()
+                page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('พร้อมเล่น')",
+                    timeout=30000,
+                )
+                page.locator("#play").click()
+                page.wait_for_function(
+                    "() => document.querySelector('#playStatus').textContent.includes('กำลังเล่น')",
+                    timeout=15000,
+                )
+                page.wait_for_function(
+                    "() => document.querySelector('#runtime').textContent.includes('DSP ready 4/4')",
+                    timeout=20000,
+                )
+                page.locator("#stop").click()
+                page.context.set_offline(False)
                 browser.close()
         finally:
             server.shutdown()

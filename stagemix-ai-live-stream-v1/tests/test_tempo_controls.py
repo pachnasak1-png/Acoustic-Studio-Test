@@ -1,4 +1,13 @@
+import json
 from pathlib import Path
+
+
+def test_live_click_scheduler_skips_late_beats_and_uses_a_longer_lookahead():
+    source = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
+    assert "if(when<now-.035)return null" in source
+    assert "o._stageMixWhen=t" in source
+    assert "nowSong=playbackClock(),lookAhead=.35" in source
+    assert "const t=Math.max(now,when)" in source
 
 
 def test_live_tempo_buttons_change_exactly_one_bpm():
@@ -73,10 +82,42 @@ def test_soundtouch_reports_startup_ready_and_runtime_underruns():
     assert "this._blockCount % 20 === 0" in processor
 
 
+def test_live_app_shell_is_cached_for_offline_launch():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "index.html").read_text(encoding="utf-8")
+    manifest = json.loads((root / "manifest.webmanifest").read_text(encoding="utf-8"))
+    worker = (root / "sw.js").read_text(encoding="utf-8")
+    assert manifest["start_url"] == "./index.html"
+    assert manifest["scope"] == "./"
+    assert 'rel="manifest" href="./manifest.webmanifest"' in source
+    assert 'navigator.serviceWorker.register("./sw.js")' in source
+    assert 'id="offlineStatus"' in source
+    assert "พร้อมใช้งานออฟไลน์" in source
+    assert 'cache.addAll(APP_SHELL)' in worker
+    assert '"./vendor/soundtouch/index.js"' in worker
+    assert '"./vendor/soundtouch/processOffline.js"' in worker
+    assert '"./vendor/soundtouch/SoundTouchNode.js"' in worker
+    assert '"./vendor/soundtouch/constants.js"' in worker
+    assert '"./vendor/soundtouch/soundtouch-processor.js"' in worker
+    assert 'request.mode === "navigate"' in worker
+    assert 'caches.match(indexUrl)' in worker
+    assert "self.clients.claim()" in worker
+
+
+def test_runtime_tempo_diagnostics_accept_native_pitch_worklet_rate():
+    source = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
+    assert "expectedWorkletRate=nativePitchTempo?1:rate" in source
+    assert "Math.abs(x.worklet-expectedWorkletRate)>.002" in source
+    assert "Math.abs(x.worklet-rate)>.002" not in source
+
+
 if __name__ == "__main__":
+    test_live_click_scheduler_skips_late_beats_and_uses_a_longer_lookahead()
     test_live_tempo_buttons_change_exactly_one_bpm()
     test_initial_count_in_runs_after_all_stems_are_seek_ready()
     test_section_count_in_prepares_all_stems_before_count_starts()
     test_pause_and_stop_cancel_pending_section_count_in()
     test_soundtouch_reports_startup_ready_and_runtime_underruns()
-    print("PASS: 1-BPM controls, Count-in cancellation, and SoundTouch startup readiness diagnostics")
+    test_live_app_shell_is_cached_for_offline_launch()
+    test_runtime_tempo_diagnostics_accept_native_pitch_worklet_rate()
+    print("PASS: 1-BPM controls, Count-in cancellation, native-pitch diagnostics, SoundTouch and offline app shell")

@@ -6,6 +6,9 @@ on:
       - 'stagemix-ai-live-stream-v1/**'
       - '.github/workflows/stagemix-pc-v3-check.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -23,12 +26,22 @@ jobs:
       - name: Verify StageMix Live V2.34 compatible Song Pack
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_pack_export.py
+      - name: Verify PC Song Pack reopen and edit round trip
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_pack_import.py
       - name: Verify Moises four-stem WAV import and Song Pack export
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_moises_import.py
+      - name: Verify job cancellation and malformed input handling
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_api_safety.py
       - name: Verify PC timeline Count-in and BPM metadata
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_timeline_editor.py
+      - name: Verify PC and Live tempo engine invariants
+        run: python stagemix-ai-studio-pc-v3/tests/test_tempo_engine.py
+      - name: Verify Live tempo controls, Count-in cancellation and offline shell
+        run: python stagemix-ai-live-stream-v1/tests/test_tempo_controls.py
       - name: Verify Windows runtime storage and disk preflight
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_windows_launcher.py
@@ -51,6 +64,7 @@ jobs:
           PY
           node --check /tmp/studio.js
           node --check /tmp/live.js
+          node --check stagemix-ai-live-stream-v1/sw.js
 
   windows-launcher:
     runs-on: windows-latest
@@ -162,6 +176,9 @@ jobs:
           } finally {
             Pop-Location
           }
+      - name: Verify launcher reuses an existing StageMix server without a duplicate port bind
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_windows_port_reuse.py
       - name: Install Windows CUDA 12.1 PyTorch build
         run: python -m pip install --no-cache-dir torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
       - name: Install StageMix dependencies on Windows
@@ -186,6 +203,9 @@ jobs:
       - name: Install StageMix runtime dependencies
         working-directory: stagemix-ai-studio-pc-v3
         run: python -m pip install --no-cache-dir -r requirements.txt
+      - name: Verify AI BPM detection across slow, medium, fast and triple-meter fixtures
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_bpm_analysis.py
       - name: Run real four-stem Demucs separation and Song Pack smoke test
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_demucs_cpu_smoke.py
@@ -200,10 +220,12 @@ jobs:
           python-version: '3.11'
       - name: Install Playwright
         run: python -m pip install --no-cache-dir playwright
-      - name: Install WebKit browser dependencies
-        run: python -m playwright install --with-deps webkit
+      - name: Install WebKit and Chromium browser dependencies
+        run: python -m playwright install --with-deps webkit chromium
       - name: Import Song Pack and test Live AudioWorklet in WebKit
         run: python stagemix-ai-studio-pc-v3/tests/test_live_webkit_smoke.py
+      - name: Verify Live service worker and offline reload in Chromium
+        run: python stagemix-ai-live-stream-v1/tests/test_offline_smoke.py
 
   package-pc-release:
     needs:
@@ -226,6 +248,21 @@ jobs:
             stagemix-ai-studio-pc-v3/requirements.txt \
             stagemix-ai-studio-pc-v3/vendor/soundtouch
           unzip -t release/StageMix-AI-Studio-PC-V3.zip
+          unzip -Z1 release/StageMix-AI-Studio-PC-V3.zip > release/contents.txt
+          for required in \
+            stagemix-ai-studio-pc-v3/README.md \
+            stagemix-ai-studio-pc-v3/START_WINDOWS.bat \
+            stagemix-ai-studio-pc-v3/app.py \
+            stagemix-ai-studio-pc-v3/analyzer.py \
+            stagemix-ai-studio-pc-v3/index.html \
+            stagemix-ai-studio-pc-v3/requirements.txt \
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/SoundTouchNode.js \
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/soundtouch-processor.js \
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/LICENSE \
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/MPL-2.0.txt \
+            stagemix-ai-studio-pc-v3/vendor/soundtouch/NOTICE.txt; do
+            grep -Fx "$required" release/contents.txt >/dev/null || { echo "Missing release file: $required"; exit 1; }
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: StageMix-AI-Studio-PC-V3

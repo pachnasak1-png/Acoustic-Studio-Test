@@ -8,6 +8,23 @@ echo       StageMix AI Studio PC V3
 echo ==========================================
 echo.
 
+REM Reuse an already-running StageMix server instead of starting a second copy on port 8765.
+set "POWERSHELL=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+set "CURL=%SystemRoot%\System32\curl.exe"
+if exist "%CURL%" goto :curl_health
+goto :powershell_health
+:curl_health
+"%CURL%" --noproxy "*" --fail --silent --max-time 2 http://127.0.0.1:8765/api/ping 2>nul | findstr /i /c:"true" | findstr /i /c:"StageMix-PC-V3-20261219-SECTION-COUNTIN-5" >nul
+if not errorlevel 1 goto :already_running
+:powershell_health
+if not exist "%POWERSHELL%" goto :python_setup
+"%POWERSHELL%" -NoProfile -Command "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/ping' -TimeoutSec 2; if ($r.ok -eq $true -and $r.build -eq 'StageMix-PC-V3-20261219-SECTION-COUNTIN-5') { exit 0 } } catch {}; exit 1" >nul 2>nul
+if not errorlevel 1 goto :already_running
+if not exist "%POWERSHELL%" goto :python_setup
+"%POWERSHELL%" -NoProfile -Command "$c = New-Object System.Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1',8765); exit 0 } catch { exit 1 } finally { $c.Close() }" >nul 2>nul
+if not errorlevel 1 goto :port_in_use
+
+:python_setup
 REM Reuse the existing project .venv and preserve PyTorch's default user model cache.
 REM A fresh environment needs at least 10 GB free on this drive.
 set "VENV=%~dp0.venv"
@@ -108,6 +125,23 @@ echo Keep this window open while using the Studio.
 "%PY%" -m uvicorn app:app --host 127.0.0.1 --port 8765
 pause
 exit /b 0
+
+:already_running
+echo.
+echo An existing StageMix server is already running at http://127.0.0.1:8765
+echo Reusing it. No second server or extra Python environment will be started.
+if defined STAGEMIX_TEST_NO_BROWSER goto :already_running_done
+start "" "http://127.0.0.1:8765"
+:already_running_done
+exit /b 0
+
+:port_in_use
+echo.
+echo Port 8765 is already in use by another or incompatible StageMix version.
+echo StageMix did not start a second server. Close the old StageMix terminal or other program, then retry.
+if defined STAGEMIX_TEST_NO_BROWSER exit /b 1
+pause
+exit /b 1
 
 :fail
 echo.
