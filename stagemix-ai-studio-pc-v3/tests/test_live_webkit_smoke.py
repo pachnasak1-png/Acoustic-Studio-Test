@@ -526,6 +526,7 @@ def main() -> None:
                 pc_page.evaluate("""() => {
                     masterPause();
                     analysis = {duration: 12, bpm: 120, beatTimes: [0, .5, 1, 1.5, 2, 2.5]};
+                    $("clickOn").checked = true;
                     document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = .05; });
                     window.__scheduledClickBeats = [];
                     window.__originalFireMasterClick = fireMasterClick;
@@ -732,10 +733,11 @@ def main() -> None:
                 pc_page.evaluate("""() => {
                     masterPause();
                     analysis = {duration: 60, bpm: 120, meter: 4,
-                        beatTimes: Array.from({length: 120}, (_, i) => i * .5)};
+                        beatTimes: Array.from({length: 120}, (_, i) => i < 42 ? i * .5 + .4 : i * .5 + .2)};
                     sections = [
                         {id: "intro", label: "Intro", startBeat: 0, startTime: 0, countInBars: 0},
-                        {id: "verse", label: "Verse", startBeat: 20, startTime: 10, countInBars: 1}
+                        {id: "verse", label: "Verse", startBeat: 20, startTime: 10.4, countInBars: 1},
+                        {id: "chorus", label: "Chorus", startBeat: 42, startTime: 21.2, countInBars: 1}
                     ];
                     $("baseBpm").value = "120";
                     $("playBpm").value = "120";
@@ -750,7 +752,7 @@ def main() -> None:
                     $("masterPlay").disabled = true;
                     $("masterPause").disabled = false;
                     $("masterStop").disabled = false;
-                    runMasterSectionCountIn(sections[1], 8, 10, 1, 4);
+                    runMasterSectionCountIn(sections[1], 8.4, 10.4, 1, 4);
                 }""")
                 pc_page.wait_for_function(
                     "() => document.querySelector('#transportStatus').textContent.includes('Count-in ก่อน Verse')",
@@ -762,11 +764,35 @@ def main() -> None:
                 )
                 section_resume = pc_page.evaluate("() => ({playing: masterPlaying, paused: getMasterAudio().map(a => a.paused), times: getMasterAudio().map(a => a.currentTime)})")
                 assert section_resume["playing"] and not any(section_resume["paused"]), section_resume
-                assert min(section_resume["times"]) >= 10 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
+                assert min(section_resume["times"]) >= 10.4 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
                 section_clicks = pc_page.evaluate("() => window.__sectionClickEvents")
                 assert len(section_clicks) >= 5, section_clicks
                 assert abs(section_clicks[-1]["when"] - section_clicks[-1]["contextNow"] - .02) < .01, section_clicks
                 assert section_clicks[-1]["beat"] == 0, section_clicks
+                pc_page.locator("#masterPause").click()
+                pc_page.evaluate("""() => {
+                    window.__sectionClickEvents = [];
+                    getMasterAudio().forEach(a => { a.pause(); a.currentTime = 19.2; });
+                    masterPlaying = true;
+                    $("masterPlay").disabled = true;
+                    $("masterPause").disabled = false;
+                    $("masterStop").disabled = false;
+                    runMasterSectionCountIn(sections[2], 19.2, 21.2, 1, 4);
+                }""")
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('Count-in ก่อน Chorus')",
+                    timeout=8000,
+                )
+                pc_page.wait_for_function(
+                    "() => document.querySelector('#transportStatus').textContent.includes('กำลังเล่น · เข้าท่อน Chorus')",
+                    timeout=12000,
+                )
+                section_resume_2 = pc_page.evaluate("() => ({playing: masterPlaying, paused: getMasterAudio().map(a => a.paused), times: getMasterAudio().map(a => a.currentTime)})")
+                assert section_resume_2["playing"] and not any(section_resume_2["paused"]), section_resume_2
+                assert min(section_resume_2["times"]) >= 21.2 and max(section_resume_2["times"]) - min(section_resume_2["times"]) < .15, section_resume_2
+                section_clicks_2 = pc_page.evaluate("() => window.__sectionClickEvents")
+                assert len(section_clicks_2) >= 5, section_clicks_2
+                assert section_clicks_2[-1]["beat"] == 2, section_clicks_2
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
 
