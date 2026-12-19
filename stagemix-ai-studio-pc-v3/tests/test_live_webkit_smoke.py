@@ -1,4 +1,3 @@
-import base64
 import json
 import math
 import struct
@@ -215,11 +214,15 @@ def main() -> None:
                 for sample_index in range(RATE * 24):
                     sample = int(1800 * math.sin(2 * math.pi * 440 * sample_index / RATE))
                     pc_count_wav.extend(struct.pack("<hh", sample, sample))
-                pc_count_data = "data:audio/wav;base64," + base64.b64encode(
+                pc_count_data = (
                     b"RIFF" + struct.pack("<I", 36 + len(pc_count_wav)) + b"WAVE"
                     + b"fmt " + struct.pack("<IHHIIHH", 16, 1, 2, RATE, RATE * 4, 4, 16)
                     + b"data" + struct.pack("<I", len(pc_count_wav)) + bytes(pc_count_wav)
-                ).decode("ascii")
+                )
+                pc_page.route(
+                    "**/pc-countin.wav",
+                    lambda route: route.fulfill(body=pc_count_data, content_type="audio/wav"),
+                )
                 section_count_result = pc_page.evaluate("""async (dataUrl) => {
                     const names = ["vocals", "drums", "bass", "other"];
                     for (const name of names) {
@@ -279,7 +282,7 @@ def main() -> None:
                     };
                     masterStop();
                     return result;
-                }""", pc_count_data)
+                }""", "/pc-countin.wav")
                 print("PC SECTION COUNT-IN WEBKIT (78 BPM, 10.4s + 21.2s):", section_count_result)
                 assert len(section_count_result["playTimes"]) == 8, section_count_result
                 assert all(5.9 <= delay <= 6.7 for delay in section_count_result["delays"]), section_count_result
