@@ -57,16 +57,17 @@ require_pc("osc._stageMixWhen=when", "Click events retain their scheduled AudioC
 require_pc("lookAhead=.30*rate", "Click scheduler keeps a 300 ms tempo-scaled scheduling horizon")
 require_pc('$("correctBpm").value=Number(d.bpm).toFixed(2);', "BPM correction field starts from the same detected BPM as the base tempo")
 require_pc("a.preservesPitch=nativePCPitchTempo", "PC transport keeps native pitch mode during playback")
-# PC section Count-in must seek each stem only to the destination once. The
-# stems stay parked there while Web Audio schedules the count-in, so there is
-# no second seek/readiness wait after the final count click.
-section_start = pc_source.index("async function runMasterSectionCountIn")
+# PC section Count-in must leave all stems playing and schedule clicks
+# against the live media clock, without pausing, seeking or restarting audio.
+section_start = pc_source.index("function runMasterSectionCountIn")
 section_end = pc_source.index("function setLoopA", section_start)
 section_count = pc_source[section_start:section_end]
-assert "a.currentTime=target" in section_count, "section Count-in prepares the destination before counting"
-assert "const countEndAt=startAt+(target-pre)/rate" in section_count, "section Count-in ends on the destination beat using the shared tempo"
-assert "list.forEach(a=>{a.currentTime=pre})" not in section_count, "section Count-in does not seek away from the destination"
-assert section_count.count("a.currentTime=target") == 1, "section Count-in performs only one destination seek"
-assert "const playPromises=list.map(a=>a.play())" in section_count, "all four stems restart together immediately after Count-in"
-
+assert "const when=previewContext.currentTime+Math.max(.02,(beatTime-now)/rate)" in section_count, "section Count-in follows the current media clock"
+assert "masterSectionCountInUntil=target" in section_count, "regular click scheduling is suppressed through the section entry beat"
+assert "cancelFutureMasterClicks();" in section_count, "pre-scheduled regular clicks are cancelled before Count-in clicks are queued"
+assert "fireMasterClick(when,i%meter,+$(\\"countVol\\").value)" in section_count, "section Count-in uses the configured Count-in volume"
+assert ".pause(" not in section_count, "section Count-in never pauses any stem"
+assert "currentTime=" not in section_count, "section Count-in never seeks or jumps any stem"
+assert "list.map(a=>a.play())" not in section_count, "section Count-in never restarts the stems"
+assert "masterSectionCountInUntil=-Infinity" in pc_source, "section click suppression is reset for a new playback session"
 print("PASS: PC/Live native pitch mode, SoundTouch fallback, 1-BPM controls, tempo-scaled Count-in, 4-stem routing and underrun diagnostics")
