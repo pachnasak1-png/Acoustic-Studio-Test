@@ -206,6 +206,9 @@ def main() -> None:
                     wait_until="load",
                 )
                 assert pc_response and pc_response.status == 200
+                # Grant WebKit a real user activation before exercising HTMLMediaElement.play().
+                pc_page.locator("#keyChoose").click()
+                pc_page.locator("#pcKeyClose").click()
                 # Exercise two PC section Count-ins at the same source positions as the
                 # user's reported 10.4s and 21.2s stops, using 156 -> 78 BPM.
                 pc_count_wav = bytearray()
