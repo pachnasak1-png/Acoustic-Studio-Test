@@ -296,7 +296,7 @@ def main() -> None:
                     $("bars").value = "2";
                     $("countOn").checked = true;
                     $("startVoiceOn").checked = false;
-                    $("clickOn").checked = false;
+                    $("clickOn").checked = true;
                     ready = true;
                     songStartSeconds = 0;
                     masterPlaying = false;
@@ -310,22 +310,26 @@ def main() -> None:
                         return originalPlay.call(this);
                     };
                     OscillatorNode.prototype.start = function(when) {
-                        window.__pcOpeningClickTimes.push(when);
+                        window.__pcOpeningClickTimes.push({when,kind:this._stageMixKind});
                         return originalOscillatorStart.call(this, when);
                     };
                     try {
                         await masterPlay();
+                        await new Promise(resolve => setTimeout(resolve, 1100));
                     } finally {
                         HTMLMediaElement.prototype.play = originalPlay;
                         OscillatorNode.prototype.start = originalOscillatorStart;
                     }
-                    const clickTimes = window.__pcOpeningClickTimes;
-                    const intervals = clickTimes.slice(1).map((time,i) => time-clickTimes[i]);
+                    const countTimes = window.__pcOpeningClickTimes.filter(event => event.kind === "count-in").map(event => event.when);
+                    const normalTimes = window.__pcOpeningClickTimes.filter(event => event.kind === "click").map(event => event.when);
+                    const intervals = countTimes.slice(1).map((time,i) => time-countTimes[i]);
                     const result = {
-                        clickTimes,
+                        clickTimes:countTimes,
                         intervals,
+                        normalTimes,
                         playTimes:window.__pcOpeningPlayTimes,
-                        handoff:window.__pcOpeningPlayTimes[0]-clickTimes[clickTimes.length-1],
+                        handoff:window.__pcOpeningPlayTimes[0]-countTimes[countTimes.length-1],
+                        firstBeatGap:normalTimes[0]-countTimes[countTimes.length-1],
                         playing:masterPlaying,
                         status:document.querySelector("#transportStatus").textContent
                     };
@@ -357,7 +361,9 @@ def main() -> None:
                 assert len(opening_count_result["clickTimes"]) == 8, opening_count_result
                 assert all(abs(value - 60/78) < .04 for value in opening_count_result["intervals"]), opening_count_result
                 assert len(opening_count_result["playTimes"]) == 4, opening_count_result
-                assert 0.62 <= opening_count_result["handoff"] <= 0.92, opening_count_result
+                assert abs(opening_count_result["handoff"]) < .06, opening_count_result
+                assert len(opening_count_result["normalTimes"]) >= 1, opening_count_result
+                assert abs(opening_count_result["firstBeatGap"] - 60/78) < .05, opening_count_result
                 assert opening_count_result["playing"], opening_count_result
                 # The synthetic audio elements and AudioContext were removed above.
                 # With a known source key, choosing a target key must calculate and apply
