@@ -248,40 +248,41 @@ def main() -> None:
                     analysis = {meter:4, beatTimes, downbeatOffset:.39};
                     $("playBpm").value = "78";
                     $("baseBpm").value = "156";
-                    masterTestToken++;
-                    masterPlaying = true;
-                    masterSectionBusy = false;
-                    masterCounting = false;
-                    window.__pcSectionClickTimes = [];
-                    const originalStart = OscillatorNode.prototype.start;
-                    OscillatorNode.prototype.start = function(when) {
-                        window.__pcSectionClickTimes.push(when);
-                        return originalStart.call(this, when);
+                    $("meter").value = "4";
+                    const fakeClock = {currentTime:0};
+                    const scheduled = [];
+                    const engine = new StageMixMetronomeEngine({
+                        context:fakeClock,
+                        scheduleClick:(when,beat,volume,kind) => scheduled.push({when,beat,volume,kind})
+                    });
+                    engine.configure({
+                        bpm:78,meter:4,rate:.5,anchorSongTime:0,anchorContextTime:0,
+                        beatTimes,sections:[
+                            {id:"verse",startBeat:26,countInBars:2},
+                            {id:"chorus",startBeat:54,countInBars:2}
+                        ],
+                        clickEnabled:false,clickVolume:.2,countVolume:.7
+                    });
+                    engine.running = true;
+                    fakeClock.currentTime = beatTimes[18] / .5 - .1;
+                    engine.tick();
+                    fakeClock.currentTime = beatTimes[46] / .5 - .1;
+                    engine.tick();
+                    engine.stop();
+                    const sectionClicks = scheduled.filter(event => event.kind === "section-count-in");
+                    return {
+                        clickTimes:sectionClicks.map(event => event.when),
+                        beats:sectionClicks.map(event => event.beat),
+                        kinds:sectionClicks.map(event => event.kind),
+                        volumes:sectionClicks.map(event => event.volume)
                     };
-                    const audios = names.map(name => document.getElementById("preview_" + name));
-                    try {
-                        for (const audio of audios) { audio.currentTime = beatTimes[18] - .02; await audio.play(); }
-                        await runMasterSectionCountIn({label:"Synthetic Verse",startBeat:26},beatTimes[18],beatTimes[26],2,4);
-                        window.__pcFirstSectionClicks = window.__pcSectionClickTimes.slice();
-                        cancelMasterClicks();
-                        window.__pcSectionClickTimes = [];
-                        for (const audio of audios) audio.currentTime = beatTimes[46] - .02;
-                        await runMasterSectionCountIn({label:"Synthetic Chorus",startBeat:54},beatTimes[46],beatTimes[54],2,4);
-                        window.__pcSectionClickTimes = window.__pcFirstSectionClicks.concat(window.__pcSectionClickTimes);
-                    } finally {
-                        OscillatorNode.prototype.start = originalStart;
-                    }
-                    const result = {
-                        clickTimes:window.__pcSectionClickTimes,
-                        paused:audios.map(audio => audio.paused),
-                        positions:audios.map(audio => audio.currentTime),
-                        playing:masterPlaying,
-                        busy:masterSectionBusy,
-                        status:document.querySelector("#transportStatus").textContent
-                    };
-                    masterStop();
-                    return result;
                 }""", "/pc-countin.wav")
+                print("PC METRONOME ENGINE WEBKIT (78 BPM, section markers 10.4s + 21.2s):", section_count_result)
+                assert len(section_count_result["clickTimes"]) == 16, section_count_result
+                intervals = [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(7)] + [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(8,15)]
+                assert all(abs(value - 60/78) < .02 for value in intervals), section_count_result
+                assert section_count_result["beats"] == [2,3,0,1,2,3,0,1] * 2, section_count_result
+                assert section_count_result["volumes"] == [.7] * 16, section_count_result
                 print("PC SECTION COUNT-IN WEBKIT (78 BPM, 10.4s + 21.2s):", section_count_result)
                 assert len(section_count_result["clickTimes"]) == 16, section_count_result
                 intervals = [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(7)] + [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(8,15)]
