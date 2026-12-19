@@ -155,6 +155,16 @@ def analyze_song(path: str, meter: int = 4, drum_path: str | None = None, rhythm
                 scores.append(float(np.dot(left, right) / denominator))
         return max(scores, default=0.0)
 
+    # Correct an octave-high tracker lock when the slower pulse has materially
+    # stronger periodic evidence. This is deliberately conservative: ordinary
+    # 120 BPM grooves also correlate at 60 BPM, so require a clear score margin.
+    if 100 <= tracker_bpm <= 160:
+        fast_pulse_score = onset_period_score(tracker_bpm)
+        slow_pulse_score = onset_period_score(tracker_bpm / 2.0)
+        if slow_pulse_score > 0.25 and slow_pulse_score > fast_pulse_score * 1.15:
+            tracker_bpm = tracker_bpm / 2.0
+            bpm = tracker_bpm
+
     if 40 <= tracker_bpm <= 120 and tracker_bpm * 2 <= 240:
         base_pulse_score = onset_period_score(tracker_bpm)
         double_pulse_score = onset_period_score(tracker_bpm * 2)
