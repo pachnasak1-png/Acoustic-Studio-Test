@@ -747,12 +747,13 @@ def main() -> None:
                     window.__sectionClickEvents = [];
                     window.__sectionOriginalFire = fireMasterClick;
                     fireMasterClick = (when, beat, volume) => window.__sectionClickEvents.push({when, beat, contextNow: previewContext.currentTime});
-                    getMasterAudio().forEach(a => { a.pause(); a.currentTime = 8; a.playbackRate = 1; });
+                    getMasterAudio().forEach(a => { a.pause(); a.currentTime = 8.3; a.playbackRate = 1; });
                     masterPlaying = true;
                     $("masterPlay").disabled = true;
                     $("masterPause").disabled = false;
                     $("masterStop").disabled = false;
-                    runMasterSectionCountIn(sections[1], 8.4, 10.4, 1, 4);
+                    getMasterAudio().forEach(a => a.play());
+                    startMasterSectionMonitor();
                 }""")
                 pc_page.wait_for_function(
                     "() => document.querySelector('#transportStatus').textContent.includes('Count-in ก่อน Verse')",
@@ -772,12 +773,13 @@ def main() -> None:
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("""() => {
                     window.__sectionClickEvents = [];
-                    getMasterAudio().forEach(a => { a.pause(); a.currentTime = 19.2; });
+                    getMasterAudio().forEach(a => { a.pause(); a.currentTime = 19.1; });
                     masterPlaying = true;
                     $("masterPlay").disabled = true;
                     $("masterPause").disabled = false;
                     $("masterStop").disabled = false;
-                    runMasterSectionCountIn(sections[2], 19.2, 21.2, 1, 4);
+                    getMasterAudio().forEach(a => a.play());
+                    startMasterSectionMonitor();
                 }""")
                 pc_page.wait_for_function(
                     "() => document.querySelector('#transportStatus').textContent.includes('Count-in ก่อน Chorus')",
