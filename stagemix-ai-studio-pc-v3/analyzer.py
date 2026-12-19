@@ -46,23 +46,25 @@ def analyze_song(path: str, meter: int = 4, drum_path: str | None = None, rhythm
         return np.clip(envelope / reference, 0.0, 2.0).astype(np.float32)
 
     mix_onset = normalized_onset(y)
-    stem_envelopes = [normalized_onset(audio) for name, audio in rhythm_inputs if name != "full_mix"]
-    active_stems = [env for env in stem_envelopes if env.size and float(np.max(env)) > 0.05]
+    stem_envelopes = [
+        (name, normalized_onset(audio))
+        for name, audio in rhythm_inputs if name != "full_mix"
+    ]
+    active_stems = [
+        (name, env) for name, env in stem_envelopes
+        if env.size and float(np.max(env)) > 0.05
+    ]
     if active_stems:
         # The strongest transient evidence across the available stems is blended
         # with the original mix, so a weak/sparse drum stem cannot dominate.
-        stem_onset = np.maximum.reduce(active_stems)
+        stem_onset = np.maximum.reduce([env for _, env in active_stems])
         common_length = min(mix_onset.size, stem_onset.size)
         onset = (0.45 * mix_onset[:common_length] + 0.55 * stem_onset[:common_length]).astype(np.float32)
-        rhythm_source = "full_mix+" + "+".join(
-            name for name, audio in rhythm_inputs if name != "full_mix"
-            and any(env.size and float(np.max(env)) > 0.05
-                   for env in [normalized_onset(audio)])
-        )
+        rhythm_sources = ["full_mix"] + [name for name, _ in active_stems]
     else:
         onset = mix_onset
-        rhythm_source = "full_mix"
-    rhythm_sources = [rhythm_source_part for rhythm_source_part in rhythm_source.split("+")]
+        rhythm_sources = ["full_mix"]
+    rhythm_source = "+".join(rhythm_sources)
     # A 256-sample hop gives beat timestamps finer than the old 23 ms grid;
     # the coarser grid caused measurable BPM bias at faster tempos.
     hop = 256
