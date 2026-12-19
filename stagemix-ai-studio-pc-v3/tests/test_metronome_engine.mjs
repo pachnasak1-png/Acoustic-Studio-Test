@@ -37,7 +37,7 @@ assert.equal(engine.handledSections.has("already-played"), true, "completed sect
 assert.equal(engine.handledSections.has("upcoming"), false, "upcoming section must be re-armed");
 
 // The upcoming section is now scheduled on the new 90 BPM grid.
-clock.currentTime = 5.8;
+clock.currentTime = 6.4;
 engine.tick();
 const upcoming = scheduled.filter(x => x.kind === "section-count-in" && x.beatIndex >= 12 && x.beatIndex < 16);
 assert.equal(upcoming.length, 4, upcoming);
@@ -47,7 +47,7 @@ assert.deepEqual(upcoming.map(x => x.beat), [0, 1, 2, 3]);
 assert.equal(engine.handledSections.has("upcoming"), true);
 
 // A second tempo edit after the target has passed must not replay that section.
-clock.currentTime = 8.1;
+clock.currentTime = 9.4;
 for (let i = scheduled.length - 1; i >= 0; i--) {
   if (scheduled[i].when > clock.currentTime + 0.012) scheduled.splice(i, 1);
 }
