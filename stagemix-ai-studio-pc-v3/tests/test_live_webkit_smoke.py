@@ -316,7 +316,7 @@ def main() -> None:
                     };
                     try {
                         await masterPlay();
-                        await new Promise(resolve => setTimeout(resolve, 1100));
+                        await new Promise(resolve => setTimeout(resolve, 6700));
                     } finally {
                         AudioBufferSourceNode.prototype.start = originalSourceStart;
                         OscillatorNode.prototype.start = originalOscillatorStart;
