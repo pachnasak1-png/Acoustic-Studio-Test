@@ -126,7 +126,7 @@ require("suggestedSongStartSeconds", "AI estimates first audible Song Start sepa
 require('id="songStartInput"', "Song Start has a precise numeric control")
 require('startMarker.id="songStartMarker"', "DAW timeline displays a draggable Song Start marker")
 require('className="timeline-waveform"', "each stem has a waveform display")
-require("a.currentTime=start", "PC seeks all four stems to the selected Song Start")
+require("audio.currentTime=start", "PC seeks all four stems to the selected Song Start")
 require('async function speakStartCue(token)', "PC can speak START before Count-in")
 require('await speakStartCue(token)', "spoken START is awaited before Count-in")
 assert '"songStartSeconds":song_start_seconds' in pc_api, "Song Pack preserves the selected Song Start"
