@@ -104,7 +104,14 @@ export class StageMixMetronomeEngine {
     if (this.running) this.tick();
   }
 
-  setClickEnabled(enabled) { this.clickEnabled = Boolean(enabled); }
+  setClickEnabled(enabled) {
+    const next = Boolean(enabled), wasEnabled = this.clickEnabled;
+    this.clickEnabled = next;
+    if (next && !wasEnabled && this.running) {
+      this.nextBeat = this.findBeatAtOrAfter(this.songTimeAt(this.context.currentTime) + 0.061);
+      this.tick();
+    }
+  }
 
   scheduleCountIn({ bars, meter = this.meter, startContextTime = this.context.currentTime + 0.08, volume = this.countVolume }) {
     const nBars = Number(bars), nMeter = Number(meter);
