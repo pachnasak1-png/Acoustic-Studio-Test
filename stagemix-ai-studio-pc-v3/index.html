@@ -242,10 +242,10 @@ async function masterPlay(){
   if((requestedStart<=.05||Math.abs(requestedStart-songStartSeconds)<=.05)&&$("countOn").checked){
    masterCounting=true;$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;
    await speakStartCue(token);if(token!==masterTestToken)return;
-   const meter=Number($("meter").value)||4,bars=Number($("bars").value)||2,engine=ensureMetronomeEngine(),gridAnchorSongTime=Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0;
-   engine.configure({bpm:getMasterBpm(),meter,rate,anchorSongTime:start,gridAnchorSongTime,anchorContextTime:now+.1,sections:[],clickEnabled:false,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
+   const cueNow=previewContext.currentTime,meter=Number($("meter").value)||4,bars=Number($("bars").value)||2,engine=ensureMetronomeEngine(),gridAnchorSongTime=Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0;
+   engine.configure({bpm:getMasterBpm(),meter,rate,anchorSongTime:start,gridAnchorSongTime,anchorContextTime:cueNow+.1,sections:[],clickEnabled:false,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
    const firstBeatIndex=engine.findBeatAtOrAfter(start),firstBeatSongTime=engine.beatSongTime(firstBeatIndex),beatOneOffsetContext=Math.max(0,(firstBeatSongTime-start)/rate);
-   const cue=engine.scheduleCountIn({bars,meter,startContextTime:now+.1,volume:+$("countVol").value});
+   const cue=engine.scheduleCountIn({bars,meter,startContextTime:cueNow+.1,volume:+$("countVol").value});
    audibleStartContext=cue.endContextTime-beatOneOffsetContext;openingCountInUsed=true;
    $("transportStatus").textContent="Count-in "+bars+" ห้อง · Master Clock";
   }
