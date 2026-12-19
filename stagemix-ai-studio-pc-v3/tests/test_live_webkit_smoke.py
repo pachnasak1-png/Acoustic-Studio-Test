@@ -861,7 +861,7 @@ def main() -> None:
                         if (window.__pcCaptureActualClick) {
                             window.__pcActualClickEvents.push({
                                 when, contextNow: previewContext.currentTime,
-                                audioNow: masterTransportStartSong + (when-masterTransportStartContext)*masterTransportRate,
+                                audioNow: getMasterPosition(),
                                 beatIndex: this._stageMixBeatIndex
                             });
                         }
