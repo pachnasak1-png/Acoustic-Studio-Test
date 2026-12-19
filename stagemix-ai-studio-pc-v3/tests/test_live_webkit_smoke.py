@@ -507,7 +507,7 @@ def main() -> None:
                     timeout=10000,
                 )
                 # Change PC key while all four real stem processors are connected.
-                pc_page.wait_for_function("() => Object.keys(pitchNodes).length === 4", timeout=10000)
+                pc_page.wait_for_function("() => masterPitchNodes.length === 4", timeout=10000)
                 pc_page.evaluate("""() => {
                     window.__pcPitchParamWrites = [];
                     window.__pcOriginalSetTargetAtTime = AudioParam.prototype.setTargetAtTime;
