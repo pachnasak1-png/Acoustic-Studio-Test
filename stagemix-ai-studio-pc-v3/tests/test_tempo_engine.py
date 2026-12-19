@@ -65,7 +65,7 @@ section_count = pc_source[section_start:section_end]
 assert "const when=previewContext.currentTime+Math.max(.02,(beatTime-now)/rate)" in section_count, "section Count-in follows the current media clock"
 assert "masterSectionCountInUntil=target" in section_count, "regular click scheduling is suppressed through the section entry beat"
 assert "cancelFutureMasterClicks();" in section_count, "pre-scheduled regular clicks are cancelled before Count-in clicks are queued"
-assert "fireMasterClick(when,i%meter,+$(\\"countVol\\").value)" in section_count, "section Count-in uses the configured Count-in volume"
+assert 'fireMasterClick(when,i%meter,+$("countVol").value)' in section_count, "section Count-in uses the configured Count-in volume"
 assert ".pause(" not in section_count, "section Count-in never pauses any stem"
 assert "currentTime=" not in section_count, "section Count-in never seeks or jumps any stem"
 assert "list.map(a=>a.play())" not in section_count, "section Count-in never restarts the stems"
