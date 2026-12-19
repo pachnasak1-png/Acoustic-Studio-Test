@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-def analyze_song(path: str, meter: int = 4) -> dict:
+def analyze_song(path: str, meter: int = 4, drum_path: str | None = None) -> dict:
     """Estimate BPM, beat grid and likely section boundaries.
 
     Section boundaries and labels are suggestions. They must be reviewed in
@@ -16,11 +16,23 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     if y.size < sr * 8:
         raise ValueError("เพลงสั้นเกินไปสำหรับวิเคราะห์โครงสร้าง (ต้องยาวอย่างน้อย 8 วินาที)")
     duration = float(y.size / sr)
+    # Keep harmony/section analysis on the full mix, but derive rhythmic timing
+    # from the isolated drum stem whenever the job provides it.
+    rhythm_y = y
+    rhythm_source = "full_mix"
+    if drum_path:
+        drum_y, drum_sr = librosa.load(drum_path, sr=sr, mono=True)
+        if drum_y.size < sr * 8:
+            raise ValueError("Stem กลองสั้นเกินไปสำหรับวิเคราะห์จังหวะ")
+        if abs((drum_y.size / sr) - duration) > 0.25:
+            raise ValueError("ความยาว Stem กลองไม่ตรงกับเพลงรวม")
+        rhythm_y = drum_y
+        rhythm_source = "drums_stem"
     # A 256-sample hop gives beat timestamps finer than the old 23 ms grid;
     # the coarser grid caused measurable BPM bias at faster tempos.
     hop = 256
 
-    onset = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
+    onset = librosa.onset.onset_strength(y=rhythm_y, sr=sr, hop_length=hop)
     tempo_arr, beat_frames = librosa.beat.beat_track(
         onset_envelope=onset, sr=sr, hop_length=hop,
         units="frames", trim=False
@@ -142,6 +154,19 @@ def analyze_song(path: str, meter: int = 4) -> dict:
     if not 40 <= bpm <= 240:
         raise ValueError("AI ประเมิน BPM อยู่นอกช่วง 40–240 กรุณากำหนด BPM เอง")
 
+    # Fit pulse period and phase against drum transients together. The periodic
+    # phase lets the grid be extrapolated backward to the song beginning.
+    refined_bpm, refined_phase = refined_grid_tempo_and_phase(60.0 / tracker_bpm)
+    if 40 <= refined_bpm <= 240:
+        bpm = refined_bpm
+        period = 60.0 / bpm
+        first_index = int(np.ceil((0.0 - refined_phase) / period))
+        last_index = int(np.floor((duration - 1e-6 - refined_phase) / period))
+        beat_times = refined_phase + np.arange(first_index, last_index + 1, dtype=np.float64) * period
+        beat_times = beat_times[(beat_times >= 0) & (beat_times < duration)]
+    if len(beat_times) < 8:
+        raise ValueError("AI หา Beat Grid จากเสียงกลองได้ไม่เพียงพอ กรุณาตรวจ Stem กลอง")
+
     # Chroma novelty suggests possible arrangement changes, not semantic labels.
     chroma = librosa.feature.chroma_stft(y=y, sr=sr, hop_length=hop)
     # Estimate the musical key from the song-wide chroma profile; users can override it in PC.
@@ -227,6 +252,8 @@ def analyze_song(path: str, meter: int = 4) -> dict:
         "duration": round(duration, 3),
         "bpm": round(bpm, 2),
         "tempoTrackerBpm": round(tracker_bpm, 2),
+        "rhythmSource": rhythm_source,
+        "drumPhaseFit": True,
         "tempoDoubleCandidateBpm": round(double_time_candidate_bpm, 2) if double_time_candidate_bpm else None,
         "tempoHalfCandidateBpm": round(half_time_candidate_bpm, 2) if half_time_candidate_bpm else None,
         "tempoHalfCandidateOffset": round(half_time_candidate_offset, 4) if half_time_candidate_offset is not None else None,
