@@ -193,8 +193,8 @@ function cancelFutureMasterClicks(){if(!previewContext)return;const cutoff=previ
 function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTimer=null}if(metronomeEngine)metronomeEngine.stop()}
 function ensureMetronomeEngine(){
  if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
+ if(metronomeEngine&&metronomeEngine.context!==previewContext){metronomeEngine.stop();metronomeEngine=null;clickBus=null}
  if(!clickBus){clickBus=previewContext.createGain();clickBus.connect(ensureMasterBus())}
- if(metronomeEngine&&metronomeEngine.context!==previewContext){metronomeEngine.stop();metronomeEngine=null}
  if(!metronomeEngine){
   if(!window.StageMixMetronomeEngine)throw Error("โหลด Metronome Engine ไม่สำเร็จ กรุณารีเฟรชหน้า PC");
   metronomeEngine=new window.StageMixMetronomeEngine({context:previewContext,scheduleClick:(when,beat,volume,kind,beatIndex)=>fireMasterClick(when,beat,volume,beatIndex,kind)});
