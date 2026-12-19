@@ -191,16 +191,31 @@ function fireMasterClick(when,beat,volume){
 function cancelMasterClicks(){masterCueNodes.forEach(n=>{try{n.stop()}catch{}});masterCueNodes=[]}
 function cancelFutureMasterClicks(){if(!previewContext)return;const cutoff=previewContext.currentTime+.012;masterCueNodes.slice().forEach(n=>{if(Number(n._stageMixWhen)>cutoff){try{n.stop()}catch{}}})}
 function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTimer=null}if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}
+function getMetronomePeriod(){return 60/getMasterBpm()}
+function getMetronomeGrid(){
+ const basePeriod=60/getBaseBpm(),raw=Number(analysis?.downbeatOffset??analysis?.firstBeatTime);
+ const anchor=Number.isFinite(raw)?raw:songStartSeconds;
+ return {anchor,period:basePeriod};
+}
+function getMetronomeBeatIndexAt(time){
+ const {anchor,period}=getMetronomeGrid(),position=(Number(time)-anchor)/period;
+ const nearest=Math.round(position);
+ return Math.max(0,Math.abs(anchor+nearest*period-Number(time))<=.06?nearest:Math.ceil(position));
+}
 function scheduleMasterClick(firstBeatIndex=null){
  cancelFutureMasterClicks();if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}if(!$("clickOn").checked||!masterPlaying)return;
- const beatTimes=analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:null;
- const rate=masterRate(),period=60/getBaseBpm();
- const currentSongTime=Math.max(songStartSeconds,getMasterAudio()[0]?.currentTime||0),detectedNext=beatTimes?Math.max(0,beatTimes.findIndex(t=>t>=currentSongTime-.06)):Math.max(0,Math.ceil((currentSongTime-songStartSeconds-.06)/period));nextBeatIndex=Number.isInteger(firstBeatIndex)?Math.max(firstBeatIndex,detectedNext):detectedNext;if(beatTimes&&nextBeatIndex===0&&beatTimes.every(t=>t<currentSongTime-.02))nextBeatIndex=beatTimes.length;
+ const rate=masterRate(),grid=getMetronomeGrid(),period=grid.period;
+ const currentSongTime=Math.max(songStartSeconds,getMasterAudio()[0]?.currentTime||0);
+ const detectedNext=getMetronomeBeatIndexAt(currentSongTime);
+ nextBeatIndex=Number.isInteger(firstBeatIndex)?Math.max(firstBeatIndex,detectedNext):detectedNext;
  masterClickTimer=setInterval(()=>{
   if(!masterPlaying||!previewContext)return;
   const nowSong=getMasterAudio()[0]?.currentTime||0,lookAhead=.30*rate;
-  if(beatTimes){while(nextBeatIndex<beatTimes.length&&beatTimes[nextBeatIndex]<nowSong+lookAhead){const t=beatTimes[nextBeatIndex];if(t>=nowSong-.06)fireMasterClick(previewContext.currentTime+Math.max(0,(t-nowSong)/rate),nextBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);nextBeatIndex++}}
-  else{while(songStartSeconds+nextBeatIndex*period<nowSong+lookAhead){const t=songStartSeconds+nextBeatIndex*period;if(t>=Math.max(nowSong,songStartSeconds)-.06)fireMasterClick(previewContext.currentTime+Math.max(0,(t-nowSong)/rate),nextBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);nextBeatIndex++}}
+  while(grid.anchor+nextBeatIndex*period<nowSong+lookAhead){
+   const beatTime=grid.anchor+nextBeatIndex*period;
+   if(beatTime>=nowSong-.06)fireMasterClick(previewContext.currentTime+Math.max(0,(beatTime-nowSong)/rate),nextBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);
+   nextBeatIndex++;
+  }
  },25);
 }
 function updateMasterUI(){
@@ -217,11 +232,11 @@ async function masterPlay(){
   if(!await waitForMasterAudioReady(list,start,token))return;
   if((requestedStart<=0.05||Math.abs(requestedStart-songStartSeconds)<=0.05)&&$("countOn").checked){
    masterCounting=true;$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;$("transportStatus").textContent="เตรียมเสียง START ก่อน Count-in";await speakStartCue(token);if(token!==masterTestToken)return;$("transportStatus").textContent="Count-in "+$("bars").value+" ห้อง";
-   const bars=Number($("bars").value)||2,meter=Number($("meter").value)||4,total=bars*meter,period=60/getMasterBpm(),vol=+$("countVol").value,cueStart=previewContext.currentTime+.08;
+   const bars=Number($("bars").value)||2,meter=Number($("meter").value)||4,total=bars*meter,period=getMetronomePeriod(),vol=+$("countVol").value,cueStart=previewContext.currentTime+.08;
    for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(cueStart+i*period,i%meter,vol)}
    const countInEnd=cueStart+total*period,countInWait=Math.max(0,(countInEnd-previewContext.currentTime)*1000);await new Promise(resolve=>setTimeout(resolve,countInWait));if(token!==masterTestToken)return;masterCounting=false;
   }
-  const firstBeatIndex=$("clickOn").checked&&analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes.findIndex(t=>Math.abs(Number(t)-start)<=.06):-1;
+  const grid=getMetronomeGrid(),gridBeatIndex=Math.round((start-grid.anchor)/grid.period),firstBeatIndex=$("clickOn").checked&&gridBeatIndex>=0&&Math.abs(grid.anchor+gridBeatIndex*grid.period-start)<=.06?gridBeatIndex:-1;
   const playPromises=list.map(a=>a.play());masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;
   scheduleMasterClick(firstBeatIndex>=0?firstBeatIndex+1:null);
   if(firstBeatIndex>=0)fireMasterClick(previewContext.currentTime+.02,firstBeatIndex%(Number($("meter").value)||4),+$("clickVol").value);
@@ -274,7 +289,7 @@ function toggleLoop(){if(loopA===null||loopB===null||loopB<=loopA){$("transportS
 
 async function previewCue(countIn){
  if(!ready)return;
- try{await ensureMasterAudio();masterPause();const token=masterTestToken;const bars=countIn?(Number($("bars").value)||2):1,meter=Number($("meter").value)||4,total=countIn?bars*meter:meter,period=60/getMasterBpm(),vol=+(countIn?$("countVol").value:$("clickVol").value);$("transportStatus").textContent=countIn?"กำลังทดสอบ Count-in":"กำลังทดสอบ Click";
+ try{await ensureMasterAudio();masterPause();const token=masterTestToken;const bars=countIn?(Number($("bars").value)||2):1,meter=Number($("meter").value)||4,total=countIn?bars*meter:meter,period=getMetronomePeriod(),vol=+(countIn?$("countVol").value:$("clickVol").value);$("transportStatus").textContent=countIn?"กำลังทดสอบ Count-in":"กำลังทดสอบ Click";
  const cueStart=previewContext.currentTime+.08;for(let i=0;i<total;i++){if(token!==masterTestToken)return;fireMasterClick(cueStart+i*period,i%meter,vol)}
  await new Promise(resolve=>setTimeout(resolve,total*period*1000));if(token===masterTestToken)$("transportStatus").textContent="ทดสอบเสร็จแล้ว";
  }catch(e){$("transportStatus").textContent="ทดสอบเสียงไม่สำเร็จ: "+e.message}
@@ -481,12 +496,13 @@ function nudgeBeatOffset(delta){const input=$("beatOffset"),current=Number(input
 $("beatOffsetDown").onclick=()=>nudgeBeatOffset(-.01);$("beatOffsetUp").onclick=()=>nudgeBeatOffset(.01);
 $("songStartInput").addEventListener("change",()=>setSongStartSeconds($("songStartInput").value,true));$("useSuggestedStart").onclick=()=>{if(analysis&&Number.isFinite(Number(analysis.suggestedSongStartSeconds)))setSongStartSeconds(analysis.suggestedSongStartSeconds,true)};$("startVoiceVol").oninput=()=>$("startVoicePct").textContent=Math.round(+$ ("startVoiceVol").value*100)+"%";
 $("applyOffset").onclick=()=>{
+  if(masterPlaying||masterCounting){$("analysisSummary").textContent="กรุณาหยุดเพลงก่อนปรับ Beat 1 เพื่อให้ Metronome เริ่มใช้ตำแหน่งใหม่อย่างถูกต้อง";return}
  if(!analysis||!Array.isArray(analysis.beatTimes)||!analysis.beatTimes.length)return;
  const next=Number($("beatOffset").value);if(!Number.isFinite(next)||next<0||next>5){$("analysisSummary").textContent="Beat 1 Offset ต้องอยู่ระหว่าง 0 ถึง 5 วินาที";return}
  const delta=next-Number(analysis.downbeatOffset||0);
  if(analysis.beatTimes.some(t=>t+delta<0||t+delta>analysis.duration)){ $("analysisSummary").textContent="Beat 1 Offset ทำให้ Beat บางตำแหน่งอยู่นอกเพลง";return }
  analysis.beatTimes=analysis.beatTimes.map(t=>Number((t+delta).toFixed(4)));
- analysis.firstBeatTime=analysis.beatTimes[0];analysis.downbeatOffset=next;
+ analysis.firstBeatTime=analysis.beatTimes[0];analysis.downbeatOffset=next;nextBeatIndex=0;cancelFutureMasterClicks();
  sections.forEach(m=>{if(Number.isInteger(m.startBeat)&&analysis.beatTimes[m.startBeat]!=null)m.startTime=analysis.beatTimes[m.startBeat]});
  sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((x,i)=>x.endTime=i+1<sections.length?sections[i+1].startTime:analysis.duration);renderMarkers();
  $("analysisSummary").textContent="ปรับ Beat 1 แล้ว · "+next.toFixed(2)+" วินาที · ตรวจตำแหน่งท่อนอีกครั้ง";
