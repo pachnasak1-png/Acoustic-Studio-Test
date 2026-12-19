@@ -870,10 +870,9 @@ def main() -> None:
                     OscillatorNode.prototype.start = window.__pcOriginalOscillatorStartForSoak;
                 }""")
 
-                # Exercise the section transition Count-in with real four-stem media.
-                # All tracks must buffer at the pre-roll and target positions before
-                # the Count-in and resumed playback begin.
-                pc_page.evaluate("""() => {
+                # Exercise section Count-in while all four real media elements keep playing.
+                # The cue must schedule clicks on the live media clock without pause/seek/restart.
+                pc_page.evaluate("""async () => {
                     masterPause();
                     analysis = {duration: 60, bpm: 120, meter: 4,
                         beatTimes: Array.from({length: 120}, (_, i) => i * .5)};
@@ -887,38 +886,42 @@ def main() -> None:
                     $("clickOn").checked = true;
                     $("sectionCountOn").checked = true;
                     window.__sectionClickEvents = [];
+                    window.__sectionInterruptions = [];
                     window.__sectionOriginalFire = fireMasterClick;
-                    fireMasterClick = (when, beat, volume) => window.__sectionClickEvents.push({when, beat, contextNow: previewContext.currentTime, audioNow: getMasterAudio()[0]?.currentTime || 0, playing: masterPlaying, counting: masterCounting});
-                    getMasterAudio().forEach(a => { a.pause(); a.currentTime = 8; a.playbackRate = 1; });
+                    fireMasterClick = (when, beat, volume) => window.__sectionClickEvents.push({
+                        when, beat, contextNow: previewContext.currentTime,
+                        audioNow: getMasterAudio()[0]?.currentTime || 0,
+                        playing: masterPlaying, counting: masterCounting
+                    });
+                    getMasterAudio().forEach(a => {
+                        a.pause(); a.currentTime = 8; a.playbackRate = 1;
+                        a.addEventListener("pause", () => window.__sectionInterruptions.push({type:"pause",time:a.currentTime}));
+                        a.addEventListener("seeking", () => window.__sectionInterruptions.push({type:"seeking",time:a.currentTime}));
+                    });
+                    await Promise.all(getMasterAudio().map(a => a.play()));
                     masterPlaying = true;
-                    $("masterPlay").disabled = true;
-                    $("masterPause").disabled = false;
-                    $("masterStop").disabled = false;
+                    masterCounting = false;
+                    masterSectionBusy = false;
+                    masterHandledSections.clear();
                     runMasterSectionCountIn(sections[1], 8, 10, 1, 4);
                 }""")
                 pc_page.wait_for_function(
-                    "() => document.querySelector('#transportStatus').textContent.includes('Count-in ก่อน Verse')",
-                    timeout=8000,
-                )
-                pc_page.wait_for_function(
-                    "() => document.querySelector('#transportStatus').textContent.includes('กำลังเล่น · เข้าท่อน Verse')",
+                    "() => getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused && a.currentTime >= 10.05)",
                     timeout=12000,
                 )
-                section_resume = pc_page.evaluate("() => ({playing: masterPlaying, paused: getMasterAudio().map(a => a.paused), times: getMasterAudio().map(a => a.currentTime)})")
+                section_resume = pc_page.evaluate("""() => ({
+                    playing: masterPlaying,
+                    paused: getMasterAudio().map(a => a.paused),
+                    times: getMasterAudio().map(a => a.currentTime),
+                    interruptions: window.__sectionInterruptions,
+                    clicks: window.__sectionClickEvents
+                })""")
                 assert section_resume["playing"] and not any(section_resume["paused"]), section_resume
                 assert min(section_resume["times"]) >= 10 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
-                section_clicks = pc_page.evaluate("() => window.__sectionClickEvents")
-                assert len(section_clicks) >= 5, section_clicks
-                section_downbeat = next((event for event in section_clicks if event["playing"] and not event["counting"] and event["beat"] == 0), None)
-                assert section_downbeat is not None, section_clicks
-                # Section Count-in may resume after the media clock has advanced while
-                # the AudioContext clock is held by the deterministic WebKit fixture.
-                # Validate the scheduled delay against the actual media position instead
-                # of assuming every downbeat is exactly 20 ms in the future.
-                for event in section_clicks:
-                    if event["playing"] and not event["counting"]:
-                        expected_delay = max(0, 10 + event["beat"] * .5 - event["audioNow"])
-                        assert abs((event["when"] - event["contextNow"]) - expected_delay) < .07, event
+                assert not section_resume["interruptions"], section_resume
+                assert len(section_resume["clicks"]) == 4, section_resume
+                assert [event["beat"] for event in section_resume["clicks"]] == [0, 1, 2, 3], section_resume
+                assert all(event["playing"] and not event["counting"] for event in section_resume["clicks"]), section_resume
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
                 
