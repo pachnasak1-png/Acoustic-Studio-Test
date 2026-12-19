@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-def analyze_song(path: str, meter: int = 4, drum_path: str | None = None) -> dict:
+def analyze_song(path: str, meter: int = 4, drum_path: str | None = None, rhythm_paths: dict[str, str] | None = None) -> dict:
     """Estimate BPM, beat grid and likely section boundaries.
 
     Section boundaries and labels are suggestions. They must be reviewed in
@@ -16,18 +16,53 @@ def analyze_song(path: str, meter: int = 4, drum_path: str | None = None) -> dic
     if y.size < sr * 8:
         raise ValueError("เพลงสั้นเกินไปสำหรับวิเคราะห์โครงสร้าง (ต้องยาวอย่างน้อย 8 วินาที)")
     duration = float(y.size / sr)
-    # Keep harmony/section analysis on the full mix, but derive rhythmic timing
-    # from the isolated drum stem whenever the job provides it.
-    rhythm_y = y
-    rhythm_source = "full_mix"
-    if drum_path:
-        drum_y, drum_sr = librosa.load(drum_path, sr=sr, mono=True)
-        if drum_y.size < sr * 8:
-            raise ValueError("Stem กลองสั้นเกินไปสำหรับวิเคราะห์จังหวะ")
-        if abs((drum_y.size / sr) - duration) > 0.25:
-            raise ValueError("ความยาว Stem กลองไม่ตรงกับเพลงรวม")
-        rhythm_y = drum_y
-        rhythm_source = "drums_stem"
+    # Analyze the full mix on every song. Available stems are additional evidence,
+    # never a requirement: a song without drums must still be analyzable.
+    rhythm_inputs: list[tuple[str, object]] = [("full_mix", y)]
+    supplied_paths = dict(rhythm_paths or {})
+    if drum_path and "drums" not in supplied_paths:
+        supplied_paths["drums"] = drum_path
+    for source_name in ("drums", "bass", "other", "vocals"):
+        source_path = supplied_paths.get(source_name)
+        if not source_path:
+            continue
+        try:
+            stem_y, _ = librosa.load(source_path, sr=sr, mono=True)
+            if stem_y.size < sr * 8 or abs((stem_y.size / sr) - duration) > 0.25:
+                continue
+            rhythm_inputs.append((source_name, stem_y))
+        except (OSError, ValueError):
+            # A missing/unreadable optional stem must not block full-mix analysis.
+            continue
+    # A 256-sample hop gives beat timestamps finer than the old 23 ms grid;
+    # the coarser grid caused measurable BPM bias at faster tempos.
+    hop = 256
+
+    def normalized_onset(audio: object) -> np.ndarray:
+        envelope = librosa.onset.onset_strength(y=audio, sr=sr, hop_length=hop)
+        reference = float(np.percentile(envelope, 95)) if envelope.size else 0.0
+        if not np.isfinite(reference) or reference <= 1e-8:
+            return np.zeros_like(envelope, dtype=np.float32)
+        return np.clip(envelope / reference, 0.0, 2.0).astype(np.float32)
+
+    mix_onset = normalized_onset(y)
+    stem_envelopes = [normalized_onset(audio) for name, audio in rhythm_inputs if name != "full_mix"]
+    active_stems = [env for env in stem_envelopes if env.size and float(np.max(env)) > 0.05]
+    if active_stems:
+        # The strongest transient evidence across the available stems is blended
+        # with the original mix, so a weak/sparse drum stem cannot dominate.
+        stem_onset = np.maximum.reduce(active_stems)
+        common_length = min(mix_onset.size, stem_onset.size)
+        onset = (0.45 * mix_onset[:common_length] + 0.55 * stem_onset[:common_length]).astype(np.float32)
+        rhythm_source = "full_mix+" + "+".join(
+            name for name, audio in rhythm_inputs if name != "full_mix"
+            and any(env.size and float(np.max(env)) > 0.05
+                   for env in [normalized_onset(audio)])
+        )
+    else:
+        onset = mix_onset
+        rhythm_source = "full_mix"
+    rhythm_sources = [rhythm_source_part for rhythm_source_part in rhythm_source.split("+")]
     # A 256-sample hop gives beat timestamps finer than the old 23 ms grid;
     # the coarser grid caused measurable BPM bias at faster tempos.
     hop = 256
@@ -165,7 +200,7 @@ def analyze_song(path: str, meter: int = 4, drum_path: str | None = None) -> dic
         beat_times = refined_phase + np.arange(first_index, last_index + 1, dtype=np.float64) * period
         beat_times = beat_times[(beat_times >= 0) & (beat_times < duration)]
     if len(beat_times) < 8:
-        raise ValueError("AI หา Beat Grid จากเสียงกลองได้ไม่เพียงพอ กรุณาตรวจ Stem กลอง")
+        raise ValueError("AI หา Beat Grid จากเสียงเพลงได้ไม่เพียงพอ กรุณาตรวจจังหวะหรือกำหนด BPM เอง")
 
     # Chroma novelty suggests possible arrangement changes, not semantic labels.
     chroma = librosa.feature.chroma_stft(y=y, sr=sr, hop_length=hop)
@@ -253,7 +288,8 @@ def analyze_song(path: str, meter: int = 4, drum_path: str | None = None) -> dic
         "bpm": round(bpm, 2),
         "tempoTrackerBpm": round(tracker_bpm, 2),
         "rhythmSource": rhythm_source,
-        "drumPhaseFit": True,
+        "rhythmSources": rhythm_sources,
+        "drumPhaseFit": "drums" in rhythm_sources,
         "tempoDoubleCandidateBpm": round(double_time_candidate_bpm, 2) if double_time_candidate_bpm else None,
         "tempoHalfCandidateBpm": round(half_time_candidate_bpm, 2) if half_time_candidate_bpm else None,
         "tempoHalfCandidateOffset": round(half_time_candidate_offset, 4) if half_time_candidate_offset is not None else None,
