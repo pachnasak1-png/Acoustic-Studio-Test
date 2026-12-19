@@ -252,28 +252,23 @@ def main() -> None:
                     masterPlaying = true;
                     masterSectionBusy = false;
                     masterCounting = false;
-                    window.__pcSectionPlayTimes = [];
-                    window.__pcSectionCountStarts = [];
-                    const originalPlay = HTMLMediaElement.prototype.play;
-                    HTMLMediaElement.prototype.play = function() {
-                        if (this.id.startsWith("preview_")) window.__pcSectionPlayTimes.push(previewContext.currentTime);
-                        return originalPlay.call(this);
+                    window.__pcSectionClickTimes = [];
+                    const originalStart = OscillatorNode.prototype.start;
+                    OscillatorNode.prototype.start = function(when) {
+                        window.__pcSectionClickTimes.push(when);
+                        return originalStart.call(this, when);
                     };
+                    const audios = names.map(name => document.getElementById("preview_" + name));
                     try {
-                        window.__pcSectionCountStarts.push(previewContext.currentTime);
+                        for (const audio of audios) { audio.currentTime = beatTimes[18] - .02; await audio.play(); }
                         await runMasterSectionCountIn({label:"Synthetic Verse",startBeat:26},beatTimes[18],beatTimes[26],2,4);
-                        window.__pcSectionCountStarts.push(previewContext.currentTime);
+                        for (const audio of audios) audio.currentTime = beatTimes[46] - .02;
                         await runMasterSectionCountIn({label:"Synthetic Chorus",startBeat:54},beatTimes[46],beatTimes[54],2,4);
                     } finally {
-                        HTMLMediaElement.prototype.play = originalPlay;
+                        OscillatorNode.prototype.start = originalStart;
                     }
-                    const audios = names.map(name => document.getElementById("preview_" + name));
                     const result = {
-                        playTimes:window.__pcSectionPlayTimes,
-                        delays:[
-                            window.__pcSectionPlayTimes[0] - window.__pcSectionCountStarts[0],
-                            window.__pcSectionPlayTimes[4] - window.__pcSectionCountStarts[1]
-                        ],
+                        clickTimes:window.__pcSectionClickTimes,
                         paused:audios.map(audio => audio.paused),
                         positions:audios.map(audio => audio.currentTime),
                         playing:masterPlaying,
@@ -284,11 +279,12 @@ def main() -> None:
                     return result;
                 }""", "/pc-countin.wav")
                 print("PC SECTION COUNT-IN WEBKIT (78 BPM, 10.4s + 21.2s):", section_count_result)
-                assert len(section_count_result["playTimes"]) == 8, section_count_result
-                assert all(5.9 <= delay <= 6.7 for delay in section_count_result["delays"]), section_count_result
+                assert len(section_count_result["clickTimes"]) == 16, section_count_result
+                intervals = [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(7)] + [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(8,15)]
+                assert all(abs(value - 60/78) < .05 for value in intervals), section_count_result
                 assert not any(section_count_result["paused"]), section_count_result
                 assert max(section_count_result["positions"]) - min(section_count_result["positions"]) < .08, section_count_result
-                assert min(section_count_result["positions"]) >= 21.0, section_count_result
+                assert min(section_count_result["positions"]) >= 17.0, section_count_result
                 assert section_count_result["playing"] and not section_count_result["busy"], section_count_result
                 # Verify the opening two-bar Count-in uses the same 78 BPM metronome
                 # and hands off to the four stems on the next beat, without a timing gap.
