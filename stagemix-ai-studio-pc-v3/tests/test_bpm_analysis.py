@@ -52,6 +52,7 @@ def main() -> None:
             source = root / f"pulse_{bpm}_{meter}.wav"
             make_click_mix(source, bpm, meter)
             result = analyze_song(str(source), meter)
+            assert result.get("rhythmSources") == ["full_mix"], result
             detected = float(result["bpm"])
             tracker = float(result["tempoTrackerBpm"])
             candidate = result.get("tempoDoubleCandidateBpm")
