@@ -109,7 +109,7 @@ section,section:nth-of-type(n){grid-column:1/-1}
 // PC timeline regression coverage: test_timeline_editor.py
 const $=id=>document.getElementById(id);let jobId=null,jobTimer=null,ready=false,analysis=null,sections=[];const ids=["vocals","drums","bass","other"],names={vocals:"Vocals",drums:"Drums",bass:"Bass",other:"Other"},gains={vocals:1,drums:1,bass:1,other:1};
 const KEY_NAMES=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];let transposeSemitones=0,soundTouchRegistration=null;
-let timelineZoom=34;let songStartSeconds=0,timelineWaveforms={},previewContext=null,masterBus=null,masterVolume=1,soloTrack=null,nativePCPitchTempo=false;const previewNodes={},previewSources={},pitchNodes={},trackConnectPromises={},trackMuted={vocals:false,drums:false,bass:false,other:false};let masterBuffers={},masterPlaybackSources=[],masterPitchNodes=[],masterTrackGains={},masterTransportStartContext=0,masterTransportStartSong=0,masterTransportRate=1,masterPausedSongTime=null;
+let timelineZoom=34;let songStartSeconds=0,timelineWaveforms={},previewContext=null,masterBus=null,masterVolume=1,soloTrack=null,nativePCPitchTempo=false;const previewNodes={},previewSources={},pitchNodes={},trackConnectPromises={},trackMuted={vocals:false,drums:false,bass:false,other:false};let masterBuffers={},masterPlaybackSources=[],masterPitchNodes=[],masterTrackGains={},masterTransportStartContext=0,masterTransportStartSong=0,masterTransportRate=1,masterPausedSongTime=null,soundTouchLatencySeconds=null;
 async function ensurePCSoundTouch(){
  if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
  const pitchProbe=document.createElement("audio");nativePCPitchTempo=("preservesPitch" in pitchProbe)||("webkitPreservesPitch" in pitchProbe)||("mozPreservesPitch" in pitchProbe);
@@ -117,6 +117,16 @@ async function ensurePCSoundTouch(){
  if(!window.StageMixSoundTouchNode)throw Error("โหลด SoundTouch AudioWorklet ไม่สำเร็จ กรุณารีเฟรชหน้า PC");
  if(!soundTouchRegistration)soundTouchRegistration=window.StageMixSoundTouchNode.register(previewContext,"/vendor/soundtouch/soundtouch-processor.js");
  await soundTouchRegistration;
+}
+async function measureSoundTouchLatency(){
+ if(typeof OfflineAudioContext!=="function")return .12;
+ const rate=previewContext.sampleRate,length=Math.ceil(rate*.9),offline=new OfflineAudioContext(2,length,rate);
+ await offline.audioWorklet.addModule("/vendor/soundtouch/soundtouch-processor.js");
+ const buffer=offline.createBuffer(2,length,rate),begin=Math.floor(rate*.18),end=Math.floor(rate*.48);
+ for(let ch=0;ch<2;ch++){const data=buffer.getChannelData(ch);for(let i=begin;i<end;i++)data[i]=.2*Math.sin(2*Math.PI*440*(i-begin)/rate)}
+ const source=offline.createBufferSource(),node=new window.StageMixSoundTouchNode({context:offline,stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8}});source.buffer=buffer;source.connect(node);node.connect(offline.destination);source.start(0);
+ const rendered=await offline.startRendering(),out=rendered.getChannelData(0);let first=-1;for(let i=0;i<out.length;i++){if(Math.abs(out[i])>1e-5){first=i;break}}
+ if(first<0)throw Error("วัดเวลาเริ่มต้น SoundTouch ไม่สำเร็จ");return Math.max(.015,Math.min(.25,(first-begin)/rate));
 }
 async function connectPCTrack(id,audio){
  if(previewNodes[id])return;
@@ -178,7 +188,8 @@ async function ensureMasterAudio(){
  masterDuration=Math.min(...list.map(a=>Number(a.duration)||0));if(!Number.isFinite(masterDuration)||masterDuration<=0)throw Error("อ่านความยาว Stem ไม่ได้");
  if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();
  await ensurePCSoundTouch();ensureMasterBus();if(!clickBus){clickBus=previewContext.createGain();clickBus.connect(ensureMasterBus())}
- await Promise.all(ids.map(async id=>{const a=$("preview_"+id);if(a){await connectPCTrack(id,a);a.volume=1;previewNodes[id]?.gain.setValueAtTime(gains[id],previewContext.currentTime)}}));
+ await Promise.all(ids.map(async id=>{const a=$("preview_"+id);if(a){await connectPCTrack(id,a);a.volume=1;previewNodes[id]?.gain.setValueAtTime(gains[id],previewContext.currentTime);if(!masterBuffers[id]){const response=await fetch(a.currentSrc||a.src);if(!response.ok)throw Error("โหลด Stem "+id+" ไม่สำเร็จ");masterBuffers[id]=await previewContext.decodeAudioData(await response.arrayBuffer())}}}));
+ if(soundTouchLatencySeconds===null)soundTouchLatencySeconds=await measureSoundTouchLatency();
  applyMixerGains();if(previewContext.state==="suspended")await previewContext.resume();
  $("masterSeek").disabled=false;$("masterSeek").max=String(Math.round(masterDuration*1000));$("transportDuration").textContent="/ "+fmtTime(masterDuration);
  $("studioTrackCount").textContent="4 / 4 READY";$("studioTempo").textContent=getMasterBpm()+" BPM";$("studioMeter").textContent=$("meter").value+"/4";$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF";
