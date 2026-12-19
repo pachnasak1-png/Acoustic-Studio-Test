@@ -65,7 +65,7 @@ require_pc("engine.scheduleCountIn(", "opening Count-in uses the central engine"
 require_pc("metronomeEngine.setTempo(", "live BPM edits update the central engine")
 require_pc("metronomeEngine.setClickEnabled(", "Click toggle controls the central engine")
 require_pc("startMetronomeTransport(t)", "seeking re-anchors the shared clock")
-require_pc("sections=$(\"sectionCountOn\").checked?sections:[]", "section Count-in is supplied to the shared clock")
+require_pc('sections:$("sectionCountOn").checked?sections:[]', "section Count-in is supplied to the shared clock")
 for fragment, description in [
     ("songTimeAt(contextTime)", "AudioContext time is the transport clock"),
     ("contextTimeAt(songTime)", "song beat positions map onto the same clock"),
