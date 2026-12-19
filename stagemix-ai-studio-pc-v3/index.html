@@ -196,7 +196,7 @@ async function ensureMasterAudio(){
  return list;
 }
 function stopMasterSources(){masterPlaybackSources.forEach(source=>{try{source.stop()}catch{}try{source.disconnect()}catch{}});masterPitchNodes.forEach(node=>{try{node.disconnect()}catch{}});Object.values(masterTrackGains).forEach(node=>{try{node.disconnect()}catch{}});masterPlaybackSources=[];masterPitchNodes=[];masterTrackGains={}}
-function getMasterPosition(){if(!masterPlaying||!previewContext)return Math.max(0,Number(masterPausedSongTime??songStartSeconds)||0);return Math.max(0,Math.min(masterDuration,masterTransportStartSong+(previewContext.currentTime-masterTransportStartContext)*masterTransportRate))}
+function getMasterPosition(){if(!masterPlaying||!previewContext)return Math.max(0,Number(masterPausedSongTime??songStartSeconds)||0);const elapsed=Math.max(0,previewContext.currentTime-masterTransportStartContext);return Math.max(0,Math.min(masterDuration,masterTransportStartSong+elapsed*masterTransportRate))}
 function scheduleMasterSources(songTime,audibleContextTime){
  const rate=masterRate(),latency=Number(soundTouchLatencySeconds)||.12,sourceStart=audibleContextTime-latency;
  if(sourceStart<previewContext.currentTime+.005)throw Error("เวลาเตรียม Stem สั้นเกินไปสำหรับ SoundTouch");
