@@ -92,7 +92,17 @@ export class StageMixMetronomeEngine {
     this.anchorContextTime = this.context.currentTime;
     // Re-anchor on the actual media position and continue at the next grid beat.
     this.nextBeat = this.findBeatAtOrAfter(currentSongTime + 0.061);
-    this.handledSections.clear();
+    // Tempo changes cancel already queued audio nodes in the transport.
+    // Keep sections that have fully passed marked as handled, but re-arm any
+    // not-yet-reached section so its Count-in is rebuilt on the new BPM grid.
+    const songNow = this.songTimeAt(this.context.currentTime);
+    for (const section of this.sections) {
+      const bars = Number(section.countInBars) || 0;
+      const startBeat = Number(section.startBeat);
+      if (bars < 1 || !Number.isInteger(startBeat)) continue;
+      const targetSong = this.beatSongTime(startBeat);
+      if (targetSong > songNow - 0.03) this.handledSections.delete(section._key);
+    }
     if (this.running) this.tick();
   }
 
