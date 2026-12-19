@@ -357,9 +357,7 @@ def main() -> None:
                 assert len(opening_count_result["playTimes"]) == 4, opening_count_result
                 assert 0.62 <= opening_count_result["handoff"] <= 0.92, opening_count_result
                 assert opening_count_result["playing"], opening_count_result
-                for audio_name in ("vocals", "drums", "bass", "other"):
-                    pc_page.locator("#preview_" + audio_name).evaluate("(audio) => audio.pause()")
-
+                # The synthetic audio elements and AudioContext were removed above.
                 # With a known source key, choosing a target key must calculate and apply
                 # the actual semitone shift, not merely change the displayed label.
                 pc_page.locator("#keyChoose").click()
