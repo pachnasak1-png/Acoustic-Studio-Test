@@ -130,7 +130,7 @@ export class StageMixMetronomeEngine {
         this.handledSections.add(section._key);
         for (let i = firstBeat; i < startBeat; i++) {
           const when = this.contextTimeAt(this.beatSongTime(i));
-          if (when >= now - 0.06) this.scheduleClick(Math.max(now + 0.005, when), i % this.meter, this.countVolume, "section-count-in", i);
+          if (when >= now - 0.06) this.scheduleClick(Math.max(now + 0.005, when), (i - firstBeat) % this.meter, this.countVolume, "section-count-in", i);
         }
       }
     }
