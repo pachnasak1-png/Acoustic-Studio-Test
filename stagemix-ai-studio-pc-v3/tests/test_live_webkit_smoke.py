@@ -294,8 +294,8 @@ def main() -> None:
                 # and hands off to the four stems on the next beat, without a timing gap.
                 opening_count_result = pc_page.evaluate("""async () => {
                     const names = ["vocals", "drums", "bass", "other"];
-                    window.StageMixSoundTouchNode = {register:() => Promise.resolve()};
-                    soundTouchRegistration = null;
+                    const originalSoundTouchRegistration = soundTouchRegistration;
+                    soundTouchRegistration = Promise.resolve();
                     names.forEach(name => { previewNodes[name] = previewContext.createGain(); });
                     $("playBpm").value = "78";
                     $("baseBpm").value = "156";
@@ -337,6 +337,18 @@ def main() -> None:
                         status:document.querySelector("#transportStatus").textContent
                     };
                     masterStop();
+                    names.forEach(name => {
+                        document.getElementById("preview_" + name)?.remove();
+                        delete previewNodes[name];
+                        delete previewSources[name];
+                        delete pitchNodes[name];
+                    });
+                    const oldContext = previewContext;
+                    try { if (oldContext && oldContext.state !== "closed") await oldContext.close(); } catch {}
+                    previewContext = null;
+                    clickBus = null;
+                    masterBus = null;
+                    soundTouchRegistration = originalSoundTouchRegistration;
                     return result;
                 }""")
                 print("PC OPENING COUNT-IN WEBKIT (78 BPM, 2 bars):", opening_count_result)
