@@ -204,7 +204,7 @@ function ensureMetronomeEngine(){
 function startMetronomeTransport(anchorSongTime,preserveOpeningCountIn=false){
  if(preserveOpeningCountIn)cancelFutureMasterClicks("click");else cancelFutureMasterClicks();
  const engine=ensureMetronomeEngine();
- engine.configure({bpm:getMasterBpm(),meter:Number($("meter").value)||4,rate:masterRate(),anchorSongTime:Number(anchorSongTime)||0,gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0,anchorContextTime:previewContext.currentTime+.025,sections:$("sectionCountOn").checked?sections:[],clickEnabled:$("clickOn").checked,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
+ engine.configure({bpm:getMasterBpm(),meter:Number($("meter").value)||4,rate:masterRate(),anchorSongTime:Number(anchorSongTime)||0,gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0,anchorContextTime:previewContext.currentTime,sections:$("sectionCountOn").checked?sections:[],clickEnabled:$("clickOn").checked,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
  engine.start();
 }
 function updateMasterUI(){
