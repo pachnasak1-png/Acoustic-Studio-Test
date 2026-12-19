@@ -193,7 +193,7 @@ function cancelFutureMasterClicks(){if(!previewContext)return;const cutoff=previ
 function stopMasterClock(){if(masterTimer){clearInterval(masterTimer);masterTimer=null}if(masterClickTimer){clearInterval(masterClickTimer);masterClickTimer=null}}
 function getMetronomePeriod(){return 60/getMasterBpm()}
 function getMetronomeGrid(){
- const basePeriod=60/getBaseBpm(),raw=Number(analysis?.downbeatOffset??analysis?.firstBeatTime);
+ const basePeriod=60/getBaseBpm(),raw=Number(analysis?.downbeatOffset??analysis?.firstBeatTime??analysis?.beatTimes?.[0]);
  const anchor=Number.isFinite(raw)?raw:songStartSeconds;
  return {anchor,period:basePeriod};
 }
