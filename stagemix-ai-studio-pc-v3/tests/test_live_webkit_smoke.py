@@ -894,7 +894,7 @@ def main() -> None:
                         playing: masterPlaying, counting: masterCounting
                     });
                     getMasterAudio().forEach(a => {
-                        a.pause(); a.currentTime = 8; a.playbackRate = 1;
+                        a.pause(); a.currentTime = 6.5; a.playbackRate = 1;
                     });
                     await Promise.all(getMasterAudio().map(a => a.play()));
                     await new Promise(resolve => setTimeout(resolve, 120));
