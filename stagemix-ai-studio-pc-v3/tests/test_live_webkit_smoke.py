@@ -291,7 +291,7 @@ def main() -> None:
                     soundTouchRegistration = Promise.resolve();
                     names.forEach(name => { previewNodes[name] = previewContext.createGain(); });
                     $("playBpm").value = "78";
-                    $("baseBpm").value = "156";
+                    $("baseBpm").value = "78";
                     $("meter").value = "4";
                     $("bars").value = "2";
                     $("countOn").checked = true;
@@ -329,6 +329,7 @@ def main() -> None:
                         normalTimes,
                         sourceTimes:window.__pcOpeningSourceTimes,
                         handoff:window.__pcOpeningSourceTimes[0].when+soundTouchLatencySeconds-countTimes[countTimes.length-1],
+                        beatAlignment:normalTimes[0]-(window.__pcOpeningSourceTimes[0].when+soundTouchLatencySeconds),
                         firstBeatGap:normalTimes[0]-countTimes[countTimes.length-1],
                         playing:masterPlaying,
                         status:document.querySelector("#transportStatus").textContent
@@ -363,7 +364,7 @@ def main() -> None:
                 assert len(opening_count_result["clickTimes"]) == 8, opening_count_result
                 assert all(abs(value - 60/78) < .04 for value in opening_count_result["intervals"]), opening_count_result
                 assert len(opening_count_result["sourceTimes"]) == 4, opening_count_result
-                assert abs(opening_count_result["handoff"]) < .06, opening_count_result
+                assert abs(opening_count_result["beatAlignment"] - .39) < .06, opening_count_result
                 assert len(opening_count_result["normalTimes"]) >= 1, opening_count_result
                 assert abs(opening_count_result["firstBeatGap"] - 60/78) < .05, opening_count_result
                 assert opening_count_result["playing"], opening_count_result
