@@ -871,8 +871,8 @@ def main() -> None:
                     OscillatorNode.prototype.start = window.__pcOriginalOscillatorStartForSoak;
                 }""")
 
-                # Exercise section Count-in while all four real media elements keep playing.
-                # The cue must schedule clicks on the live media clock without pause/seek/restart.
+                # Exercise the central metronome's Section Count-in while all four
+                # real media elements keep playing through the 10.5s section boundary.
                 pc_page.evaluate("""async () => {
                     masterPause();
                     analysis = {duration: 60, bpm: 120, meter: 4,
@@ -884,33 +884,32 @@ def main() -> None:
                     $("baseBpm").value = "120";
                     $("playBpm").value = "120";
                     $("meter").value = "4";
+                    $("clickVol").value = ".2";
+                    $("countVol").value = ".7";
                     $("clickOn").checked = true;
                     $("sectionCountOn").checked = true;
                     window.__sectionClickEvents = [];
                     window.__sectionInterruptions = [];
                     window.__sectionOriginalFire = fireMasterClick;
                     fireMasterClick = (when, beat, volume) => window.__sectionClickEvents.push({
-                        when, beat, contextNow: previewContext.currentTime,
-                        audioNow: getMasterAudio()[0]?.currentTime || 0,
-                        playing: masterPlaying, counting: masterCounting
+                        when, beat, volume, playing: masterPlaying, counting: masterCounting
                     });
                     getMasterAudio().forEach(a => {
                         a.pause(); a.currentTime = 8; a.playbackRate = 1;
+                        a.addEventListener("pause", () => {
+                            if (masterPlaying) window.__sectionInterruptions.push({type:"pause",time:a.currentTime});
+                        });
+                        a.addEventListener("seeking", () => {
+                            if (masterPlaying) window.__sectionInterruptions.push({type:"seeking",time:a.currentTime});
+                        });
                     });
                     await Promise.all(getMasterAudio().map(a => a.play()));
-                    await new Promise(resolve => setTimeout(resolve, 120));
-                    getMasterAudio().forEach(a => {
-                        a.addEventListener("pause", () => window.__sectionInterruptions.push({type:"pause",time:a.currentTime}));
-                        a.addEventListener("seeking", () => window.__sectionInterruptions.push({type:"seeking",time:a.currentTime}));
-                    });
                     masterPlaying = true;
                     masterCounting = false;
-                    masterSectionBusy = false;
-                    masterHandledSections.clear();
-                    runMasterSectionCountIn(sections[1], 8.5, 10.5, 1, 4);
+                    startMetronomeTransport(8);
                 }""")
                 pc_page.wait_for_function(
-                    "() => getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused && a.currentTime >= 10.55)",
+                    "() => getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused && a.currentTime >= 10.55) && window.__sectionClickEvents.filter(event => event.volume === .7).length >= 4",
                     timeout=12000,
                 )
                 section_resume = pc_page.evaluate("""() => ({
@@ -918,13 +917,13 @@ def main() -> None:
                     paused: getMasterAudio().map(a => a.paused),
                     times: getMasterAudio().map(a => a.currentTime),
                     interruptions: window.__sectionInterruptions,
-                    clicks: window.__sectionClickEvents
+                    clicks: window.__sectionClickEvents.filter(event => event.volume === .7)
                 })""")
                 assert section_resume["playing"] and not any(section_resume["paused"]), section_resume
                 assert min(section_resume["times"]) >= 10.5 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
                 assert not section_resume["interruptions"], section_resume
                 assert len(section_resume["clicks"]) == 4, section_resume
-                assert [event["beat"] for event in section_resume["clicks"]] == [0, 1, 2, 3], section_resume
+                assert [event["beat"] for event in section_resume["clicks"]] == [1, 2, 3, 0], section_resume
                 assert all(event["playing"] and not event["counting"] for event in section_resume["clicks"]), section_resume
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
