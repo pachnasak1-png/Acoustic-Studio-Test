@@ -288,7 +288,8 @@ def main() -> None:
                 opening_count_result = pc_page.evaluate("""async () => {
                     const names = ["vocals", "drums", "bass", "other"];
                     const originalSoundTouchRegistration = soundTouchRegistration;
-                    soundTouchRegistration = Promise.resolve();
+                    soundTouchRegistration = window.StageMixSoundTouchNode.register(previewContext,"/vendor/soundtouch/soundtouch-processor.js");
+                    await soundTouchRegistration;
                     names.forEach(name => { previewNodes[name] = previewContext.createGain(); });
                     $("playBpm").value = "78";
                     $("baseBpm").value = "78";
