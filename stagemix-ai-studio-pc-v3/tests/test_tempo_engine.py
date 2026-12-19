@@ -57,5 +57,14 @@ require_pc("osc._stageMixWhen=when", "Click events retain their scheduled AudioC
 require_pc("lookAhead=.30*rate", "Click scheduler keeps a 300 ms tempo-scaled scheduling horizon")
 require_pc('$("correctBpm").value=Number(d.bpm).toFixed(2);', "BPM correction field starts from the same detected BPM as the base tempo")
 require_pc("a.preservesPitch=nativePCPitchTempo", "PC transport keeps native pitch mode during playback")
+# PC section Count-in must seek each stem only to the destination once. The
+# stems stay parked there while Web Audio schedules the count-in, so there is
+# no second seek/readiness wait after the final count click.
+section_count = pc_source.split("async function runMasterSectionCountIn", 1)[1].split("\\n}\\n\\nfunction setLoopA", 1)[0]
+assert "a.currentTime=target" in section_count, "section Count-in prepares the destination before counting"
+assert "const countEndAt=startAt+(target-pre)/rate" in section_count, "section Count-in ends on the destination beat using the shared tempo"
+assert "list.forEach(a=>{a.currentTime=pre})" not in section_count, "section Count-in does not seek away from the destination"
+assert section_count.count("a.currentTime=target") == 1, "section Count-in performs only one destination seek"
+assert "const playPromises=list.map(a=>a.play())" in section_count, "all four stems restart together immediately after Count-in"
 
 print("PASS: PC/Live native pitch mode, SoundTouch fallback, 1-BPM controls, tempo-scaled Count-in, 4-stem routing and underrun diagnostics")
