@@ -262,8 +262,12 @@ def main() -> None:
                     try {
                         for (const audio of audios) { audio.currentTime = beatTimes[18] - .02; await audio.play(); }
                         await runMasterSectionCountIn({label:"Synthetic Verse",startBeat:26},beatTimes[18],beatTimes[26],2,4);
+                        window.__pcFirstSectionClicks = window.__pcSectionClickTimes.slice();
+                        cancelMasterClicks();
+                        window.__pcSectionClickTimes = [];
                         for (const audio of audios) audio.currentTime = beatTimes[46] - .02;
                         await runMasterSectionCountIn({label:"Synthetic Chorus",startBeat:54},beatTimes[46],beatTimes[54],2,4);
+                        window.__pcSectionClickTimes = window.__pcFirstSectionClicks.concat(window.__pcSectionClickTimes);
                     } finally {
                         OscillatorNode.prototype.start = originalStart;
                     }
