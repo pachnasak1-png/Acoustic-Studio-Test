@@ -201,8 +201,8 @@ function ensureMetronomeEngine(){
  }
  return metronomeEngine;
 }
-function startMetronomeTransport(anchorSongTime){
- cancelFutureMasterClicks();
+function startMetronomeTransport(anchorSongTime,preserveOpeningCountIn=false){
+ if(preserveOpeningCountIn)cancelFutureMasterClicks("click");else cancelFutureMasterClicks();
  const engine=ensureMetronomeEngine();
  engine.configure({bpm:getMasterBpm(),meter:Number($("meter").value)||4,rate:masterRate(),anchorSongTime:Number(anchorSongTime)||0,gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0,anchorContextTime:previewContext.currentTime+.025,sections:$("sectionCountOn").checked?sections:[],clickEnabled:$("clickOn").checked,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
  engine.start();
@@ -217,6 +217,7 @@ async function masterPlay(){
  try{
   const list=await ensureMasterAudio();masterTestToken++;cancelMasterClicks();stopMasterClock();const token=masterTestToken;
   const requestedStart=list[0].currentTime||0,start=requestedStart<=0.05?songStartSeconds:requestedStart,rate=masterRate();
+  let openingCountInUsed=false;
   list.forEach((audio,i)=>{const id=ids[i];audio.pause();audio.playbackRate=rate;audio.preservesPitch=nativePCPitchTempo;audio.webkitPreservesPitch=nativePCPitchTempo;audio.mozPreservesPitch=nativePCPitchTempo;if(pitchNodes[id]){pitchNodes[id].playbackRate.setValueAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime);pitchNodes[id].pitchSemitones.setTargetAtTime(transposeSemitones,previewContext.currentTime,.025)}audio.currentTime=start});
   $("transportStatus").textContent="กำลังเตรียมเสียงทั้ง 4 Stem ให้พร้อมและเริ่มพร้อมกัน";
   if(!await waitForMasterAudioReady(list,start,token))return;
@@ -231,13 +232,14 @@ async function masterPlay(){
    const beatOneOffsetContext=Math.max(0,(firstBeatSongTime-start)/rate),countInDuration=bars*meter*engine.period();
    const cueStart=previewContext.currentTime+.08+Math.max(0,beatOneOffsetContext-countInDuration);
    const cue=engine.scheduleCountIn({bars,meter,startContextTime:cueStart,volume:+$("countVol").value});
+   openingCountInUsed=true;
    const songStartContextTime=cue.endContextTime-beatOneOffsetContext;
    await new Promise(resolve=>setTimeout(resolve,Math.max(0,(songStartContextTime-previewContext.currentTime)*1000)));
    if(token!==masterTestToken)return;masterCounting=false;
   }
   const playPromises=list.map(audio=>audio.play());masterPlaying=true;$("transportStatus").textContent="กำลังเล่น 4 Stem พร้อมกัน";$("masterPlay").disabled=true;$("masterPause").disabled=false;$("masterStop").disabled=false;
   await Promise.all(playPromises);if(token!==masterTestToken){list.forEach(audio=>audio.pause());return}
-  startMetronomeTransport(list[0].currentTime||start);
+  startMetronomeTransport(list[0].currentTime||start,openingCountInUsed);
   if(masterTimer)clearInterval(masterTimer);masterTimer=setInterval(updateMasterUI,80);updateMasterUI();
  }catch(error){masterPlaying=false;masterCounting=false;cancelMasterClicks();stopMasterClock();getMasterAudio().forEach(audio=>audio.pause());$("masterPlay").disabled=!ready;$("masterPause").disabled=true;$("masterStop").disabled=true;$("transportStatus").textContent="เล่นรวมไม่สำเร็จ: "+error.message}
 }
