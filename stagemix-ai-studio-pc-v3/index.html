@@ -221,15 +221,14 @@ function ensureMetronomeEngine(){
  }
  return metronomeEngine;
 }
-function startMetronomeTransport(anchorSongTime,preserveOpeningCountIn=false){
+function startMetronomeTransport(anchorSongTime,preserveOpeningCountIn=false,anchorContextTime=previewContext.currentTime){
  if(preserveOpeningCountIn)cancelFutureMasterClicks("click");else cancelFutureMasterClicks();
  const engine=ensureMetronomeEngine();
- engine.configure({bpm:getMasterBpm(),meter:Number($("meter").value)||4,rate:masterRate(),anchorSongTime:Number(anchorSongTime)||0,gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0,anchorContextTime:previewContext.currentTime,sections:$("sectionCountOn").checked?sections:[],clickEnabled:$("clickOn").checked,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
+ engine.configure({bpm:getMasterBpm(),meter:Number($("meter").value)||4,rate:masterRate(),anchorSongTime:Number(anchorSongTime)||0,gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0,anchorContextTime,sections:$("sectionCountOn").checked?sections:[],clickEnabled:$("clickOn").checked,clickVolume:+$("clickVol").value,countVolume:+$("countVol").value});
  engine.start();
 }
 function updateMasterUI(){
- const a=getMasterAudio()[0];if(!a)return;let t=Number(a.currentTime)||0;if(masterPlaying&&loopEnabled&&loopA!==null&&loopB!==null&&t>=loopB){getMasterAudio().forEach(x=>{x.currentTime=loopA});startMetronomeTransport(loopA);t=loopA;}$("transportTime").textContent=fmtTime(t);$("masterSeek").value=String(Math.round(t*1000));const ph=$("timelinePlayhead");if(ph)ph.style.left=(t/Math.max(1,Number(analysis&&analysis.duration)||masterDuration)*100)+"%";$("studioTempo").textContent=getMasterBpm()+" BPM";$("studioMeter").textContent=$("meter").value+"/4";$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF";
- if(masterPlaying&&a.ended){masterStop();$("transportStatus").textContent="เล่นจบแล้ว"}
+ if(!previewContext)return;let t=getMasterPosition();if(masterPlaying&&loopEnabled&&loopA!==null&&loopB!==null&&t>=loopB){const target=previewContext.currentTime+(Number(soundTouchLatencySeconds)||.12)+.08;scheduleMasterSources(loopA,target);startMetronomeTransport(loopA,false,target);t=loopA}$("transportTime").textContent=fmtTime(t);$("masterSeek").value=String(Math.round(t*1000));const ph=$("timelinePlayhead");if(ph)ph.style.left=(t/Math.max(1,Number(analysis&&analysis.duration)||masterDuration)*100)+"%";$("studioTempo").textContent=getMasterBpm()+" BPM";$("studioMeter").textContent=$("meter").value+"/4";$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF";if(masterPlaying&&t>=masterDuration-.03){masterStop();$("transportStatus").textContent="เล่นจบแล้ว"}
 }
 async function speakStartCue(token){if(!$("startVoiceOn").checked)return;if(!window.speechSynthesis||typeof window.SpeechSynthesisUtterance!=="function"){$("transportStatus").textContent="อุปกรณ์นี้ไม่มีเสียงพูด START · ข้ามไป Count-in";return}try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance("Start");utterance.lang="en-US";utterance.volume=Math.max(0,Math.min(1,Number($("startVoiceVol").value)||0));utterance.rate=.9;await new Promise(resolve=>{let settled=false;const finish=()=>{if(settled)return;settled=true;resolve()};utterance.onend=finish;utterance.onerror=finish;window.speechSynthesis.speak(utterance);setTimeout(finish,3500)});if(token===masterTestToken)await new Promise(resolve=>setTimeout(resolve,250))}catch(e){$("transportStatus").textContent="เล่นเสียงพูด START ไม่ได้ · ดำเนินการ Count-in ต่อ"}}
 async function masterPlay(){
