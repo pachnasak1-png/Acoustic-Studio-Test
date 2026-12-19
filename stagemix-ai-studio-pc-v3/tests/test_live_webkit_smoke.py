@@ -258,7 +258,7 @@ def main() -> None:
                         HTMLMediaElement.prototype.play = originalPlay;
                     }
                     const audios = names.map(name => document.getElementById("preview_" + name));
-                    return {
+                    const result = {
                         playTimes:window.__pcSectionPlayTimes,
                         delay:window.__pcSectionPlayTimes[0] - window.__pcSectionCountStart,
                         paused:audios.map(audio => audio.paused),
@@ -267,6 +267,8 @@ def main() -> None:
                         busy:masterSectionBusy,
                         status:document.querySelector("#transportStatus").textContent
                     };
+                    masterStop();
+                    return result;
                 }""", pc_count_data)
                 print("PC SECTION COUNT-IN WEBKIT:", section_count_result)
                 assert len(section_count_result["playTimes"]) == 4, section_count_result
