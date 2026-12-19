@@ -32,7 +32,7 @@ require('$("beatOffset").value=gridOffset.toFixed(2)', "Beat 1 Offset input stay
 require("nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[best]-oldTime)?i:best,0)", "phase-refined half-time correction remaps section markers by their original song time")
 require("nextBeat=oldBeat*2", "double-time BPM correction remaps section marker beat indices")
 require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
-require("currentSongTime-.06", "PC Click keeps the first beat when media startup advances by up to 60 ms")
+require("Math.abs(anchor+nearest*period-Number(time))<=.06", "PC Metronome preserves the nearest Beat 1 grid pulse when media startup advances by up to 60 ms")
 require("t>=nowSong-.06", "PC Click never fires a beat more than 60 ms after its grid position")
 require("function scheduleMasterClick(firstBeatIndex=null)", "PC Click scheduler accepts a pre-scheduled first beat")
 require("firstBeatIndex+1:null", "PC Click does not duplicate the first beat after synchronized playback start")
