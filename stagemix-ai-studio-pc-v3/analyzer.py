@@ -57,9 +57,9 @@ def analyze_song(path: str, meter: int = 4, drum_path: str | None = None, rhythm
     if active_stems:
         # The strongest transient evidence across the available stems is blended
         # with the original mix, so a weak/sparse drum stem cannot dominate.
-        stem_onset = np.maximum.reduce([env for _, env in active_stems])
-        common_length = min(mix_onset.size, stem_onset.size)
-        onset = (0.45 * mix_onset[:common_length] + 0.55 * stem_onset[:common_length]).astype(np.float32)
+        common_length = min([mix_onset.size] + [env.size for _, env in active_stems])
+        stem_onset = np.maximum.reduce([env[:common_length] for _, env in active_stems])
+        onset = (0.45 * mix_onset[:common_length] + 0.55 * stem_onset).astype(np.float32)
         rhythm_sources = ["full_mix"] + [name for name, _ in active_stems]
     else:
         onset = mix_onset
