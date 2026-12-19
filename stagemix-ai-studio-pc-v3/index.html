@@ -520,7 +520,7 @@ $("loadPack").onclick=async()=>{
   $("title").value=manifest.title||file.name.replace(/\.stagemix$/i,"");$("artist").value=manifest.artist||"";
   $("baseBpm").value=String(manifest.analysis?.bpm||manifest.baseBpm||120);$("playBpm").value=String(manifest.playBpm||manifest.analysis?.bpm||manifest.baseBpm||120);
   $("meter").value=String(manifest.meter||4);$("bars").value=String(manifest.bars||2);
-  $("clickOn").checked=manifest.clickOn===true;$("countOn").checked=manifest.countOn===true;$("sectionCountOn").checked=manifest.sectionCountOn===true;
+  $("clickOn").checked=manifest.clickOn===true;$("countOn").checked=manifest.countOn===true;$("sectionCountOn").checked=false; // Legacy Song Packs saved this as ON by default; require explicit opt-in after import.
   $("clickVol").value=String(manifest.clickVol??.65);$("countVol").value=String(manifest.countVol??.65);
   $("startVoiceOn").checked=manifest.startVoiceOn!==false;$("startVoiceVol").value=String(manifest.startVoiceVol??.8);
   $("clickPct").textContent=Math.round(+$("clickVol").value*100)+"%";$("countPct").textContent=Math.round(+$("countVol").value*100)+"%";$("startVoicePct").textContent=Math.round(+$("startVoiceVol").value*100)+"%";
