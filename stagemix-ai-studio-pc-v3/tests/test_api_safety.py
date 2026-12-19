@@ -33,6 +33,35 @@ def main():
         assert exc.status_code == 400, exc.status_code
     studio.JOBS.pop(job_id, None)
 
+    # Rhythm analysis must remain available when no drum stem exists.
+    with tempfile.TemporaryDirectory(prefix="StageMixNoDrums_") as td:
+        root = Path(td)
+        source = root / "source_normalized.wav"
+        source.write_bytes(b"test source")
+        original_analyzer = studio.analyze_song
+        captured = {}
+        def fake_analyzer(path, meter, rhythm_paths=None):
+            captured["path"] = path
+            captured["meter"] = meter
+            captured["rhythm_paths"] = rhythm_paths
+            return {"rhythmSources": ["full_mix"] + list((rhythm_paths or {}).keys())}
+        studio.analyze_song = fake_analyzer
+        studio.JOBS[job_id] = {"state": "done", "folder": str(root), "stems": {}}
+        try:
+            result = studio.analyze_job(job_id, {"meter": 4})
+            assert result["rhythmSources"] == ["full_mix"], result
+            assert captured["rhythm_paths"] == {}, captured
+            # A bass-only stem is useful evidence; it must not require drums.
+            bass = root / "bass.wav"
+            bass.write_bytes(b"optional bass stem")
+            studio.JOBS[job_id]["stems"] = {"bass": str(bass)}
+            result = studio.analyze_job(job_id, {"meter": 4})
+            assert result["rhythmSources"] == ["full_mix", "bass"], result
+            assert captured["rhythm_paths"] == {"bass": str(bass)}, captured
+        finally:
+            studio.analyze_song = original_analyzer
+            studio.JOBS.pop(job_id, None)
+
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         process_job = "cancel-process-test"
