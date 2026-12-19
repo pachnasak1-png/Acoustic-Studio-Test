@@ -877,7 +877,7 @@ def main() -> None:
                     pendingNodes: masterCueNodes.length,
                     currentPosition: getMasterPosition()
                 })""")
-                assert pc_soak["playing"] and pc_soak["sourceCount"]===4, pc_soak
+                assert pc_soak["playing"] and pc_soak["sourceCount"]==4, pc_soak
                 assert pc_soak["currentPosition"] > 30, pc_soak
                 assert len(pc_soak["events"]) >= 30, pc_soak
                 soak_intervals = [b-a for a,b in zip(pc_soak["times"],pc_soak["times"][1:])]
@@ -925,9 +925,9 @@ def main() -> None:
                     position:getMasterPosition(),
                     clicks:window.__sectionClickEvents.filter(event=>event.volume===.7)
                 })""")
-                assert section_resume["playing"] and section_resume["sourceCount"]===4 and section_resume["sameSources"], section_resume
+                assert section_resume["playing"] and section_resume["sourceCount"]==4 and section_resume["sameSources"], section_resume
                 assert section_resume["position"]>=10.5, section_resume
-                assert len(section_resume["clicks"])===4, section_resume
+                assert len(section_resume["clicks"])==4, section_resume
                 assert [event["beat"] for event in section_resume["clicks"]]==[0,1,2,3], section_resume
                 assert all(event["playing"] and not event["counting"] for event in section_resume["clicks"]), section_resume
                 pc_page.locator("#masterPause").click()
@@ -951,7 +951,7 @@ def main() -> None:
                     sameSources:masterPlaybackSources.every((source,i)=>source===window.__plainSourceRefs[i]),
                     position:getMasterPosition()
                 })""")
-                assert plain_playback["playing"] and plain_playback["sourceCount"]===4 and plain_playback["sameSources"], plain_playback
+                assert plain_playback["playing"] and plain_playback["sourceCount"]==4 and plain_playback["sameSources"], plain_playback
                 assert plain_playback["position"]>=11.7, plain_playback
                 pc_page.locator("#masterPause").click()
 
