@@ -349,6 +349,15 @@ def main() -> None:
                     clickBus = null;
                     masterBus = null;
                     soundTouchRegistration = originalSoundTouchRegistration;
+                    // Restore the real PC transport fixture defaults for the following
+                    // 4-stem AudioWorklet test.
+                    $("baseBpm").value = "120";
+                    $("playBpm").value = "120";
+                    $("bars").value = "1";
+                    $("meter").value = "4";
+                    $("countOn").checked = false;
+                    $("clickOn").checked = false;
+                    updateTempoBounds();
                     return result;
                 }""")
                 print("PC OPENING COUNT-IN WEBKIT (78 BPM, 2 bars):", opening_count_result)
