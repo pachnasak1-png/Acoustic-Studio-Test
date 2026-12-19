@@ -256,8 +256,8 @@ def main() -> None:
                         scheduleClick:(when,beat,volume,kind) => scheduled.push({when,beat,volume,kind})
                     });
                     engine.configure({
-                        bpm:78,meter:4,rate:.5,anchorSongTime:0,anchorContextTime:0,
-                        beatTimes,sections:[
+                        bpm:78,meter:4,rate:.5,anchorSongTime:0,gridAnchorSongTime:.39,anchorContextTime:0,
+                        sections:[
                             {id:"verse",startBeat:26,countInBars:2},
                             {id:"chorus",startBeat:54,countInBars:2}
                         ],
