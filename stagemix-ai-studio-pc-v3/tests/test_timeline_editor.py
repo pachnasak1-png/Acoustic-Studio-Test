@@ -47,6 +47,7 @@ require("scheduleMasterClick(startBeat+1)", "section transition schedules the ne
 require("fireMasterClick(previewContext.currentTime+.02,startBeat%meter", "section transition aligns the first click with the resumed audio")
 require("for(const sec of sections)", "the live transport monitor checks every section marker")
 require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
+require('$("sectionCountOn").checked=false', "legacy Song Packs cannot unexpectedly trigger a section rewind; opt-in is required after import")
 
 # Section Count-in must rewind every stem to the exact pre-roll beat before scheduling clicks.
 require("list.forEach(a=>{a.pause();a.currentTime=target})", "section Count-in prebuffers the target beat before its countdown")
