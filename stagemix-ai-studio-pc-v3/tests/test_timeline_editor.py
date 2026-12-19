@@ -54,7 +54,8 @@ require("async function measureSoundTouchLatency()", "PC measures the SoundTouch
 require("async function ensureMasterAudio()", "PC decodes all four stems into AudioBuffers")
 require("function scheduleMasterSources(songTime,audibleContextTime)", "PC schedules every stem on the AudioContext clock")
 require("source.start(sourceStart,Math.max(0,songTime))", "all four decoded stems share a scheduled AudioContext start")
-require("source.start(sourceStart,Math.max(0,songTime));masterPlaybackSources.push(source)", "scheduled sources are allowed to finish from their buffer duration")
+require("source.start(sourceStart,Math.max(0,songTime),Math.max(0,masterDuration-songTime))", "scheduled sources end at the song boundary using buffer duration, independent of tempo changes")
+require("try{node.port.close()}catch{}", "replaced SoundTouch worklets release their message ports on pause, seek and loop")
 assert "source.stop(sourceStart+" not in source, "live tempo changes must not leave a stale fixed source stop time"
 require("startMetronomeTransport(start,openingCountInUsed,audibleStartContext)", "Metronome Beat 1 uses the same scheduled audible start as the stems")
 require("function getMasterPosition()", "transport position is derived from the shared AudioContext clock")
