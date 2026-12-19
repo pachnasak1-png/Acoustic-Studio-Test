@@ -32,32 +32,25 @@ require('$("beatOffset").value=gridOffset.toFixed(2)', "Beat 1 Offset input stay
 require("nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[best]-oldTime)?i:best,0)", "phase-refined half-time correction remaps section markers by their original song time")
 require("nextBeat=oldBeat*2", "double-time BPM correction remaps section marker beat indices")
 require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
-require("Math.abs(anchor+nearest*period-Number(time))<=.06", "PC Metronome preserves the nearest Beat 1 grid pulse when media startup advances by up to 60 ms")
-require("beatTime>=nowSong-.06", "PC Click never fires a beat more than 60 ms after its grid position")
-require("function scheduleMasterClick(firstBeatIndex=null)", "PC Click scheduler accepts a pre-scheduled first beat")
-require("function getMetronomePeriod(){return 60/getMasterBpm()}", "Count-in and live Metronome share the exact playback BPM interval")
-require("const rate=masterRate(),grid=getMetronomeGrid(),period=grid.period", "live Click uses the same BPM grid transformed by the actual stem playback rate")
-require("const detectedNext=getMetronomeBeatIndexAt(currentSongTime)", "live Click phase is anchored to Beat 1 Offset rather than AI-detected transient timing")
-
-require("firstBeatIndex+1:null", "PC Click does not duplicate the first beat after synchronized playback start")
-require("fireMasterClick(previewContext.currentTime+.02", "PC schedules the first click alongside the four media play calls")
+metronome_source = (HTML.parent / "metronome-engine.js").read_text(encoding="utf-8")
+require('import { StageMixMetronomeEngine } from "./metronome-engine.js"', "PC imports the single Metronome Engine")
+require("function startMetronomeTransport(anchorSongTime)", "PC transport configures the central metronome")
+require("engine.configure(", "Tempo, meter, Beat Grid and section markers enter one clock")
+require("engine.start()", "the shared metronome starts with transport")
+require("engine.scheduleCountIn(", "opening Count-in uses the shared clock")
+require("metronomeEngine.setTempo(", "live tempo edits re-anchor the shared clock")
+require('this.scheduleClick(when, i % this.meter, this.countVolume, "section-count-in", i)', "Section Count-in is scheduled by the central engine")
+require('this.scheduleClick(when, index % this.meter, this.clickVolume, "click", index)', "ordinary Click is scheduled by the same engine")
+assert "songTimeAt(contextTime)" in metronome_source and "contextTimeAt(songTime)" in metronome_source, "AudioContext is the common timing authority"
+assert "Math.abs(this.beatTimes[lo - 1] - songTime) <= 0.06" in metronome_source, "nearest Beat 1 pulse is retained through media startup"
+assert "this.handledSections" in metronome_source, "section Count-in cues are scheduled only once"
+assert ".pause(" not in metronome_source and "currentTime =" not in metronome_source, "Metronome Engine never pauses or seeks Stem audio"
+assert "scheduleMasterClick" not in source and "runMasterSectionCountIn" not in source, "legacy parallel click and section schedulers are removed"
+assert "masterClickTimer" not in source and "masterSectionTimer" not in source, "PC has only one metronome scheduling timer"
 require('controls preload="auto"', "PC preloads longer source stems before synchronized playback")
 require("async function waitForMasterAudioReady(list,target,token)", "PC waits for all four stems to buffer the same seek position before playback")
 require("audio.readyState>=3&&!audio.seeking", "PC starts only when every stem has future audio data at the requested position")
 require("if(!await waitForMasterAudioReady(list,start,token))return", "main transport waits for all four stems before Count-in and playback")
-require("function runMasterSectionCountIn(sec,pre,target,bars,meter)", "section Count-in has a dedicated scheduling path")
-require("if(masterSectionBusy||!masterPlaying||!previewContext)return", "section Count-in only schedules while the live transport is active")
-require("masterSectionCountInUntil=target", "regular click scheduler suppresses duplicate beats during section Count-in")
-require("const when=previewContext.currentTime+Math.max(.02,(beatTime-now)/rate)", "section Count-in clicks are aligned to the current audio clock")
-require('fireMasterClick(when,i%meter,+$("countVol").value)', "section Count-in uses the Count-in click level")
-section_count_in_start = source.index("function runMasterSectionCountIn")
-section_count_in_end = source.index("function setLoopA", section_count_in_start)
-section_count_in_source = source[section_count_in_start:section_count_in_end]
-assert section_count_in_start >= 0 and section_count_in_end > section_count_in_start, "section Count-in implementation is present"
-assert ".pause(" not in section_count_in_source, "section Count-in must not pause any stem"
-assert "currentTime=" not in section_count_in_source, "section Count-in must not seek or jump any stem"
-assert "list.map(a=>a.play())" not in section_count_in_source, "section Count-in must not restart stems after the cue"
-require("for(const sec of sections)", "the live transport monitor checks every section marker")
 require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
 require('$("sectionCountOn").checked=false', "legacy Song Packs cannot unexpectedly trigger section Count-in; opt-in is required after import")
 
