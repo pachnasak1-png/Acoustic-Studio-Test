@@ -281,7 +281,7 @@ def main() -> None:
                 assert len(section_count_result["clickTimes"]) == 16, section_count_result
                 intervals = [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(7)] + [section_count_result["clickTimes"][i+1]-section_count_result["clickTimes"][i] for i in range(8,15)]
                 assert all(abs(value - 60/78) < .02 for value in intervals), section_count_result
-                assert section_count_result["beats"] == [2,3,0,1,2,3,0,1] * 2, section_count_result
+                assert section_count_result["beats"] == [0,1,2,3,0,1,2,3] * 2, section_count_result
                 assert section_count_result["volumes"] == [.7] * 16, section_count_result
                 # Verify the opening two-bar Count-in uses the same 78 BPM metronome
                 # and hands off to the four stems on the next beat, without a timing gap.
@@ -921,7 +921,7 @@ def main() -> None:
                 assert min(section_resume["times"]) >= 10.5 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
                 assert not section_resume["interruptions"], section_resume
                 assert len(section_resume["clicks"]) == 4, section_resume
-                assert [event["beat"] for event in section_resume["clicks"]] == [1, 2, 3, 0], section_resume
+                assert [event["beat"] for event in section_resume["clicks"]] == [0, 1, 2, 3], section_resume
                 assert all(event["playing"] and not event["counting"] for event in section_resume["clicks"]), section_resume
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
