@@ -899,8 +899,12 @@ def main() -> None:
                 soak_intervals = [b-a for a,b in zip(pc_soak["times"],pc_soak["times"][1:])]
                 assert all(abs(value-60/78.0)<.07 for value in soak_intervals), soak_intervals
                 for event in pc_soak["events"]:
-                    beat_time = candidate_tempo["downbeatOffset"] + event["beatIndex"]*(60/78.0)*event["rate"]
-                    expected_delay = max(0, (beat_time-event["audioNow"])/event["rate"])
+                    # Clicks are scheduled against the engine's future audible
+                    # anchor, which may be later than contextNow during startup.
+                    beat_context_time = event["engineAnchorContextTime"] + (
+                        event["engineBeatSongTime"] - event["engineAnchorSongTime"]
+                    ) / event["engineRate"]
+                    expected_delay = max(0, beat_context_time-event["contextNow"])
                     assert abs((event["when"]-event["contextNow"])-expected_delay)<.07, event
                 assert pc_soak["pendingNodes"] <= 2, pc_soak
                 pc_page.locator("#masterPause").click()
