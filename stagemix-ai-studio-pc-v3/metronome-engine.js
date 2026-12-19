@@ -1,0 +1,144 @@
+// StageMix PC V3 — single metronome clock for Click and Count-in.
+// The AudioContext clock is the scheduling authority. Song-time beat positions
+// are mapped onto it once per transport start; every click is scheduled here.
+export class StageMixMetronomeEngine {
+  constructor({ context, scheduleClick, lookAhead = 0.32, tickMs = 20 }) {
+    if (!context || typeof scheduleClick !== "function") throw new TypeError("AudioContext and scheduleClick are required");
+    this.context = context;
+    this.scheduleClick = scheduleClick;
+    this.lookAhead = Math.max(0.08, Number(lookAhead) || 0.32);
+    this.tickMs = Math.max(10, Number(tickMs) || 20);
+    this.timer = null;
+    this.running = false;
+    this.bpm = 120;
+    this.meter = 4;
+    this.rate = 1;
+    this.anchorSongTime = 0;
+    this.anchorContextTime = 0;
+    this.beatTimes = [];
+    this.nextBeat = 0;
+    this.sections = [];
+    this.handledSections = new Set();
+    this.clickEnabled = true;
+    this.clickVolume = 0.5;
+    this.countVolume = 0.5;
+  }
+
+  configure({ bpm, meter, rate = 1, anchorSongTime = 0, anchorContextTime, beatTimes = [], sections = [], clickEnabled = true, clickVolume = 0.5, countVolume = 0.5 }) {
+    const nextBpm = Number(bpm), nextMeter = Number(meter), nextRate = Number(rate);
+    if (!Number.isFinite(nextBpm) || nextBpm < 40 || nextBpm > 240) throw new RangeError("BPM must be between 40 and 240");
+    if (!Number.isInteger(nextMeter) || nextMeter < 1 || nextMeter > 12) throw new RangeError("Meter must be an integer from 1 to 12");
+    if (!Number.isFinite(nextRate) || nextRate <= 0) throw new RangeError("Playback rate must be positive");
+    this.bpm = nextBpm;
+    this.meter = nextMeter;
+    this.rate = nextRate;
+    this.anchorSongTime = Math.max(0, Number(anchorSongTime) || 0);
+    this.anchorContextTime = Number.isFinite(Number(anchorContextTime)) ? Number(anchorContextTime) : this.context.currentTime;
+    this.beatTimes = Array.isArray(beatTimes) ? beatTimes.map(Number).filter(Number.isFinite) : [];
+    this.sections = Array.isArray(sections) ? sections.map((section, index) => ({ ...section, _key: section.id ?? index })) : [];
+    this.clickEnabled = Boolean(clickEnabled);
+    this.clickVolume = Math.max(0, Math.min(1, Number(clickVolume) || 0));
+    this.countVolume = Math.max(0, Math.min(1, Number(countVolume) || 0));
+    this.nextBeat = this.findBeatAtOrAfter(this.anchorSongTime);
+    this.handledSections.clear();
+    return this;
+  }
+
+  period() { return 60 / this.bpm; }
+
+  songTimeAt(contextTime) {
+    return this.anchorSongTime + (Number(contextTime) - this.anchorContextTime) * this.rate;
+  }
+
+  contextTimeAt(songTime) {
+    return this.anchorContextTime + (Number(songTime) - this.anchorSongTime) / this.rate;
+  }
+
+  beatSongTime(index) {
+    if (this.beatTimes.length) return this.beatTimes[index];
+    return this.anchorSongTime + index * this.period();
+  }
+
+  findBeatAtOrAfter(songTime) {
+    if (this.beatTimes.length) {
+      let lo = 0, hi = this.beatTimes.length;
+      while (lo < hi) { const mid = (lo + hi) >>> 1; if (this.beatTimes[mid] < songTime - 0.025) lo = mid + 1; else hi = mid; }
+      return lo;
+    }
+    return Math.max(0, Math.ceil((songTime - this.anchorSongTime) / this.period() - 1e-7));
+  }
+
+  start() {
+    this.stop();
+    this.running = true;
+    this.nextBeat = this.findBeatAtOrAfter(this.songTimeAt(this.context.currentTime));
+    this.timer = setInterval(() => this.tick(), this.tickMs);
+    this.tick();
+  }
+
+  stop() {
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+    this.running = false;
+  }
+
+  setTempo({ bpm, rate = this.rate }) {
+    const currentSongTime = this.songTimeAt(this.context.currentTime);
+    const next = Number(bpm), nextRate = Number(rate);
+    if (!Number.isFinite(next) || next < 40 || next > 240 || !Number.isFinite(nextRate) || nextRate <= 0) throw new RangeError("Invalid tempo or playback rate");
+    this.bpm = next;
+    this.rate = nextRate;
+    this.anchorSongTime = currentSongTime;
+    this.anchorContextTime = this.context.currentTime;
+    this.nextBeat = this.findBeatAtOrAfter(currentSongTime + 0.025);
+    this.handledSections.clear();
+    if (this.running) this.tick();
+  }
+
+  setClickEnabled(enabled) { this.clickEnabled = Boolean(enabled); }
+
+  scheduleCountIn({ bars, meter = this.meter, startContextTime = this.context.currentTime + 0.08, volume = this.countVolume }) {
+    const nBars = Number(bars), nMeter = Number(meter);
+    if (!Number.isInteger(nBars) || nBars < 1 || nBars > 8 || !Number.isInteger(nMeter) || nMeter < 1 || nMeter > 12) throw new RangeError("Invalid Count-in length");
+    const total = nBars * nMeter, period = 60 / this.bpm;
+    for (let i = 0; i < total; i++) this.scheduleClick(startContextTime + i * period, i % nMeter, volume, "count-in");
+    return { startContextTime, endContextTime: startContextTime + total * period, duration: total * period, beats: total };
+  }
+
+  tick() {
+    if (!this.running) return;
+    const now = this.context.currentTime, horizon = now + this.lookAhead;
+    const songNow = this.songTimeAt(now);
+    // Schedule section Count-ins from the same beat grid and same AudioContext clock.
+    for (const section of this.sections) {
+      const bars = Number(section.countInBars) || 0, startBeat = Number(section.startBeat);
+      if (bars < 1 || !Number.isInteger(startBeat) || this.handledSections.has(section._key)) continue;
+      const firstBeat = startBeat - bars * this.meter;
+      if (firstBeat < 0) continue;
+      const firstSong = this.beatSongTime(firstBeat), targetSong = this.beatSongTime(startBeat);
+      if (!Number.isFinite(firstSong) || !Number.isFinite(targetSong) || targetSong <= firstSong) continue;
+      const firstContext = this.contextTimeAt(firstSong);
+      if (firstContext <= horizon && targetSong > songNow - 0.03) {
+        this.handledSections.add(section._key);
+        for (let i = firstBeat; i < startBeat; i++) {
+          const when = this.contextTimeAt(this.beatSongTime(i));
+          if (when >= now - 0.025) this.scheduleClick(when, i % this.meter, this.countVolume, "section-count-in");
+        }
+      }
+    }
+    // Ordinary Click is emitted by this same scheduler and omitted inside a
+    // section Count-in window, so the user never hears doubled clicks.
+    while (this.nextBeat < (this.beatTimes.length || Number.MAX_SAFE_INTEGER)) {
+      const songBeat = this.beatSongTime(this.nextBeat);
+      const when = this.contextTimeAt(songBeat);
+      if (when > horizon) break;
+      const index = this.nextBeat++;
+      if (when < now - 0.025 || !this.clickEnabled) continue;
+      const mutedBySection = this.sections.some(section => {
+        const bars = Number(section.countInBars) || 0, start = Number(section.startBeat);
+        return bars > 0 && Number.isInteger(start) && index >= start - bars * this.meter && index < start;
+      });
+      if (!mutedBySection) this.scheduleClick(when, index % this.meter, this.clickVolume, "click");
+    }
+  }
+}
