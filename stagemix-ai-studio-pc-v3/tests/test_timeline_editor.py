@@ -34,7 +34,7 @@ require("nextBeat=oldBeat*2", "double-time BPM correction remaps section marker 
 require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
 metronome_source = (HTML.parent / "metronome-engine.js").read_text(encoding="utf-8")
 require('import { StageMixMetronomeEngine } from "./metronome-engine.js"', "PC imports the single Metronome Engine")
-require("function startMetronomeTransport(anchorSongTime)", "PC transport configures the central metronome")
+require("function startMetronomeTransport(anchorSongTime,preserveOpeningCountIn=false)", "PC transport configures the central metronome")
 require("engine.configure(", "Tempo, meter, Beat Grid and section markers enter one clock")
 require("engine.start()", "the shared metronome starts with transport")
 require("engine.scheduleCountIn(", "opening Count-in uses the shared clock")
