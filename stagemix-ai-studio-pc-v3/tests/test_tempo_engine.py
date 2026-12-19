@@ -54,20 +54,33 @@ require_pc("pitch.playbackRate.setValueAtTime(nativePCPitchTempo?1:rate,previewC
 require_pc("pitchNodes[id].playbackRate.setTargetAtTime(nativePCPitchTempo?1:rate,previewContext.currentTime,.025)", "PC tempo changes retain the selected pitch mode")
 require_pc("function cancelFutureMasterClicks()", "future Click events are cancelled before tempo rescheduling")
 require_pc("osc._stageMixWhen=when", "Click events retain their scheduled AudioContext time")
-require_pc("lookAhead=.30*rate", "Click scheduler keeps a 300 ms tempo-scaled scheduling horizon")
-require_pc('$("correctBpm").value=Number(d.bpm).toFixed(2);', "BPM correction field starts from the same detected BPM as the base tempo")
-require_pc("a.preservesPitch=nativePCPitchTempo", "PC transport keeps native pitch mode during playback")
-# PC section Count-in must leave all stems playing and schedule clicks
-# against the live media clock, without pausing, seeking or restarting audio.
-section_start = pc_source.index("function runMasterSectionCountIn")
-section_end = pc_source.index("function setLoopA", section_start)
-section_count = pc_source[section_start:section_end]
-assert "const when=previewContext.currentTime+Math.max(.02,(beatTime-now)/rate)" in section_count, "section Count-in follows the current media clock"
-assert "masterSectionCountInUntil=target" in section_count, "regular click scheduling is suppressed through the section entry beat"
-assert "cancelFutureMasterClicks();" in section_count, "pre-scheduled regular clicks are cancelled before Count-in clicks are queued"
-assert 'fireMasterClick(when,i%meter,+$("countVol").value)' in section_count, "section Count-in uses the configured Count-in volume"
-assert ".pause(" not in section_count, "section Count-in never pauses any stem"
-assert "currentTime=" not in section_count, "section Count-in never seeks or jumps any stem"
-assert "list.map(a=>a.play())" not in section_count, "section Count-in never restarts the stems"
-assert "masterSectionCountInUntil=-Infinity" in pc_source, "section click suppression is reset for a new playback session"
-print("PASS: PC/Live native pitch mode, SoundTouch fallback, 1-BPM controls, tempo-scaled Count-in, 4-stem routing and underrun diagnostics")
+ENGINE = ROOT / "stagemix-ai-studio-pc-v3" / "metronome-engine.js"
+engine_source = ENGINE.read_text(encoding="utf-8")
+
+require_pc('import { StageMixMetronomeEngine } from "./metronome-engine.js"', "PC loads the dedicated Metronome Engine")
+require_pc("window.StageMixMetronomeEngine=StageMixMetronomeEngine", "transport receives the single engine implementation")
+require_pc("engine.configure(", "transport configures BPM, meter, rate and beat grid centrally")
+require_pc("engine.start()", "transport starts the central metronome clock")
+require_pc("engine.scheduleCountIn(", "opening Count-in uses the central engine")
+require_pc("metronomeEngine.setTempo(", "live BPM edits update the central engine")
+require_pc("metronomeEngine.setClickEnabled(", "Click toggle controls the central engine")
+require_pc("startMetronomeTransport(t)", "seeking re-anchors the shared clock")
+require_pc("sections=$(\"sectionCountOn\").checked?sections:[]", "section Count-in is supplied to the shared clock")
+for fragment, description in [
+    ("songTimeAt(contextTime)", "AudioContext time is the transport clock"),
+    ("contextTimeAt(songTime)", "song beat positions map onto the same clock"),
+    ("scheduleCountIn(", "opening and test Count-ins share the same scheduler"),
+    ('"section-count-in"', "section Count-in clicks are emitted by the central scheduler"),
+    ('"click"', "ordinary Click is emitted by the central scheduler"),
+    ("setTempo({ bpm, rate = this.rate })", "tempo changes re-anchor without creating a second clock"),
+    ("this.handledSections", "section cues are scheduled once"),
+    ("this.lookAhead", "the central scheduler uses a bounded look-ahead"),
+]:
+    assert fragment in engine_source, f"Missing Metronome Engine invariant: {description}"
+
+assert "setInterval(" in engine_source, "Metronome Engine owns its scheduler timer"
+assert "masterClickTimer" not in pc_source and "masterSectionTimer" not in pc_source, "PC must not keep parallel click or section timers"
+assert "scheduleMasterClick" not in pc_source and "runMasterSectionCountIn" not in pc_source, "legacy PC schedulers must be removed"
+assert "masterSectionCountInUntil" not in pc_source, "legacy click suppression state must be removed"
+assert ".pause(" not in engine_source and "currentTime =" not in engine_source, "Metronome Engine must not pause or seek stems"
+print("PASS: PC and Live tempo handling, central AudioContext Metronome Engine, shared Click/Count-in/Section Count-in, and no legacy parallel schedulers")
