@@ -206,11 +206,10 @@ def main() -> None:
                     wait_until="load",
                 )
                 assert pc_response and pc_response.status == 200
-                # Exercise the PC section Count-in with four real WebKit media elements.
-                # A two-bar count-in must restart all four stems at the destination immediately
-                # after its final beat, without a second seek/readiness wait.
+                # Exercise two PC section Count-ins at the same source positions as the
+                # user's reported 10.4s and 21.2s stops, using 156 -> 78 BPM.
                 pc_count_wav = bytearray()
-                for sample_index in range(RATE * 12):
+                for sample_index in range(RATE * 24):
                     sample = int(1800 * math.sin(2 * math.pi * 440 * sample_index / RATE))
                     pc_count_wav.extend(struct.pack("<hh", sample, sample))
                 pc_count_data = "data:audio/wav;base64," + base64.b64encode(
@@ -238,29 +237,37 @@ def main() -> None:
                     clickBus = previewContext.createGain();
                     clickBus.connect(previewContext.destination);
                     await previewContext.resume();
-                    analysis = {meter:4, beatTimes:Array.from({length:32}, (_,i) => i * .5)};
-                    $("playBpm").value = "120";
-                    $("baseBpm").value = "120";
+                    const period = 60 / 156;
+                    const beatTimes = Array.from({length:80}, (_,i) => .39 + i * period);
+                    analysis = {meter:4, beatTimes, downbeatOffset:.39};
+                    $("playBpm").value = "78";
+                    $("baseBpm").value = "156";
                     masterTestToken++;
                     masterPlaying = true;
                     masterSectionBusy = false;
                     masterCounting = false;
                     window.__pcSectionPlayTimes = [];
-                    window.__pcSectionCountStart = previewContext.currentTime;
+                    window.__pcSectionCountStarts = [];
                     const originalPlay = HTMLMediaElement.prototype.play;
                     HTMLMediaElement.prototype.play = function() {
                         if (this.id.startsWith("preview_")) window.__pcSectionPlayTimes.push(previewContext.currentTime);
                         return originalPlay.call(this);
                     };
                     try {
-                        await runMasterSectionCountIn({label:"Synthetic Verse",startBeat:16},4,8,2,4);
+                        window.__pcSectionCountStarts.push(previewContext.currentTime);
+                        await runMasterSectionCountIn({label:"Synthetic Verse",startBeat:26},beatTimes[18],beatTimes[26],2,4);
+                        window.__pcSectionCountStarts.push(previewContext.currentTime);
+                        await runMasterSectionCountIn({label:"Synthetic Chorus",startBeat:54},beatTimes[46],beatTimes[54],2,4);
                     } finally {
                         HTMLMediaElement.prototype.play = originalPlay;
                     }
                     const audios = names.map(name => document.getElementById("preview_" + name));
                     const result = {
                         playTimes:window.__pcSectionPlayTimes,
-                        delay:window.__pcSectionPlayTimes[0] - window.__pcSectionCountStart,
+                        delays:[
+                            window.__pcSectionPlayTimes[0] - window.__pcSectionCountStarts[0],
+                            window.__pcSectionPlayTimes[4] - window.__pcSectionCountStarts[1]
+                        ],
                         paused:audios.map(audio => audio.paused),
                         positions:audios.map(audio => audio.currentTime),
                         playing:masterPlaying,
@@ -270,11 +277,12 @@ def main() -> None:
                     masterStop();
                     return result;
                 }""", pc_count_data)
-                print("PC SECTION COUNT-IN WEBKIT:", section_count_result)
-                assert len(section_count_result["playTimes"]) == 4, section_count_result
-                assert 3.9 <= section_count_result["delay"] <= 4.5, section_count_result
+                print("PC SECTION COUNT-IN WEBKIT (78 BPM, 10.4s + 21.2s):", section_count_result)
+                assert len(section_count_result["playTimes"]) == 8, section_count_result
+                assert all(5.9 <= delay <= 6.7 for delay in section_count_result["delays"]), section_count_result
                 assert not any(section_count_result["paused"]), section_count_result
                 assert max(section_count_result["positions"]) - min(section_count_result["positions"]) < .08, section_count_result
+                assert min(section_count_result["positions"]) >= 21.0, section_count_result
                 assert section_count_result["playing"] and not section_count_result["busy"], section_count_result
                 for audio_name in ("vocals", "drums", "bass", "other"):
                     pc_page.locator("#preview_" + audio_name).evaluate("(audio) => audio.pause()")
