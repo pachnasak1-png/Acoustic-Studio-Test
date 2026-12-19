@@ -65,11 +65,7 @@ def analyze_song(path: str, meter: int = 4, drum_path: str | None = None, rhythm
         onset = mix_onset
         rhythm_sources = ["full_mix"]
     rhythm_source = "+".join(rhythm_sources)
-    # A 256-sample hop gives beat timestamps finer than the old 23 ms grid;
-    # the coarser grid caused measurable BPM bias at faster tempos.
-    hop = 256
-
-    onset = librosa.onset.onset_strength(y=rhythm_y, sr=sr, hop_length=hop)
+    # Use the fused full-mix/optional-stem onset envelope built above.
     tempo_arr, beat_frames = librosa.beat.beat_track(
         onset_envelope=onset, sr=sr, hop_length=hop,
         units="frames", trim=False
@@ -191,7 +187,7 @@ def analyze_song(path: str, meter: int = 4, drum_path: str | None = None, rhythm
     if not 40 <= bpm <= 240:
         raise ValueError("AI ประเมิน BPM อยู่นอกช่วง 40–240 กรุณากำหนด BPM เอง")
 
-    # Fit pulse period and phase against drum transients together. The periodic
+    # Fit pulse period and phase against the fused rhythmic evidence. The periodic
     # phase lets the grid be extrapolated backward to the song beginning.
     refined_bpm, refined_phase = refined_grid_tempo_and_phase(60.0 / tracker_bpm)
     if 40 <= refined_bpm <= 240:
