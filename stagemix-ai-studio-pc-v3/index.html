@@ -259,6 +259,7 @@ $("playBpm").addEventListener("change",commitTempoChange);
 $("baseBpm").addEventListener("change",()=>{if(!analysis){updateTempoBounds();applyPCPlaybackRate();if(masterPlaying&&metronomeEngine)metronomeEngine.setTempo({bpm:getMasterBpm(),rate:masterRate()});$("studioTempo").textContent=getMasterBpm()+" BPM"}});
 $("masterVolume").oninput=()=>{masterVolume=+$("masterVolume").value;$("masterVolumePct").textContent=Math.round(masterVolume*100)+"%";if(masterBus&&previewContext)masterBus.gain.setTargetAtTime(masterVolume,previewContext.currentTime,.015)};
 $("clickOn").addEventListener("change",()=>{if(metronomeEngine)metronomeEngine.setClickEnabled($("clickOn").checked);$("studioClickState").textContent=$("clickOn").checked?"ON":"OFF"});
+$("sectionCountOn").addEventListener("change",()=>{if(masterPlaying)startMetronomeTransport(getMasterAudio()[0]?.currentTime||0)});
 
 
 function ensureMasterBus(){if(!previewContext)previewContext=new(window.AudioContext||window.webkitAudioContext)();if(!masterBus){masterBus=previewContext.createGain();masterBus.gain.value=masterVolume;masterBus.connect(previewContext.destination)}return masterBus}
@@ -349,7 +350,7 @@ function ensureTimeline(){
  fit.onclick=()=>{const dur=Math.max(1,Number(analysis&&analysis.duration)||masterDuration||1);timelineZoom=Math.max(1,Math.min(120,Math.floor((scroll.clientWidth-24)/dur)));zoom.value=String(timelineZoom);zoomValue.textContent=timelineZoom+" px/s";renderTimeline();scroll.scrollLeft=0};
  toolbar.append(zoomLabel,zoom,zoomValue,fit);
  const lane=document.createElement("div");lane.id="timelineLane";lane.className="timeline-lane";
- lane.addEventListener("click",e=>{if(e.target.closest(".timeline-marker,.timeline-countin,.song-start-marker"))return;const rect=lane.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width)),at=ratio*(Number(analysis&&analysis.duration)||masterDuration||0);masterLastClock=at;getMasterAudio().forEach(a=>{try{a.currentTime=at}catch{}});updateMasterUI();if(masterPlaying)scheduleMasterClick()});
+ lane.addEventListener("click",e=>{if(e.target.closest(".timeline-marker,.timeline-countin,.song-start-marker"))return;const rect=lane.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width)),at=ratio*(Number(analysis&&analysis.duration)||masterDuration||0);getMasterAudio().forEach(a=>{try{a.currentTime=at}catch{}});updateMasterUI();if(masterPlaying)startMetronomeTransport(at)});
  scroll.append(lane);host.append(heading,toolbar,scroll);$("stems").parentNode.insertBefore(host,$("stems").nextSibling);return host;
 }
 function renderTimeline(){
@@ -405,7 +406,7 @@ function applyManualBaseBpm(){
  sections.forEach((m,i)=>{const beat=Number(m.startBeat);if(Number.isInteger(beat)&&analysis.beatTimes[beat]!=null)m.startTime=analysis.beatTimes[beat];else if(i===0)m.startTime=first});
  sections.sort((a,b)=>a.startTime-b.startTime);
  sections.forEach((m,i)=>{m.endTime=i+1<sections.length?sections[i+1].startTime:duration;m.startBar=Math.floor((Number(m.startBeat)||0)/(Number(analysis.meter)||4))+1});
- updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick();
+ updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)startMetronomeTransport(getMasterAudio()[0]?.currentTime||0);
  $("studioTempo").textContent=getMasterBpm()+" BPM";
  renderMarkers();
  $("analysisSummary").textContent="ตั้ง BPM ต้นฉบับเป็น "+bpm+" แล้ว · "+(playTempoFollowsBase?"BPM เล่นจริงปรับตามฐานใหม่แล้ว · ":"รักษา BPM เล่นจริงที่ตั้งเอง · ")+"สร้าง Beat Grid ใหม่ · กรุณาตรวจ Beat 1 และ Marker ก่อน Export";
@@ -442,7 +443,7 @@ $("applyBpm").onclick=()=>{
  analysis.beatTimes=beats;analysis.bpm=Number(bpm.toFixed(2));analysis.firstBeatTime=gridOffset;analysis.downbeatOffset=gridOffset;$("beatOffset").value=gridOffset.toFixed(2);analysis.tempoConfidence=0;analysis.tempoHalfCandidateBpm=null;analysis.tempoHalfCandidateOffset=null;analysis.tempoDoubleCandidateBpm=null;updateTempoCandidateButton();
  sections.sort((a,b)=>a.startTime-b.startTime);sections.forEach((m,i)=>m.endTime=i+1<sections.length?sections[i+1].startTime:dur);
  $("baseBpm").value=String(bpm);$("correctBpm").value=String(bpm);if(playTempoFollowsBase)$("playBpm").value=String(bpm);
- updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)scheduleMasterClick();$("studioTempo").textContent=getMasterBpm()+" BPM";
+ updateTempoBounds();applyPCPlaybackRate();if(masterPlaying)startMetronomeTransport(getMasterAudio()[0]?.currentTime||0);$("studioTempo").textContent=getMasterBpm()+" BPM";
  $("analysisSummary").textContent="ปรับ Beat Grid เป็น "+bpm+" BPM แล้ว · "+beats.length+" beats · "+(halfTimeCorrection||doubleTimeCorrection?"รักษาตำแหน่ง Beat จากเสียงต้นฉบับ":"สร้างกริดตาม BPM ที่กำหนด")+" · "+(playTempoFollowsBase?"BPM เล่นจริงปรับตามฐานใหม่แล้ว":"รักษา BPM เล่นจริงที่ตั้งเอง")+" · ตรวจ Marker และ Click ก่อน Export";renderMarkers();
 };
 function updateTempoCandidateButton(){const candidate=analysis?.tempoDoubleCandidateBpm??analysis?.tempoHalfCandidateBpm,button=$("useTempoCandidate");if(candidate==null||!Number.isFinite(Number(candidate))){button.hidden=true;return}button.hidden=false;button.textContent=(analysis.tempoDoubleCandidateBpm!=null?"ใช้ BPM สองเท่า ":"ใช้ BPM ครึ่งจังหวะ ")+Number(candidate).toFixed(2)}
