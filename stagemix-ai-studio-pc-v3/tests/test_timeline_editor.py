@@ -59,6 +59,9 @@ require("try{node.port.close()}catch{}", "replaced SoundTouch worklets release t
 assert "source.stop(sourceStart+" not in source, "live tempo changes must not leave a stale fixed source stop time"
 require("startMetronomeTransport(start,openingCountInUsed,audibleStartContext)", "Metronome Beat 1 uses the same scheduled audible start as the stems")
 require("function getMasterPosition()", "transport position is derived from the shared AudioContext clock")
+
+require("engine.songTimeAt(previewContext.currentTime)", "transport and timeline read the exact same AudioContext song clock as the Metronome")
+require("playhead.style.left=(getMasterPosition()/dur*100)+\"%\";", "timeline playhead initializes from the master transport position, not a stale audio element")
 require('$("sectionCountOn").checked', "section Count-in can be enabled globally")
 require('$("sectionCountOn").checked=false', "legacy Song Packs cannot unexpectedly trigger section Count-in; opt-in is required after import")
 
