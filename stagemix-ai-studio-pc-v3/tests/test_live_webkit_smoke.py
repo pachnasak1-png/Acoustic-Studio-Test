@@ -1,3 +1,4 @@
+import base64
 import json
 import math
 import struct
@@ -205,6 +206,77 @@ def main() -> None:
                     wait_until="load",
                 )
                 assert pc_response and pc_response.status == 200
+                # Exercise the PC section Count-in with four real WebKit media elements.
+                # A two-bar count-in must restart all four stems at the destination immediately
+                # after its final beat, without a second seek/readiness wait.
+                pc_count_wav = bytearray()
+                for sample_index in range(RATE * 12):
+                    sample = int(1800 * math.sin(2 * math.pi * 440 * sample_index / RATE))
+                    pc_count_wav.extend(struct.pack("<hh", sample, sample))
+                pc_count_data = "data:audio/wav;base64," + base64.b64encode(
+                    b"RIFF" + struct.pack("<I", 36 + len(pc_count_wav)) + b"WAVE"
+                    + b"fmt " + struct.pack("<IHHIIHH", 16, 1, 2, RATE, RATE * 4, 4, 16)
+                    + b"data" + struct.pack("<I", len(pc_count_wav)) + bytes(pc_count_wav)
+                ).decode("ascii")
+                section_count_result = pc_page.evaluate("""async (dataUrl) => {
+                    const names = ["vocals", "drums", "bass", "other"];
+                    for (const name of names) {
+                        const audio = document.createElement("audio");
+                        audio.id = "preview_" + name;
+                        audio.preload = "auto";
+                        audio.src = dataUrl;
+                        document.body.appendChild(audio);
+                        audio.load();
+                    }
+                    await Promise.all(names.map(name => new Promise((resolve, reject) => {
+                        const audio = document.getElementById("preview_" + name);
+                        if (audio.readyState >= 3) return resolve();
+                        audio.addEventListener("canplay", resolve, {once:true});
+                        audio.addEventListener("error", () => reject(new Error("Synthetic stem failed to load: " + name)), {once:true});
+                    })));
+                    previewContext = new AudioContext();
+                    clickBus = previewContext.createGain();
+                    clickBus.connect(previewContext.destination);
+                    await previewContext.resume();
+                    analysis = {meter:4, beatTimes:Array.from({length:32}, (_,i) => i * .5)};
+                    $("playBpm").value = "120";
+                    $("baseBpm").value = "120";
+                    masterTestToken++;
+                    masterPlaying = true;
+                    masterSectionBusy = false;
+                    masterCounting = false;
+                    window.__pcSectionPlayTimes = [];
+                    window.__pcSectionCountStart = previewContext.currentTime;
+                    const originalPlay = HTMLMediaElement.prototype.play;
+                    HTMLMediaElement.prototype.play = function() {
+                        if (this.id.startsWith("preview_")) window.__pcSectionPlayTimes.push(previewContext.currentTime);
+                        return originalPlay.call(this);
+                    };
+                    try {
+                        await runMasterSectionCountIn({label:"Synthetic Verse",startBeat:16},4,8,2,4);
+                    } finally {
+                        HTMLMediaElement.prototype.play = originalPlay;
+                    }
+                    const audios = names.map(name => document.getElementById("preview_" + name));
+                    return {
+                        playTimes:window.__pcSectionPlayTimes,
+                        delay:window.__pcSectionPlayTimes[0] - window.__pcSectionCountStart,
+                        paused:audios.map(audio => audio.paused),
+                        positions:audios.map(audio => audio.currentTime),
+                        playing:masterPlaying,
+                        busy:masterSectionBusy,
+                        status:document.querySelector("#transportStatus").textContent
+                    };
+                }""", pc_count_data)
+                print("PC SECTION COUNT-IN WEBKIT:", section_count_result)
+                assert len(section_count_result["playTimes"]) == 4, section_count_result
+                assert 3.9 <= section_count_result["delay"] <= 4.5, section_count_result
+                assert not any(section_count_result["paused"]), section_count_result
+                assert max(section_count_result["positions"]) - min(section_count_result["positions"]) < .08, section_count_result
+                assert section_count_result["playing"] and not section_count_result["busy"], section_count_result
+                for audio_name in ("vocals", "drums", "bass", "other"):
+                    pc_page.locator("#preview_" + audio_name).evaluate("(audio) => audio.pause()")
+
                 # With a known source key, choosing a target key must calculate and apply
                 # the actual semitone shift, not merely change the displayed label.
                 pc_page.locator("#keyChoose").click()
