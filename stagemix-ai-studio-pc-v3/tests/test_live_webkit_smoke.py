@@ -676,7 +676,7 @@ def main() -> None:
                     window.__originalFireMasterClick = fireMasterClick;
                     fireMasterClick = (when, beat) => window.__scheduledClickBeats.push({when, beat});
                     masterPlaying = true;
-                    scheduleMasterClick();
+                    startMetronomeTransport(getMasterAudio()[0]?.currentTime||0);
                 }""")
                 pc_page.wait_for_function(
                     "() => window.__scheduledClickBeats && window.__scheduledClickBeats.length > 0",
