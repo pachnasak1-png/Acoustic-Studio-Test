@@ -65,6 +65,7 @@ require_pc("engine.scheduleCountIn(", "opening Count-in uses the central engine"
 require_pc("metronomeEngine.setTempo(", "live BPM edits update the central engine")
 require_pc("metronomeEngine.setClickEnabled(", "Click toggle controls the central engine")
 require_pc("startMetronomeTransport(t)", "seeking re-anchors the shared clock")
+require_pc("gridAnchorSongTime:Number(analysis?.downbeatOffset??analysis?.firstBeatTime??songStartSeconds)||0", "Beat 1 Offset anchors a uniform BPM grid")
 require_pc('sections:$("sectionCountOn").checked?sections:[]', "section Count-in is supplied to the shared clock")
 for fragment, description in [
     ("songTimeAt(contextTime)", "AudioContext time is the transport clock"),
@@ -79,6 +80,7 @@ for fragment, description in [
     assert fragment in engine_source, f"Missing Metronome Engine invariant: {description}"
 
 assert "setInterval(" in engine_source, "Metronome Engine owns its scheduler timer"
+assert "this.gridAnchorSongTime" in engine_source and "this.beatTimes" not in engine_source, "metronome timing uses a uniform BPM grid, not transient-by-transient beat estimates"
 assert "masterClickTimer" not in pc_source and "masterSectionTimer" not in pc_source, "PC must not keep parallel click or section timers"
 assert "scheduleMasterClick" not in pc_source and "runMasterSectionCountIn" not in pc_source, "legacy PC schedulers must be removed"
 assert "masterSectionCountInUntil" not in pc_source, "legacy click suppression state must be removed"
