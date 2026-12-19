@@ -324,6 +324,8 @@ def main() -> None:
                     );
                     renderStems({infos});
                     $("startVoiceOn").checked = false;
+                    // This test explicitly exercises Count-in; production defaults are intentionally OFF.
+                    $("countOn").checked = true;
                 }""")
                 pc_page.wait_for_function(
                     "() => [...document.querySelectorAll('#stems audio')].length === 4 "
