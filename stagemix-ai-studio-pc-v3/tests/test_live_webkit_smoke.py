@@ -806,23 +806,28 @@ def main() -> None:
                 assert candidate_tempo["beatCount"] >= 75, candidate_tempo
                 assert abs(candidate_tempo["playbackRate"] - 1) < .01, candidate_tempo
 
-                # Play the phase-refined 78 BPM grid through the real PC transport.
-                # The click scheduler must follow its 0.769 s pulse without drifting
-                # back to the old 156 BPM subdivision or freezing the four stems.
+                # Play the phase-refined 78 BPM grid through the real PC master transport.
+                # The test observes song position from the shared AudioContext clock.
                 pc_page.evaluate("""() => {
                     $("clickOn").checked = true;
                     $("countOn").checked = false;
+                    $("sectionCountOn").checked = false;
                     songStartSeconds = analysis.beatTimes[3];
+                    masterPausedSongTime = songStartSeconds;
                     getMasterAudio().forEach(a => { a.pause(); a.currentTime = songStartSeconds; });
                     window.__pcHalfTimeClickTimes = [];
                     window.__pcHalfTimeOriginalFire = fireMasterClick;
-                    fireMasterClick = (when, beat) => window.__pcHalfTimeClickTimes.push({when, beat, contextNow: previewContext.currentTime, audioNow: getMasterAudio()[0].currentTime});
+                    fireMasterClick = (when, beat) => window.__pcHalfTimeClickTimes.push({
+                        when, beat, contextNow: previewContext.currentTime,
+                        audioNow: masterTransportStartSong + (when-masterTransportStartContext)*masterTransportRate
+                    });
                 }""")
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_function("() => window.__pcHalfTimeClickTimes.length >= 6", timeout=8000)
-                half_time_clicks = pc_page.evaluate("() => window.__pcHalfTimeClickTimes.map(x => x.when)")
-                first_click_delay = pc_page.evaluate("() => window.__pcHalfTimeClickTimes[0].when - window.__pcHalfTimeClickTimes[0].contextNow")
-                first_click_audio_time = pc_page.evaluate("() => window.__pcHalfTimeClickTimes[0].audioNow")
+                half_time_events = pc_page.evaluate("() => window.__pcHalfTimeClickTimes.slice()")
+                half_time_clicks = [event["when"] for event in half_time_events]
+                first_click_delay = half_time_events[0]["when"] - half_time_events[0]["contextNow"]
+                first_click_audio_time = half_time_events[0]["audioNow"]
                 grid_anchor = candidate_tempo["downbeatOffset"]
                 grid_period = 60 / 78.0
                 grid_position = (first_click_audio_time - grid_anchor) / grid_period
@@ -836,16 +841,14 @@ def main() -> None:
                 assert 0 <= first_click_delay <= .35, first_click_delay
                 assert abs(first_click_delay - expected_first_click_delay) < .03, (first_click_delay, expected_first_click_delay)
                 assert abs(first_click_audio_time + first_click_delay - expected_grid_time) < .03, (first_click_audio_time, first_click_delay, expected_grid_time)
-                half_time_click_intervals = [b - a for a, b in zip(half_time_clicks, half_time_clicks[1:])]
-                assert all(abs(value - 60 / 78.0) < .07 for value in half_time_click_intervals[1:5]), half_time_click_intervals
-                assert pc_page.evaluate("() => masterPlaying && getMasterAudio().every(a => !a.paused)"), "four stems must keep playing while the half-time click is active"
+                half_time_click_intervals = [b-a for a,b in zip(half_time_clicks,half_time_clicks[1:])]
+                assert all(abs(value-60/78.0)<.07 for value in half_time_click_intervals[1:5]), half_time_click_intervals
+                assert pc_page.evaluate("() => masterPlaying && masterPlaybackSources.length===4"), "all four scheduled stems must remain active while the half-time click is running"
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__pcHalfTimeOriginalFire; }")
 
-                # 30-second real-audio soak: keep all four stems playing while the
-                # production oscillator Click scheduler runs at the corrected 78 BPM.
-                # Capture actual Web Audio oscillator start times and compare them to
-                # the source Beat Grid, then verify nodes are released on pause.
+                # 30-second real-audio soak: all four AudioBuffer sources remain
+                # connected while the production oscillator Click scheduler runs.
                 pc_page.evaluate("""() => {
                     window.__pcActualClickEvents = [];
                     window.__pcOriginalOscillatorStartForSoak = OscillatorNode.prototype.start;
@@ -853,7 +856,7 @@ def main() -> None:
                         if (window.__pcCaptureActualClick) {
                             window.__pcActualClickEvents.push({
                                 when, contextNow: previewContext.currentTime,
-                                audioNow: getMasterAudio()[0].currentTime,
+                                audioNow: masterTransportStartSong + (when-masterTransportStartContext)*masterTransportRate,
                                 beatIndex: this._stageMixBeatIndex
                             });
                         }
@@ -862,26 +865,27 @@ def main() -> None:
                     window.__pcCaptureActualClick = true;
                     $("clickOn").checked = true;
                     $("countOn").checked = false;
+                    $("sectionCountOn").checked = false;
                 }""")
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_timeout(30000)
                 pc_soak = pc_page.evaluate("""() => ({
                     playing: masterPlaying,
-                    paused: getMasterAudio().map(a => a.paused),
-                    times: window.__pcActualClickEvents.map(x => x.when),
+                    sourceCount: masterPlaybackSources.length,
+                    times: window.__pcActualClickEvents.map(x=>x.when),
                     events: window.__pcActualClickEvents,
                     pendingNodes: masterCueNodes.length,
-                    currentTimes: getMasterAudio().map(a => a.currentTime)
+                    currentPosition: getMasterPosition()
                 })""")
-                assert pc_soak["playing"] and not any(pc_soak["paused"]), pc_soak
-                assert min(pc_soak["currentTimes"]) > 30, pc_soak
+                assert pc_soak["playing"] and pc_soak["sourceCount"]===4, pc_soak
+                assert pc_soak["currentPosition"] > 30, pc_soak
                 assert len(pc_soak["events"]) >= 30, pc_soak
-                soak_intervals = [b - a for a, b in zip(pc_soak["times"], pc_soak["times"][1:])]
-                assert all(abs(value - 60 / 78.0) < .07 for value in soak_intervals), soak_intervals
+                soak_intervals = [b-a for a,b in zip(pc_soak["times"],pc_soak["times"][1:])]
+                assert all(abs(value-60/78.0)<.07 for value in soak_intervals), soak_intervals
                 for event in pc_soak["events"]:
-                    beat_time = candidate_tempo["firstBeatTime"] + event["beatIndex"] * 60 / 78.0
-                    expected_delay = max(0, beat_time - event["audioNow"])
-                    assert abs((event["when"] - event["contextNow"]) - expected_delay) < .07, event
+                    beat_time = candidate_tempo["firstBeatTime"] + event["beatIndex"]*60/78.0
+                    expected_delay = max(0, beat_time-event["audioNow"])
+                    assert abs((event["when"]-event["contextNow"])-expected_delay)<.07, event
                 assert pc_soak["pendingNodes"] <= 2, pc_soak
                 pc_page.locator("#masterPause").click()
                 pc_page.wait_for_function("() => masterCueNodes.length === 0", timeout=3000)
@@ -890,104 +894,65 @@ def main() -> None:
                     OscillatorNode.prototype.start = window.__pcOriginalOscillatorStartForSoak;
                 }""")
 
-                # Exercise the central metronome's Section Count-in while all four
-                # real media elements keep playing through the 10.5s section boundary.
-                pc_page.evaluate("""async () => {
+                # Section Count-in must not interrupt or recreate the four
+                # AudioBuffer sources as playback crosses the 10.5s marker.
+                pc_page.evaluate("""() => {
                     masterPause();
-                    analysis = {duration: 60, bpm: 120, meter: 4,
-                        beatTimes: Array.from({length: 120}, (_, i) => i * .5)};
+                    analysis = {duration:60,bpm:120,meter:4,beatTimes:Array.from({length:120},(_,i)=>i*.5)};
                     sections = [
-                        {id: "intro", label: "Intro", startBeat: 0, startTime: 0, countInBars: 0},
-                        {id: "verse", label: "Verse", startBeat: 21, startTime: 10.5, countInBars: 1}
+                        {id:"intro",label:"Intro",startBeat:0,startTime:0,countInBars:0},
+                        {id:"verse",label:"Verse",startBeat:21,startTime:10.5,countInBars:1}
                     ];
-                    $("baseBpm").value = "120";
-                    $("playBpm").value = "120";
-                    $("meter").value = "4";
-                    $("clickVol").value = ".2";
-                    $("countVol").value = ".7";
-                    $("clickOn").checked = true;
-                    $("sectionCountOn").checked = true;
-                    window.__sectionClickEvents = [];
-                    window.__sectionInterruptions = [];
-                    window.__sectionOriginalFire = fireMasterClick;
-                    fireMasterClick = (when, beat, volume) => window.__sectionClickEvents.push({
-                        when, beat, volume, playing: masterPlaying, counting: masterCounting
-                    });
-                    getMasterAudio().forEach(a => {
-                        a.pause(); a.currentTime = 8; a.playbackRate = 1;
-                    });
-                    await Promise.all(getMasterAudio().map(a => a.play()));
-                    await new Promise(resolve => setTimeout(resolve, 120));
-                    getMasterAudio().forEach(a => {
-                        a.addEventListener("pause", () => {
-                            if (masterPlaying) window.__sectionInterruptions.push({type:"pause",time:a.currentTime});
-                        });
-                        a.addEventListener("seeking", () => {
-                            if (masterPlaying) window.__sectionInterruptions.push({type:"seeking",time:a.currentTime});
-                        });
-                    });
-                    masterPlaying = true;
-                    masterCounting = false;
-                    startMetronomeTransport(getMasterAudio()[0]?.currentTime||8);
+                    $("baseBpm").value="120";$("playBpm").value="120";$("meter").value="4";
+                    $("clickVol").value=".2";$("countVol").value=".7";
+                    $("clickOn").checked=true;$("countOn").checked=false;$("sectionCountOn").checked=true;
+                    window.__sectionClickEvents=[];window.__sectionOriginalFire=fireMasterClick;
+                    fireMasterClick=(when,beat,volume)=>window.__sectionClickEvents.push({when,beat,volume,playing:masterPlaying,counting:masterCounting});
+                    masterPausedSongTime=8;
+                    getMasterAudio().forEach(a=>{a.pause();a.currentTime=8;a.playbackRate=1});
                 }""")
+                pc_page.locator("#masterPlay").click()
+                pc_page.wait_for_function("() => masterPlaying && masterPlaybackSources.length===4 && getMasterPosition()>8.1", timeout=10000)
+                pc_page.evaluate("() => { window.__sectionSourceRefs = masterPlaybackSources.slice(); }")
                 pc_page.wait_for_function(
-                    "() => getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused && a.currentTime >= 10.55) && window.__sectionClickEvents.filter(event => event.volume === .7).length >= 4",
+                    "() => getMasterPosition()>=10.55 && window.__sectionClickEvents.filter(event=>event.volume===.7).length>=4",
                     timeout=12000,
                 )
                 section_resume = pc_page.evaluate("""() => ({
-                    playing: masterPlaying,
-                    paused: getMasterAudio().map(a => a.paused),
-                    times: getMasterAudio().map(a => a.currentTime),
-                    interruptions: window.__sectionInterruptions,
-                    clicks: window.__sectionClickEvents.filter(event => event.volume === .7)
+                    playing:masterPlaying,
+                    sourceCount:masterPlaybackSources.length,
+                    sameSources:masterPlaybackSources.every((source,i)=>source===window.__sectionSourceRefs[i]),
+                    position:getMasterPosition(),
+                    clicks:window.__sectionClickEvents.filter(event=>event.volume===.7)
                 })""")
-                assert section_resume["playing"] and not any(section_resume["paused"]), section_resume
-                assert min(section_resume["times"]) >= 10.5 and max(section_resume["times"]) - min(section_resume["times"]) < .15, section_resume
-                assert not section_resume["interruptions"], section_resume
-                assert len(section_resume["clicks"]) == 4, section_resume
-                assert [event["beat"] for event in section_resume["clicks"]] == [0, 1, 2, 3], section_resume
+                assert section_resume["playing"] and section_resume["sourceCount"]===4 and section_resume["sameSources"], section_resume
+                assert section_resume["position"]>=10.5, section_resume
+                assert len(section_resume["clicks"])===4, section_resume
+                assert [event["beat"] for event in section_resume["clicks"]]==[0,1,2,3], section_resume
                 assert all(event["playing"] and not event["counting"] for event in section_resume["clicks"]), section_resume
-                pc_page.evaluate("() => masterPause()")
+                pc_page.locator("#masterPause").click()
                 pc_page.evaluate("() => { fireMasterClick = window.__sectionOriginalFire; }")
-                
-                # Regression: crossing a section marker during ordinary playback
-                # must not pause or seek the stems when both Click and Section Count-in
-                # are disabled. This mirrors the user's reported ~10s interruption.
+
+                # Crossing the section marker with Section Count-in disabled must
+                # leave the same four scheduled AudioBuffer sources running.
                 pc_page.evaluate("""() => {
                     masterPause();
-                    $("clickOn").checked = false;
-                    $("countOn").checked = false;
-                    $("sectionCountOn").checked = false;
-                    window.__plainPlaybackInterruptions = [];
-                    getMasterAudio().forEach(a => {
-                        a.pause();
-                        a.currentTime = 9.4;
-                        a.playbackRate = 1;
-                    });
+                    $("clickOn").checked=false;$("countOn").checked=false;$("sectionCountOn").checked=false;
+                    masterPausedSongTime=9.4;
+                    getMasterAudio().forEach(a=>{a.pause();a.currentTime=9.4;a.playbackRate=1});
                 }""")
                 pc_page.locator("#masterPlay").click()
-                pc_page.wait_for_function("() => masterPlaying && getMasterAudio().length === 4 && getMasterAudio().every(a => !a.paused)", timeout=10000)
-                pc_page.wait_for_timeout(120)
-                pc_page.evaluate("""() => {
-                    getMasterAudio().forEach(a => {
-                        a.addEventListener("pause", () => {
-                            if (masterPlaying) window.__plainPlaybackInterruptions.push({type:"pause", time:a.currentTime});
-                        });
-                        a.addEventListener("seeking", () => {
-                            if (masterPlaying) window.__plainPlaybackInterruptions.push({type:"seeking", time:a.currentTime});
-                        });
-                    });
-                }""")
+                pc_page.wait_for_function("() => masterPlaying && masterPlaybackSources.length===4 && getMasterPosition()>9.4", timeout=10000)
+                pc_page.evaluate("() => { window.__plainSourceRefs = masterPlaybackSources.slice(); }")
                 pc_page.wait_for_timeout(2500)
                 plain_playback = pc_page.evaluate("""() => ({
-                    playing: masterPlaying,
-                    paused: getMasterAudio().map(a => a.paused),
-                    times: getMasterAudio().map(a => a.currentTime),
-                    interruptions: window.__plainPlaybackInterruptions
+                    playing:masterPlaying,
+                    sourceCount:masterPlaybackSources.length,
+                    sameSources:masterPlaybackSources.every((source,i)=>source===window.__plainSourceRefs[i]),
+                    position:getMasterPosition()
                 })""")
-                assert plain_playback["playing"] and not any(plain_playback["paused"]), plain_playback
-                assert min(plain_playback["times"]) >= 11.7, plain_playback
-                assert not plain_playback["interruptions"], plain_playback
+                assert plain_playback["playing"] and plain_playback["sourceCount"]===4 and plain_playback["sameSources"], plain_playback
+                assert plain_playback["position"]>=11.7, plain_playback
                 pc_page.locator("#masterPause").click()
 
 
