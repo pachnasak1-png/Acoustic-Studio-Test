@@ -33,7 +33,7 @@ require("nextBeat=beats.reduce((best,t,i)=>Math.abs(t-oldTime)<Math.abs(beats[be
 require("nextBeat=oldBeat*2", "double-time BPM correction remaps section marker beat indices")
 require("osc.disconnect();gain.disconnect()", "completed click nodes are disconnected to prevent Web Audio graph buildup")
 require("Math.abs(anchor+nearest*period-Number(time))<=.06", "PC Metronome preserves the nearest Beat 1 grid pulse when media startup advances by up to 60 ms")
-require("t>=nowSong-.06", "PC Click never fires a beat more than 60 ms after its grid position")
+require("beatTime>=nowSong-.06", "PC Click never fires a beat more than 60 ms after its grid position")
 require("function scheduleMasterClick(firstBeatIndex=null)", "PC Click scheduler accepts a pre-scheduled first beat")
 require("function getMetronomePeriod(){return 60/getMasterBpm()}", "Count-in and live Metronome share the exact playback BPM interval")
 require("const rate=masterRate(),grid=getMetronomeGrid(),period=grid.period", "live Click uses the same BPM grid transformed by the actual stem playback rate")
