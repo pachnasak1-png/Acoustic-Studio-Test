@@ -49,7 +49,7 @@ require("function runMasterSectionCountIn(sec,pre,target,bars,meter)", "section 
 require("if(masterSectionBusy||!masterPlaying||!previewContext)return", "section Count-in only schedules while the live transport is active")
 require("masterSectionCountInUntil=target", "regular click scheduler suppresses duplicate beats during section Count-in")
 require("const when=previewContext.currentTime+Math.max(.02,(beatTime-now)/rate)", "section Count-in clicks are aligned to the current audio clock")
-require("fireMasterClick(when,i%meter,+$(\\"countVol\\").value)", "section Count-in uses the Count-in click level")
+require('fireMasterClick(when,i%meter,+$("countVol").value)', "section Count-in uses the Count-in click level")
 const sectionCountInStart=source.indexOf("function runMasterSectionCountIn");
 const sectionCountInEnd=source.indexOf("function setLoopA",sectionCountInStart);
 const sectionCountInSource=source.slice(sectionCountInStart,sectionCountInEnd);
