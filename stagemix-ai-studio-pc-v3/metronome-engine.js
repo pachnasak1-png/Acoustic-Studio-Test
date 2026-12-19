@@ -108,7 +108,7 @@ export class StageMixMetronomeEngine {
     const nBars = Number(bars), nMeter = Number(meter);
     if (!Number.isInteger(nBars) || nBars < 1 || nBars > 8 || !Number.isInteger(nMeter) || nMeter < 1 || nMeter > 12) throw new RangeError("Invalid Count-in length");
     const total = nBars * nMeter, period = 60 / this.bpm;
-    for (let i = 0; i < total; i++) this.scheduleClick(startContextTime + i * period, i % nMeter, volume, "count-in");
+    for (let i = 0; i < total; i++) this.scheduleClick(startContextTime + i * period, i % nMeter, volume, "count-in", i);
     return { startContextTime, endContextTime: startContextTime + total * period, duration: total * period, beats: total };
   }
 
@@ -129,7 +129,7 @@ export class StageMixMetronomeEngine {
         this.handledSections.add(section._key);
         for (let i = firstBeat; i < startBeat; i++) {
           const when = this.contextTimeAt(this.beatSongTime(i));
-          if (when >= now - 0.025) this.scheduleClick(when, i % this.meter, this.countVolume, "section-count-in");
+          if (when >= now - 0.025) this.scheduleClick(when, i % this.meter, this.countVolume, "section-count-in", i);
         }
       }
     }
@@ -145,7 +145,7 @@ export class StageMixMetronomeEngine {
         const bars = Number(section.countInBars) || 0, start = Number(section.startBeat);
         return bars > 0 && Number.isInteger(start) && index >= start - bars * this.meter && index < start;
       });
-      if (!mutedBySection) this.scheduleClick(when, index % this.meter, this.clickVolume, "click");
+      if (!mutedBySection) this.scheduleClick(when, index % this.meter, this.clickVolume, "click", index);
     }
   }
 }
