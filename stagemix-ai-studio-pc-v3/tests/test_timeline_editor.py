@@ -39,7 +39,7 @@ require("engine.configure(", "Tempo, meter, Beat Grid and section markers enter 
 require("engine.start()", "the shared metronome starts with transport")
 require("engine.scheduleCountIn(", "opening Count-in uses the shared clock")
 require("metronomeEngine.setTempo(", "live tempo edits re-anchor the shared clock")
-assert 'this.scheduleClick(Math.max(now + 0.005, when), i % this.meter, this.countVolume, "section-count-in", i)' in metronome_source, "Section Count-in is scheduled by the central engine"
+assert 'this.scheduleClick(Math.max(now + 0.005, when), (i - firstBeat) % this.meter, this.countVolume, "section-count-in", i)' in metronome_source, "Section Count-in is scheduled by the central engine"
 assert 'this.scheduleClick(Math.max(now + 0.005, when), index % this.meter, this.clickVolume, "click", index)' in metronome_source, "ordinary Click is scheduled by the same engine"
 assert "songTimeAt(contextTime)" in metronome_source and "contextTimeAt(songTime)" in metronome_source, "AudioContext is the common timing authority"
 assert "Math.abs(this.gridAnchorSongTime + nearest * sourcePeriod - songTime) <= 0.06" in metronome_source, "nearest Beat 1 pulse is retained through media startup"
