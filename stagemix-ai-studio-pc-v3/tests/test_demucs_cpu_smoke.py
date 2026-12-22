@@ -63,6 +63,9 @@ def main() -> None:
             "playBpm": 120,
             "meter": 4,
             "bars": 2,
+            # Windows SAPI voice generation is covered by the Windows runtime;
+            # this Linux CPU smoke test validates separation and pack export only.
+            "startVoiceOn": False,
             "analysis": analysis,
             "sections": analysis["sections"],
             "gains": {key: 1 for key in ("vocals", "drums", "bass", "other")},
