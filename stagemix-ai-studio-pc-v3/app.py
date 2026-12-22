@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, os, re, shutil, struct, subprocess, sys, threading, time, uuid, wave, zipfile
+import json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, uuid, wave, zipfile
 from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -395,14 +395,42 @@ def export_pack(job_id: str, data: dict):
     if len(set(rates)) != 1:
         raise HTTPException(422,"Stem มี Sample Rate ไม่ตรงกัน ไม่สามารถสร้าง Pack ที่ซิงก์ได้")
     out = Path(j["folder"]) / (title + ".stagemix")
-    with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_STORED) as z:
-        for key in ("vocals","drums","bass","other"):
-            src=Path(j["stems"][key]); info=j["infos"][key]
-            try: gain=float(gains.get(key,1))
-            except: gain=1
-            if not 0 <= gain <= 1.5: raise HTTPException(400,f"Gain {key} ไม่ถูกต้อง")
-            arc=f"stems/{key}.audio"
-            z.write(src,arc)
-            manifest["stems"][key]={"path":arc,"filename":f"{key}.wav","gain":gain,**info}
-        z.writestr("manifest.json",json.dumps(manifest,ensure_ascii=False,separators=(",",":")))
+    start_cue_path = None
+    if manifest["startVoiceOn"]:
+        try:
+            import pyttsx3
+            with tempfile.NamedTemporaryFile(prefix="stagemix-start-", suffix=".wav", delete=False) as cue_file:
+                start_cue_path = Path(cue_file.name)
+            engine = pyttsx3.init(driverName="sapi5")
+            engine.setProperty("rate", 165)
+            engine.setProperty("volume", start_voice_vol)
+            engine.save_to_file("Start", str(start_cue_path))
+            engine.runAndWait()
+            engine.stop()
+            with wave.open(str(start_cue_path), "rb") as cue_wav:
+                if cue_wav.getnframes() <= 0 or cue_wav.getnchannels() not in (1, 2) or cue_wav.getframerate() < 8000:
+                    raise ValueError("Windows TTS produced an unsupported WAV")
+            manifest["startVoicePath"] = "guide/start.wav"
+        except Exception as exc:
+            if start_cue_path:
+                start_cue_path.unlink(missing_ok=True)
+            raise HTTPException(500, "สร้างเสียง START สำหรับส่งออกช่อง R ไม่สำเร็จ: " + str(exc))
+    else:
+        manifest["startVoicePath"] = ""
+    try:
+        with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_STORED) as z:
+            for key in ("vocals","drums","bass","other"):
+                src=Path(j["stems"][key]); info=j["infos"][key]
+                try: gain=float(gains.get(key,1))
+                except: gain=1
+                if not 0 <= gain <= 1.5: raise HTTPException(400,f"Gain {key} ไม่ถูกต้อง")
+                arc=f"stems/{key}.audio"
+                z.write(src,arc)
+                manifest["stems"][key]={"path":arc,"filename":f"{key}.wav","gain":gain,**info}
+            if start_cue_path:
+                z.write(start_cue_path, "guide/start.wav")
+            z.writestr("manifest.json",json.dumps(manifest,ensure_ascii=False,separators=(",",":")))
+    finally:
+        if start_cue_path:
+            start_cue_path.unlink(missing_ok=True)
     return FileResponse(out, media_type="application/zip", filename=title+".stagemix")
