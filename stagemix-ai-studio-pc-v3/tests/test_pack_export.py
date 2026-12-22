@@ -25,7 +25,7 @@ def main():
         ]
         response=studio.export_pack(job, {
             "title":"Integration Test","artist":"StageMix QA","key":"C","keyMode":"major","transposeSemitones":2,"baseBpm":120,"playBpm":96,
-            "meter":4,"bars":2,"clickOn":True,"countOn":True,"sectionCountOn":True,
+            "meter":4,"bars":2,"clickOn":True,"countOn":True,"sectionCountOn":True,"startVoiceOn":False,
             "clickVol":0.65,"countVol":0.7,"analysis":analysis,"sections":sections,
             "gains":{"vocals":1.0,"drums":0.9,"bass":0.8,"other":0.7}})
         pack=Path(response.path)
