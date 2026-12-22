@@ -30,9 +30,17 @@ jobs:
               if not scripts:
                   raise SystemExit(f"No inline script found: {file}")
               Path("/tmp/" + file.parent.name + ".mjs").write_text("\n".join(scripts), encoding="utf-8")
+          v234 = Path("stagemix-ai-v2-34/index.html")
+          v234_scripts = re.findall(r"<script>(.*?)</script>", v234.read_text(encoding="utf-8"), re.S)
+          if len(v234_scripts) != 1:
+              raise SystemExit("Expected exactly one V2.34 inline script")
+          Path("/tmp/stagemix-v234.js").write_text(v234_scripts[0], encoding="utf-8")
           PY
           node --check /tmp/stagemix-ai-studio-pc-v3.mjs
           node --check /tmp/stagemix-ai-live-stream-v1.mjs
+          node --check /tmp/stagemix-v234.js
+      - name: Verify V2.34 Pan and spoken Counting routing contract
+        run: python stagemix-ai-v2-34/tests/test_pan_counting_contract.py
       - name: Install lightweight API test dependencies
         run: python -m pip install "fastapi>=0.115,<1" "python-multipart>=0.0.9"
       - name: Run StageMix four-stem pack export integration test
