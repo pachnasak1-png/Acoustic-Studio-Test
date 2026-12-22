@@ -49,7 +49,7 @@ where nvidia-smi >nul 2>nul
 if errorlevel 1 goto :no_nvidia
 
 REM Skip downloads when the complete CUDA runtime is already installed.
-"%PY%" -c "import torch,torchaudio,demucs,fastapi,uvicorn,multipart,imageio_ffmpeg,librosa,soundfile; assert torch.cuda.is_available(), 'CUDA is not available'; print('Ready:',torch.__version__,'| GPU:',torch.cuda.get_device_name(0))" >nul 2>nul
+"%PY%" -c "import torch,torchaudio,demucs,fastapi,uvicorn,multipart,imageio_ffmpeg,librosa,soundfile,pyttsx3; assert torch.cuda.is_available(), 'CUDA is not available'; print('Ready:',torch.__version__,'| GPU:',torch.cuda.get_device_name(0))" >nul 2>nul
 if not errorlevel 1 goto :launch
 
 :install
