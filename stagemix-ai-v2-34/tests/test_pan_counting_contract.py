@@ -2,7 +2,7 @@ from pathlib import Path
 
 html = Path("stagemix-ai-v2-34/index.html").read_text(encoding="utf-8")
 checks = {
-    "per-stem Pan controls": 'id="pan_'+ " exists in source and dynamic per-stem pan values are present",
+    "per-stem Pan controls": 'id="pan_' in html and 'panLabel($\'pan_\'+id).textContent' not in html,
     "StereoPannerNode used for each backing stem": "ctx.createStereoPanner()" in html,
     "backing left channel path": "split.connect(merger,0,0)" in html,
     "backing right channel path": "split.connect(merger,1,1)" in html,
