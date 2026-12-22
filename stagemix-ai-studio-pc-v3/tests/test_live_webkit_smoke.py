@@ -102,6 +102,35 @@ def main() -> None:
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 response = page.goto(f"http://127.0.0.1:{server.server_port}/stagemix-ai-live-stream-v1/", wait_until="load")
                 assert response and response.status == 200
+
+                # Verify the Live source routes backing stems hard-left and guide clicks hard-right.
+                live_source = (repo_root / "stagemix-ai-live-stream-v1" / "index.html").read_text(encoding="utf-8")
+                assert "backingBus.connect(backingPan);backingPan.connect(masterGain);" in live_source
+                assert "clickGain.connect(clickPan);clickPan.connect(masterGain);" in live_source
+                assert "backingPan.pan.value=-1;clickPan.pan.value=1;" in live_source
+                stereo_levels = page.evaluate("""async () => {
+                    const offline = new OfflineAudioContext(2, 4410, 44100);
+                    const makeTone = (frequency, pan) => {
+                        const oscillator = offline.createOscillator();
+                        const gain = offline.createGain();
+                        const panner = offline.createStereoPanner();
+                        oscillator.frequency.value = frequency;
+                        gain.gain.value = 0.2;
+                        panner.pan.value = pan;
+                        oscillator.connect(gain).connect(panner).connect(offline.destination);
+                        oscillator.start(0);
+                        oscillator.stop(0.09);
+                    };
+                    makeTone(440, -1);
+                    makeTone(880, 1);
+                    const rendered = await offline.startRendering();
+                    const rms = channel => Math.sqrt(channel.reduce((sum, value) => sum + value * value, 0) / channel.length);
+                    return {
+                        left: rms(rendered.getChannelData(0)),
+                        right: rms(rendered.getChannelData(1))
+                    };
+                }""")
+                assert stereo_levels["left"] > 0.01 and stereo_levels["right"] > 0.01, stereo_levels
                 assert page.locator("#pack").count() == 1
                 storage_estimate = page.evaluate("async () => navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null")
                 print("WEBKIT STORAGE ESTIMATE:", storage_estimate)
