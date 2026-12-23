@@ -66,10 +66,12 @@ jobs:
         run: node stagemix-ai-live-stream-v1/tests/run_soundtouch_audio_test.mjs
       - name: Package StageMix PC V3 and Live V2.34 source build
         run: |
-          mkdir -p package dist
-          cp -a stagemix-ai-studio-pc-v3 package/
-          cp -a stagemix-ai-v2-34 package/
-          cat > package/README_BUILD.txt <<'EOF'
+          BUILD_DIR=StageMix-PC-V3-COUNTING-START-PAN-20261223
+          mkdir -p "$BUILD_DIR" dist
+          cp -a stagemix-ai-studio-pc-v3 "$BUILD_DIR"/
+          cp -a stagemix-ai-v2-34 "$BUILD_DIR"/
+          find "$BUILD_DIR" -type d -name __pycache__ -prune -exec rm -rf {} +
+          cat > "$BUILD_DIR/README_BUILD.txt" <<'EOF'
           StageMix PC V3 + StageMix Live V2.34 source test build
           Build: StageMix-PC-V3-COUNTING-START-PAN-20261223
 
@@ -87,7 +89,7 @@ jobs:
           - Click, spoken Counting, and START: output R.
           - Confirm the actual iPad Safari and audio-interface L/R outputs before stage use.
           EOF
-          cd package
+          cd "$BUILD_DIR"
           zip -qr ../dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip .
           cd ..
           sha256sum dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip | tee dist/SHA256SUMS.txt
@@ -96,6 +98,6 @@ jobs:
         with:
           name: StageMix-PC-V3-COUNTING-START-PAN-20261223
           path: |
-            dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip
+            StageMix-PC-V3-COUNTING-START-PAN-20261223/
             dist/SHA256SUMS.txt
           if-no-files-found: error
