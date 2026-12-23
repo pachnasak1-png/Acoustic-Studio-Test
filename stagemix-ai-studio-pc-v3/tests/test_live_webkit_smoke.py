@@ -412,6 +412,7 @@ def main() -> None:
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("""() => {
                     document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = 0.02; });
+                    masterPausedSongTime = 0.02;
                 }""")
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_function(
