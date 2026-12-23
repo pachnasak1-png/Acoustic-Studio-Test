@@ -382,6 +382,9 @@ async def import_pack(file: UploadFile = File(...)):
                     role = clip.get("role", "counting")
                     if role not in {"counting", "start"}:
                         raise HTTPException(422, "ประเภท Counting Clip ไม่ถูกต้อง")
+                    clip_volume = float(clip.get("volume", 1))
+                    if not math.isfinite(clip_volume) or not 0 <= clip_volume <= 1.5:
+                        raise HTTPException(422, "ระดับเสียง Counting Clip ไม่ถูกต้อง")
                     if (not isinstance(clip_id, str) or not re.fullmatch(r"[0-9a-f]{12}", clip_id)
                             or clip_id in counting_ids or not isinstance(clip_path, str) or not re.fullmatch(r"counting/[0-9a-f]{12}\.(wav|mp3|ogg|m4a|aac|flac)", clip_path)
                             or clip_path not in names):
@@ -837,6 +840,12 @@ def export_pack(job_id: str, data: dict):
         role = clip.get("role", "counting")
         if role not in {"counting", "start"}:
             raise HTTPException(400, "ประเภท Counting Clip ไม่ถูกต้อง")
+        try:
+            clip_volume = float(clip.get("volume", 1))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise HTTPException(400, "ระดับเสียง Counting Clip ไม่ถูกต้อง") from exc
+        if not math.isfinite(clip_volume) or not 0 <= clip_volume <= 1.5:
+            raise HTTPException(400, "ระดับเสียง Counting Clip ไม่ถูกต้อง")
         if (not isinstance(clip_id, str) or not re.fullmatch(r"[0-9a-f]{12}", clip_id)
                 or clip_id in seen_counting or not isinstance(filename, str)
                 or not re.fullmatch(r"[0-9a-f]{12}\.(wav|mp3|ogg|m4a|aac|flac)", filename)):
@@ -856,7 +865,7 @@ def export_pack(job_id: str, data: dict):
             raise HTTPException(400, "ไฟล์ Counting รวมกันเกิน 500 MB")
         arc = f"counting/{filename}"
         counting_clips.append({"id": clip_id, "name": str(clip.get("name") or "Counting Audio")[:120], "label": str(clip.get("label") or "")[:40], "path": arc,
-                               "startTime": round(clip_start, 4), "sourceStart": round(source_start, 4), "duration": round(clip_duration, 4), "stretchRate": round(stretch_rate, 5), "preRoll": bool(clip.get("preRoll", False)), "tts": bool(clip.get("tts", False)), "voice": str(clip.get("voice") or "")[:64], "role": role, "groupId": (str(clip.get("groupId"))[:64] if clip.get("groupId") else None)})
+                               "startTime": round(clip_start, 4), "sourceStart": round(source_start, 4), "duration": round(clip_duration, 4), "stretchRate": round(stretch_rate, 5), "preRoll": bool(clip.get("preRoll", False)), "tts": bool(clip.get("tts", False)), "voice": str(clip.get("voice") or "")[:64], "role": role, "volume": round(clip_volume, 4), "groupId": (str(clip.get("groupId"))[:64] if clip.get("groupId") else None)})
         seen_counting.add(clip_id)
     manifest = {"format":"StageMixAI","version":1,"title":title,"artist":str(data.get("artist") or "")[:160],"baseBpm":base,"playBpm":play,
         "key":base_key,"keyMode":key_mode,"transposeSemitones":transpose_semitones,
