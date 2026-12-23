@@ -35,7 +35,7 @@ def main():
             "countingClips":[{"id":count_id,"name":"เตรียมเข้า","label":"เตรียมเข้า","filename":count_file.name,
                 "startTime":-2.5,"sourceStart":0,"duration":0.7,"stretchRate":1,"preRoll":True,
                 "tts":True,"voice":"th-TH-PremwadeeNeural"},
-                {"id":start_id,"name":"START","label":"START","filename":start_file.name,"startTime":-3.2,"sourceStart":0,"duration":0.55,"stretchRate":1,"preRoll":True,"tts":True,"voice":"en-US-GuyNeural","role":"start"}]})
+                {"id":start_id,"name":"START","label":"START","filename":start_file.name,"startTime":-3.2,"sourceStart":0,"duration":0.55,"stretchRate":1,"preRoll":True,"tts":True,"voice":"en-US-GuyNeural","role":"start","volume":0.42}]})
         pack=Path(response.path)
         with zipfile.ZipFile(pack) as z:
             names=set(z.namelist())
@@ -45,7 +45,7 @@ def main():
             assert len(m["countingClips"])==2
             start_clip=next(c for c in m["countingClips"] if c["role"]=="start")
             assert start_clip["name"]=="START" and start_clip["voice"]=="en-US-GuyNeural"
-            assert start_clip["path"]==f"counting/{start_id}.mp3"
+            assert start_clip["path"]==f"counting/{start_id}.mp3" and start_clip["volume"]==0.42
             assert m["countingClips"][0]["name"]=="เตรียมเข้า" and m["countingClips"][0]["preRoll"] is True
             assert m["countingClips"][0]["startTime"]==-2.5 and m["countingClips"][0]["path"]==f"counting/{count_id}.mp3"
             assert z.read(f"counting/{count_id}.mp3").startswith(b"ID3")
