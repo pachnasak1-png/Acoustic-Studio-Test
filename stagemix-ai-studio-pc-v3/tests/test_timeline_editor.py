@@ -63,8 +63,15 @@ require("undoCountingEdit()", "Counting timeline supports Undo")
 require("redoCountingEdit()", "Counting timeline supports Redo")
 require("countingClips:countingClips.map", "PC includes Counting clip metadata in Song Pack export")
 require("async function ensureStartCueClip()", "PC generates a separate START cue for the Live IEM output")
+require("masterPlayPending||masterPlaying", "PC rejects duplicate playback starts while loading audio")
+require("masterPreRollMinTime", "PC playback clock tracks negative pre-roll positions")
+require("Speech does not need SoundTouch", "short spoken TTS clips bypass SoundTouch startup latency")
+require("countingPreRollReserveSeconds()", "PC timeline reserves space before Song Start for Count-in")
+require("countingSnapEnabled", "Counting clips can snap to the analyzed Beat Grid")
+require("nudgeSelectedCounting", "Counting clips can be nudged by half-beat, beat, or bar")
 require('role:"start"', "PC marks the generated START clip separately")
 require('voice:"en-US-GuyNeural"', "START cue uses the English neural voice")
+require('clip.volume=Math.max(0,Math.min(1.5,Number($("startVoiceVol").value)||0))', "START cue preserves the selected volume")
 assert 'async def create_counting_tts' in pc_api and 'async def upload_counting_clip' in pc_api, "PC API generates and uploads Counting audio"
 assert '"countingClips": counting_clips' in pc_api and 'written_counting_files' in pc_api, "PC Song Pack embeds Counting audio files and metadata"
 
