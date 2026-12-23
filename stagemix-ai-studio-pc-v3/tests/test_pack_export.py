@@ -7,7 +7,7 @@ import app as studio
 def make_wav(path: Path, seconds=5, channels=2, rate=44100):
     with wave.open(str(path), "wb") as w:
         w.setnchannels(channels); w.setsampwidth(2); w.setframerate(rate)
-        w.writeframes(b"\\0\\0" * channels * rate * seconds * 2)
+        w.writeframes(bytes(channels * rate * seconds * 2))
 
 def main():
     with tempfile.TemporaryDirectory() as td:
