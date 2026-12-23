@@ -74,6 +74,7 @@ require('voice:"en-US-GuyNeural"', "START cue uses the English neural voice")
 require('clip.volume=Math.max(0,Math.min(1.5,Number($("startVoiceVol").value)||0))', "START cue preserves the selected volume")
 assert 'async def create_counting_tts' in pc_api and 'async def upload_counting_clip' in pc_api, "PC API generates and uploads Counting audio"
 assert '"countingClips": counting_clips' in pc_api and 'written_counting_files' in pc_api, "PC Song Pack embeds Counting audio files and metadata"
+assert "start_clip_count > 1" in pc_api, "PC Song Pack rejects duplicate START cue clips"
 
 require("trackConnectPromises[id]", "PC prevents duplicate AudioWorklet source creation during simultaneous initialization")
 
