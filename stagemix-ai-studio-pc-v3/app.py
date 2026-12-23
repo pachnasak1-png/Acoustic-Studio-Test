@@ -375,6 +375,7 @@ async def import_pack(file: UploadFile = File(...)):
                     raise HTTPException(422, "ข้อมูล Counting Track ใน Pack ไม่ถูกต้อง")
                 counting_files = set()
                 counting_ids = set()
+                start_clip_count = 0
                 for clip in counting_in:
                     if not isinstance(clip, dict):
                         raise HTTPException(422, "ข้อมูล Counting Clip ไม่ถูกต้อง")
@@ -382,6 +383,10 @@ async def import_pack(file: UploadFile = File(...)):
                     role = clip.get("role", "counting")
                     if role not in {"counting", "start"}:
                         raise HTTPException(422, "ประเภท Counting Clip ไม่ถูกต้อง")
+                    if role == "start":
+                        start_clip_count += 1
+                        if start_clip_count > 1:
+                            raise HTTPException(422, "Song Pack มี START cue ได้เพียงหนึ่งคลิป")
                     try:
                         clip_volume = float(clip.get("volume", 1))
                     except (TypeError, ValueError, OverflowError) as exc:
@@ -836,6 +841,7 @@ def export_pack(job_id: str, data: dict):
     counting_clips = []
     counting_total = 0
     seen_counting = set()
+    start_clip_count = 0
     for clip in counting_in:
         if not isinstance(clip, dict):
             raise HTTPException(400, "ข้อมูล Counting Clip ไม่ถูกต้อง")
@@ -843,6 +849,10 @@ def export_pack(job_id: str, data: dict):
         role = clip.get("role", "counting")
         if role not in {"counting", "start"}:
             raise HTTPException(400, "ประเภท Counting Clip ไม่ถูกต้อง")
+        if role == "start":
+            start_clip_count += 1
+            if start_clip_count > 1:
+                raise HTTPException(400, "Song Pack มี START cue ได้เพียงหนึ่งคลิป")
         try:
             clip_volume = float(clip.get("volume", 1))
         except (TypeError, ValueError, OverflowError) as exc:
