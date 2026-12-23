@@ -17,6 +17,7 @@ def main():
         count_id="012345abcdef"
         count_file=root/(count_id+".mp3")
         count_file.write_bytes(b"ID3"+bytes(253))
+        start_id="fedcba654321";start_file=root/(start_id+".mp3");start_file.write_bytes(b"ID3"+bytes(199))
         job="packtest"
         studio.JOBS[job]={"state":"done","folder":str(root),"stems":stems,
             "infos":{k:studio.wav_info(Path(v)) for k,v in stems.items()}}
@@ -33,14 +34,17 @@ def main():
             "gains":{"vocals":1.0,"drums":0.9,"bass":0.8,"other":0.7},
             "countingClips":[{"id":count_id,"name":"เตรียมเข้า","label":"เตรียมเข้า","filename":count_file.name,
                 "startTime":-2.5,"sourceStart":0,"duration":0.7,"stretchRate":1,"preRoll":True,
-                "tts":True,"voice":"th-TH-PremwadeeNeural"}]})
+                "tts":True,"voice":"th-TH-PremwadeeNeural"},\n                {"id":start_id,"name":"START","label":"START","filename":start_file.name,"startTime":-3.2,"sourceStart":0,"duration":0.55,"stretchRate":1,"preRoll":True,"tts":True,"voice":"en-US-GuyNeural","role":"start"}]})
         pack=Path(response.path)
         with zipfile.ZipFile(pack) as z:
             names=set(z.namelist())
-            assert names=={"manifest.json","stems/vocals.audio","stems/drums.audio","stems/bass.audio","stems/other.audio",f"counting/{count_id}.mp3"}, names
+            assert names=={"manifest.json","stems/vocals.audio","stems/drums.audio","stems/bass.audio","stems/other.audio",f"counting/{count_id}.mp3",f"counting/{start_id}.mp3"}, names
             m=json.loads(z.read("manifest.json"))
             assert m["format"]=="StageMixAI" and m["version"]==1
-            assert len(m["countingClips"])==1
+            assert len(m["countingClips"])==2
+            start_clip=next(c for c in m["countingClips"] if c["role"]=="start")
+            assert start_clip["name"]=="START" and start_clip["voice"]=="en-US-GuyNeural"
+            assert start_clip["path"]==f"counting/{start_id}.mp3"
             assert m["countingClips"][0]["name"]=="เตรียมเข้า" and m["countingClips"][0]["preRoll"] is True
             assert m["countingClips"][0]["startTime"]==-2.5 and m["countingClips"][0]["path"]==f"counting/{count_id}.mp3"
             assert z.read(f"counting/{count_id}.mp3").startswith(b"ID3")
