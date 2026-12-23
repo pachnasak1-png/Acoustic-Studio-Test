@@ -101,5 +101,6 @@ jobs:
           name: StageMix-PC-V3-COUNTING-START-PAN-20261223
           path: |
             StageMix-PC-V3-COUNTING-START-PAN-20261223/
+            dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
