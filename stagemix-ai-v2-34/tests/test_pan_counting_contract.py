@@ -9,7 +9,7 @@ checks = {
     "cue bus isolated to output R": "cue.connect(merger,0,1)" in html,
     "PC Counting manifest read": "Array.isArray(m.countingClips)?m.countingClips:[]" in html,
     "Counting clip audio decoded": "cueBuffers[clip.id]=buffer" in html,
-    "Counting audio routed to cue bus": "gain.connect(countGain)" in html,
+    "Counting audio routed to cue bus": 'gain.connect(clip.role==="start"?startGain:countGain)' in html,
     "Song Start offset applied to stems": "countingSongStartSeconds+offset*rate" in html,
     "Counting included in RAM budget": "counting.reduce((n,c)=>n+Math.ceil(Number(c.duration)*ctx.sampleRate*2*4),0)" in html,
     "Counting clips cleaned up on pack reset": "countingClips=[];countingSongStartSeconds=0" in html,
