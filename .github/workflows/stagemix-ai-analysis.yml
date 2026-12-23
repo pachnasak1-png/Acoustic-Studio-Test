@@ -35,10 +35,13 @@ jobs:
           if len(v234_scripts) != 1:
               raise SystemExit("Expected exactly one V2.34 inline script")
           Path("/tmp/stagemix-v234.js").write_text(v234_scripts[0], encoding="utf-8")
+          engine = Path("stagemix-ai-studio-pc-v3/metronome-engine.js")
+          Path("/tmp/stagemix-metronome-engine.mjs").write_text(engine.read_text(encoding="utf-8"), encoding="utf-8")
           PY
           node --check /tmp/stagemix-ai-studio-pc-v3.mjs
           node --check /tmp/stagemix-ai-live-stream-v1.mjs
           node --check /tmp/stagemix-v234.js
+          node --check /tmp/stagemix-metronome-engine.mjs
       - name: Verify V2.34 Pan and spoken Counting routing contract
         run: python stagemix-ai-v2-34/tests/test_pan_counting_contract.py
       - name: Install lightweight API test dependencies
