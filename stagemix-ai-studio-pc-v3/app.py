@@ -382,7 +382,10 @@ async def import_pack(file: UploadFile = File(...)):
                     role = clip.get("role", "counting")
                     if role not in {"counting", "start"}:
                         raise HTTPException(422, "ประเภท Counting Clip ไม่ถูกต้อง")
-                    clip_volume = float(clip.get("volume", 1))
+                    try:
+                        clip_volume = float(clip.get("volume", 1))
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        raise HTTPException(422, "ระดับเสียง Counting Clip ไม่ถูกต้อง") from exc
                     if not math.isfinite(clip_volume) or not 0 <= clip_volume <= 1.5:
                         raise HTTPException(422, "ระดับเสียง Counting Clip ไม่ถูกต้อง")
                     if (not isinstance(clip_id, str) or not re.fullmatch(r"[0-9a-f]{12}", clip_id)
