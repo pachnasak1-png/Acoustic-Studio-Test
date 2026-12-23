@@ -76,6 +76,8 @@ jobs:
           Build: StageMix-PC-V3-COUNTING-START-PAN-20261223
 
           PC:
+          - Extract this folder to a new directory on D:, for example D:\\StageMix-PC-V3-COUNTING-START-PAN-20261223.
+          - Do not overwrite the existing known-good build folder.
           - Run stagemix-ai-studio-pc-v3/START_WINDOWS.bat on Windows.
           - Open http://127.0.0.1:8765 in the PC browser.
           - Prepare stems, analyze the song, then export the StageMix Song Pack.
