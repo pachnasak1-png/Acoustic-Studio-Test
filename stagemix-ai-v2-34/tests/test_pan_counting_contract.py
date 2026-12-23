@@ -16,6 +16,7 @@ checks = {
     "START cue clip is delayed before Count-in": "startCueDuration+Math.max(countDuration,voiceLead+.05)" in html,
     "Count-in tones begin after START voice": "tone(now+startCueDuration+(startCueDuration>0?.05:0)+delay+i*beat" in html,
     "START cue role is validated": '!["counting","start"].includes(c.role)' in html,
+    "Only one START cue is allowed": 'clips.filter(c=>c&&c.role==="start").length>1' in html,
     "START cue volume is validated": "c.volume>1.5" in html,
 }
 failed = [name for name, ok in checks.items() if not ok]
