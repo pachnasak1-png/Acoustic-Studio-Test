@@ -415,6 +415,43 @@ function undoCountingEdit(){if(!countingUndoStack.length)return;countingRedoStac
 function redoCountingEdit(){if(!countingRedoStack.length)return;countingUndoStack.push(cloneCountingState());restoreCountingState(countingRedoStack.pop());const status=$("countingStatus");if(status)status.textContent="ทำซ้ำการแก้ไข Counting แล้ว"}
 function groupSelectedCountingClips(){const ids=[...selectedCountingClips];if(ids.length<2){$("countingStatus").textContent="กด Shift+คลิกเลือกอย่างน้อย 2 คลิปก่อน Group";return}pushCountingHistory();const groupId="grp_"+newCountingId();countingClips.forEach(c=>{if(selectedCountingClips.has(c.id))c.groupId=groupId});renderTimeline();$("countingStatus").textContent="รวมคลิป "+ids.length+" คลิปเป็นกลุ่มแล้ว"}
 function ungroupSelectedCountingClips(){const ids=selectedCountingClips.size?[...selectedCountingClips]:selectedCountingClip?[selectedCountingClip]:[];const targets=countingClips.filter(c=>ids.includes(c.id)&&c.groupId);if(!targets.length){$("countingStatus").textContent="เลือกคลิปที่อยู่ในกลุ่มก่อน Ungroup";return}pushCountingHistory();const groups=new Set(targets.map(c=>c.groupId));countingClips.forEach(c=>{if(groups.has(c.groupId))delete c.groupId});renderTimeline();$("countingStatus").textContent="แยกกลุ่มคลิปแล้ว"}
+function beatIntervalAt(index){
+ const beats=analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:[],fallback=60/(Number(analysis&&analysis.bpm)||getBaseBpm()||120);
+ if(beats.length<2)return fallback;
+ const i=Math.max(0,Math.min(beats.length-2,Math.floor(index)));
+ return Math.max(.001,Number(beats[i+1])-Number(beats[i]))||fallback;
+}
+function beatTimeAt(index){
+ const beats=analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:[],fallback=60/(Number(analysis&&analysis.bpm)||getBaseBpm()||120);
+ if(!beats.length)return (Number(analysis&&analysis.downbeatOffset)||0)+index*fallback;
+ if(index<0)return Number(beats[0])+index*(beatIntervalAt(0)||fallback);
+ const last=beats.length-1;if(index>=last)return Number(beats[last])+(index-last)*(beatIntervalAt(last-1)||fallback);
+ const lo=Math.floor(index),fraction=index-lo;return Number(beats[lo])+(Number(beats[lo+1])-Number(beats[lo]))*fraction;
+}
+function beatIndexAtTime(seconds){
+ const beats=analysis&&Array.isArray(analysis.beatTimes)?analysis.beatTimes:[],fallback=60/(Number(analysis&&analysis.bpm)||getBaseBpm()||120),t=Number(seconds)||0;
+ if(!beats.length)return (t-(Number(analysis&&analysis.downbeatOffset)||0))/fallback;
+ if(t<Number(beats[0]))return (t-Number(beats[0]))/(beatIntervalAt(0)||fallback);
+ for(let i=0;i<beats.length-1;i++){if(t<=Number(beats[i+1]))return i+(t-Number(beats[i]))/Math.max(.001,Number(beats[i+1])-Number(beats[i]))}
+ return beats.length-1+(t-Number(beats[beats.length-1]))/(beatIntervalAt(beats.length-2)||fallback);
+}
+function snapCountingTime(seconds){return beatTimeAt(Math.round(beatIndexAtTime(seconds)))}
+function formatCountingPosition(seconds){
+ const index=beatIndexAtTime(seconds),whole=Math.floor(index+1e-7),meter=Number(analysis&&analysis.meter)||Number($("meter").value)||4;
+ if(index<0)return "Pre-roll "+index.toFixed(1)+" Beat";
+ return "Bar "+(Math.floor(whole/meter)+1)+" · Beat "+(whole%meter+1);
+}
+function nudgeSelectedCounting(direction){
+ const selectedIds=new Set(selectedCountingClips.size?[...selectedCountingClips]:selectedCountingClip?[selectedCountingClip]:[]);
+ if(!selectedIds.size){$("countingStatus").textContent="เลือกคลิป Counting ก่อนเลื่อน";return}
+ const base=countingClips.find(c=>c.id===selectedCountingClip)||countingClips.find(c=>selectedIds.has(c.id));if(!base)return;
+ const groups=new Set([...selectedIds].map(id=>countingClips.find(c=>c.id===id)?.groupId).filter(Boolean));countingClips.forEach(c=>{if(c.groupId&&groups.has(c.groupId))selectedIds.add(c.id)});
+ const step=countingNudgeStep===4?(Number(analysis&&analysis.meter)||Number($("meter").value)||4):countingNudgeStep;
+ const target=beatTimeAt(beatIndexAtTime(base.startTime)+direction*step),shift=target-base.startTime;
+ let allowedShift=shift;for(const c of countingClips.filter(c=>selectedIds.has(c.id))){if(!c.preRoll)allowedShift=Math.max(allowedShift,-c.startTime);else allowedShift=Math.max(allowedShift,-(Math.max(0,...countingClips.map(x=>-Number(x.startTime||0)))+countingPreRollReserveSeconds())-c.startTime)}
+ pushCountingHistory();countingClips.forEach(c=>{if(selectedIds.has(c.id))c.startTime=Number((c.startTime+allowedShift).toFixed(4))});renderTimeline();
+ const status=$("countingStatus");if(status)status.textContent="เลื่อนคลิปตาม BPM แล้ว · "+formatCountingPosition(base.startTime);
+}
 function renderTimeline(){
  ensureTimeline();const lane=$("timelineLane");lane.innerHTML="";
  const dur=Math.max(1,Number(analysis&&analysis.duration)||masterDuration||1),beats=analysis&&analysis.beatTimes||[],meter=Number(analysis&&analysis.meter)||Number($("meter").value)||4,width=Math.max(320,Math.ceil(dur*timelineZoom)),preRollSeconds=Math.max(0,...countingClips.map(c=>-Number(c.startTime||0)))+countingPreRollReserveSeconds(),preRollPx=Math.ceil((preRollSeconds+.25)*timelineZoom),timelineWidth=width+preRollPx;
