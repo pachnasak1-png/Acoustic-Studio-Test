@@ -18,6 +18,8 @@ checks = {
     "START cue role is validated": '!["counting","start"].includes(c.role)' in html,
     "Only one START cue is allowed": 'clips.filter(c=>c&&c.role==="start").length>1' in html,
     "START cue volume is validated": "c.volume>1.5" in html,
+    "START voice has independent volume gain": "startGain.connect(cue)" in html,
+    "START bypasses Count-in volume control": 'gain.connect(clip.role==="start"?startGain:countGain)' in html,
 }
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():
