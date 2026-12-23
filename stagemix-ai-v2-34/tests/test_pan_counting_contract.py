@@ -14,8 +14,9 @@ checks = {
     "Counting included in RAM budget": "counting.reduce((n,c)=>n+Math.ceil(Number(c.duration)*ctx.sampleRate*2*4),0)" in html,
     "Counting clips cleaned up on pack reset": "countingClips=[];countingSongStartSeconds=0" in html,
     "START cue clip is delayed before Count-in": "startCueDuration+Math.max(countDuration,voiceLead+.05)" in html,
-    "Count-in tones begin after START voice": "tone(now+startCueDuration+delay+i*beat" in html,
+    "Count-in tones begin after START voice": "tone(now+startCueDuration+(startCueDuration>0?.05:0)+delay+i*beat" in html,
     "START cue role is validated": '!["counting","start"].includes(c.role)' in html,
+    "START cue volume is validated": "c.volume>1.5" in html,
 }
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():
