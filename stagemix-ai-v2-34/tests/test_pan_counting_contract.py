@@ -7,6 +7,8 @@ checks = {
     "backing left channel path": "split.connect(merger,0,0)" in html,
     "backing right channel path": "split.connect(merger,1,1)" in html,
     "cue bus isolated to output R": "cue.connect(merger,0,1)" in html,
+    "Click follows exported Beat Grid": "db.analysis.beatTimes" in html and "beatAt(beatNo)" in html,
+    "Click Beat Grid is offset by Song Start and playback rate": "sourcePosition=countingSongStartSeconds+offset*rate" in html,
     "PC Counting manifest read": "Array.isArray(m.countingClips)?m.countingClips:[]" in html,
     "Counting clip audio decoded": "cueBuffers[clip.id]=buffer" in html,
     "Counting audio routed to cue bus": 'gain.connect(clip.role==="start"?startGain:countGain)' in html,
