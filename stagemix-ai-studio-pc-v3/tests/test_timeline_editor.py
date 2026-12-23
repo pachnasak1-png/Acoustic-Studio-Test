@@ -62,6 +62,9 @@ require('readyCueGapBeats=(tokens[0]==="เตรียมเข้า"&&tokens[
 require("undoCountingEdit()", "Counting timeline supports Undo")
 require("redoCountingEdit()", "Counting timeline supports Redo")
 require("countingClips:countingClips.map", "PC includes Counting clip metadata in Song Pack export")
+require("async function ensureStartCueClip()", "PC generates a separate START cue for the Live IEM output")
+require('role:"start"', "PC marks the generated START clip separately")
+require('voice:"en-US-GuyNeural"', "START cue uses the English neural voice")
 assert 'async def create_counting_tts' in pc_api and 'async def upload_counting_clip' in pc_api, "PC API generates and uploads Counting audio"
 assert '"countingClips": counting_clips' in pc_api and 'written_counting_files' in pc_api, "PC Song Pack embeds Counting audio files and metadata"
 
