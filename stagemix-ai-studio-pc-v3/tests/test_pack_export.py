@@ -34,7 +34,8 @@ def main():
             "gains":{"vocals":1.0,"drums":0.9,"bass":0.8,"other":0.7},
             "countingClips":[{"id":count_id,"name":"เตรียมเข้า","label":"เตรียมเข้า","filename":count_file.name,
                 "startTime":-2.5,"sourceStart":0,"duration":0.7,"stretchRate":1,"preRoll":True,
-                "tts":True,"voice":"th-TH-PremwadeeNeural"},\n                {"id":start_id,"name":"START","label":"START","filename":start_file.name,"startTime":-3.2,"sourceStart":0,"duration":0.55,"stretchRate":1,"preRoll":True,"tts":True,"voice":"en-US-GuyNeural","role":"start"}]})
+                "tts":True,"voice":"th-TH-PremwadeeNeural"},
+                {"id":start_id,"name":"START","label":"START","filename":start_file.name,"startTime":-3.2,"sourceStart":0,"duration":0.55,"stretchRate":1,"preRoll":True,"tts":True,"voice":"en-US-GuyNeural","role":"start"}]})
         pack=Path(response.path)
         with zipfile.ZipFile(pack) as z:
             names=set(z.namelist())
