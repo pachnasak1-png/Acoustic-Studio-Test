@@ -64,3 +64,38 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test SoundTouch pitch and playback duration in Chromium
         run: node stagemix-ai-live-stream-v1/tests/run_soundtouch_audio_test.mjs
+      - name: Package StageMix PC V3 and Live V2.34 source build
+        run: |
+          mkdir -p package dist
+          cp -a stagemix-ai-studio-pc-v3 package/
+          cp -a stagemix-ai-v2-34 package/
+          cat > package/README_BUILD.txt <<'EOF'
+          StageMix PC V3 + StageMix Live V2.34 source test build
+          Build: StageMix-PC-V3-COUNTING-START-PAN-20261223
+
+          PC:
+          - Run stagemix-ai-studio-pc-v3/START_WINDOWS.bat on Windows.
+          - Open http://127.0.0.1:8765 in the PC browser.
+          - Prepare stems, analyze the song, then export the StageMix Song Pack.
+
+          Live:
+          - V2.34 source is in stagemix-ai-v2-34/index.html.
+          - This is source code, not a signed iPad installer or hosted deployment.
+
+          Routing intent:
+          - Backing stems: Pan controls (default L100).
+          - Click, spoken Counting, and START: output R.
+          - Confirm the actual iPad Safari and audio-interface L/R outputs before stage use.
+          EOF
+          cd package
+          zip -qr ../dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip .
+          cd ..
+          sha256sum dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip | tee dist/SHA256SUMS.txt
+      - name: Upload tested StageMix source build
+        uses: actions/upload-artifact@v4
+        with:
+          name: StageMix-PC-V3-COUNTING-START-PAN-20261223
+          path: |
+            dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
