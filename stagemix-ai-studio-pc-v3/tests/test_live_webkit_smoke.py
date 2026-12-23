@@ -460,7 +460,15 @@ def main() -> None:
                     window.__originalFireMasterClick = fireMasterClick;
                     fireMasterClick = (when, beat) => window.__scheduledClickBeats.push({when, beat});
                     masterPlaying = true;
-                    scheduleMasterClick();
+                    const engine = ensureMetronomeEngine();
+                    engine.configure({
+                        bpm: 120, meter: 4, rate: 1,
+                        anchorSongTime: masterPausedSongTime,
+                        gridAnchorSongTime: 0,
+                        anchorContextTime: previewContext.currentTime,
+                        clickEnabled: true, clickVolume: 0.5, countVolume: 0.5
+                    });
+                    engine.start();
                 }""")
                 pc_page.wait_for_function(
                     "() => window.__scheduledClickBeats && window.__scheduledClickBeats.length > 0",
