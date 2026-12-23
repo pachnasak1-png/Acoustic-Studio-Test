@@ -55,6 +55,17 @@ assert '"key":base_key' in pc_api and '"transposeSemitones":transpose_semitones'
 assert '"keyLabel": detected_key_label' in pc_analyzer and "major_profile" in pc_analyzer, "AI analysis estimates major/minor musical key"
 assert 'app.mount("/vendor"' in pc_api, "PC serves local SoundTouch worklet assets"
 print("PASS: AI key estimate and Song Pack key metadata")
+
+// Spoken Thai Counting clips must survive export with their exact pre-roll timing.
+require("async function createCountingSpeech(text,voice)", "PC generates spoken Counting clips through the TTS API")
+require("readyCueGapBeats=(tokens[0]===\"เตรียมเข้า\"&&tokens[1]===\"หนึ่ง\"&&i===0)?.5:0", "only the เตรียมเข้า clip is moved earlier by half a beat")
+require("undoCountingEdit()", "Counting timeline supports Undo")
+require("redoCountingEdit()", "Counting timeline supports Redo")
+require("countingClips:countingClips.map", "PC includes Counting clip metadata in Song Pack export")
+const pc_api = (HTML.parent / "app.py").read_text(encoding="utf-8")
+assert 'async def create_counting_tts' in pc_api and 'async def upload_counting_clip' in pc_api, "PC API generates and uploads Counting audio"
+assert '"countingClips": counting_clips' in pc_api and 'written_counting_files' in pc_api, "PC Song Pack embeds Counting audio files and metadata"
+
 require("trackConnectPromises[id]", "PC prevents duplicate AudioWorklet source creation during simultaneous initialization")
 
 # Song Start is independently analyzed, visualized, and applied to all stems.
