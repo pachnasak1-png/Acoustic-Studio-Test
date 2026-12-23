@@ -30,9 +30,20 @@ jobs:
               if not scripts:
                   raise SystemExit(f"No inline script found: {file}")
               Path("/tmp/" + file.parent.name + ".mjs").write_text("\n".join(scripts), encoding="utf-8")
+          v234 = Path("stagemix-ai-v2-34/index.html")
+          v234_scripts = re.findall(r"<script>(.*?)</script>", v234.read_text(encoding="utf-8"), re.S)
+          if len(v234_scripts) != 1:
+              raise SystemExit("Expected exactly one V2.34 inline script")
+          Path("/tmp/stagemix-v234.js").write_text(v234_scripts[0], encoding="utf-8")
+          engine = Path("stagemix-ai-studio-pc-v3/metronome-engine.js")
+          Path("/tmp/stagemix-metronome-engine.mjs").write_text(engine.read_text(encoding="utf-8"), encoding="utf-8")
           PY
           node --check /tmp/stagemix-ai-studio-pc-v3.mjs
           node --check /tmp/stagemix-ai-live-stream-v1.mjs
+          node --check /tmp/stagemix-v234.js
+          node --check /tmp/stagemix-metronome-engine.mjs
+      - name: Verify V2.34 Pan and spoken Counting routing contract
+        run: python stagemix-ai-v2-34/tests/test_pan_counting_contract.py
       - name: Install lightweight API test dependencies
         run: python -m pip install "fastapi>=0.115,<1" "python-multipart>=0.0.9"
       - name: Run StageMix four-stem pack export integration test
@@ -53,3 +64,43 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test SoundTouch pitch and playback duration in Chromium
         run: node stagemix-ai-live-stream-v1/tests/run_soundtouch_audio_test.mjs
+      - name: Package StageMix PC V3 and Live V2.34 source build
+        run: |
+          BUILD_DIR=StageMix-PC-V3-COUNTING-START-PAN-20261223
+          mkdir -p "$BUILD_DIR" dist
+          cp -a stagemix-ai-studio-pc-v3 "$BUILD_DIR"/
+          cp -a stagemix-ai-v2-34 "$BUILD_DIR"/
+          find "$BUILD_DIR" -type d -name __pycache__ -prune -exec rm -rf {} +
+          cat > "$BUILD_DIR/README_BUILD.txt" <<'EOF'
+          StageMix PC V3 + StageMix Live V2.34 source test build
+          Build: StageMix-PC-V3-COUNTING-START-PAN-20261223
+
+          PC:
+          - Extract this folder to a new directory on D:, for example D:/StageMix-PC-V3-COUNTING-START-PAN-20261223.
+          - Do not overwrite the existing known-good build folder.
+          - Run stagemix-ai-studio-pc-v3/START_WINDOWS.bat on Windows.
+          - Open http://127.0.0.1:8765 in the PC browser.
+          - Prepare stems, analyze the song, then export the StageMix Song Pack.
+
+          Live:
+          - V2.34 source is in stagemix-ai-v2-34/index.html.
+          - This is source code, not a signed iPad installer or hosted deployment.
+
+          Routing intent:
+          - Backing stems: Pan controls (default L100).
+          - Click, spoken Counting, and START: output R.
+          - Confirm the actual iPad Safari and audio-interface L/R outputs before stage use.
+          EOF
+          cd "$BUILD_DIR"
+          zip -qr ../dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip .
+          cd ..
+          sha256sum dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip | tee dist/SHA256SUMS.txt
+      - name: Upload tested StageMix source build
+        uses: actions/upload-artifact@v4
+        with:
+          name: StageMix-PC-V3-COUNTING-START-PAN-20261223
+          path: |
+            StageMix-PC-V3-COUNTING-START-PAN-20261223/
+            dist/StageMix-PC-V3-COUNTING-START-PAN-20261223.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error

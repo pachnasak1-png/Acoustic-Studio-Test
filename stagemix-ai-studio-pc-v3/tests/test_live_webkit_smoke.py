@@ -319,7 +319,7 @@ def main() -> None:
                 )
                 try:
                     pc_page.wait_for_function(
-                        "() => pitchNodes.vocals && pitchNodes.vocals.metrics && pitchNodes.vocals.metrics.outputRms > 0.01",
+                        "() => masterPlaybackSources.length === 4 && masterPitchNodes.length === 4 && masterPitchNodes.every(node => node.metrics && node.metrics.outputRms > 0.01)",
                         timeout=10000,
                     )
                 except Exception:
@@ -331,13 +331,14 @@ def main() -> None:
                             currentTime: a.currentTime, paused: a.paused, readyState: a.readyState,
                             playbackRate: a.playbackRate, error: a.error && a.error.message
                         })),
-                        pitchKeys: Object.keys(pitchNodes),
-                        metrics: pitchNodes.vocals && pitchNodes.vocals.metrics
+                        masterSources: masterPlaybackSources.length,
+                        masterPitchCount: masterPitchNodes.length,
+                        masterMetrics: masterPitchNodes.map(node => node.metrics)
                     })"""))
                     print("PC PAGE ERRORS:", errors)
                     raise
                 # Change PC key while all four real stem processors are connected.
-                pc_page.wait_for_function("() => Object.keys(pitchNodes).length === 4", timeout=10000)
+                pc_page.wait_for_function("() => masterPitchNodes.length === 4", timeout=10000)
                 pc_page.evaluate("""() => {
                     window.__pcPitchParamWrites = [];
                     window.__pcOriginalSetTargetAtTime = AudioParam.prototype.setTargetAtTime;
@@ -411,6 +412,7 @@ def main() -> None:
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("""() => {
                     document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = 0.02; });
+                    masterPausedSongTime = 0.02;
                 }""")
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_function(
@@ -458,7 +460,15 @@ def main() -> None:
                     window.__originalFireMasterClick = fireMasterClick;
                     fireMasterClick = (when, beat) => window.__scheduledClickBeats.push({when, beat});
                     masterPlaying = true;
-                    scheduleMasterClick();
+                    const engine = ensureMetronomeEngine();
+                    engine.configure({
+                        bpm: 120, meter: 4, rate: 1,
+                        anchorSongTime: masterPausedSongTime,
+                        gridAnchorSongTime: 0,
+                        anchorContextTime: previewContext.currentTime,
+                        clickEnabled: true, clickVolume: 0.5, countVolume: 0.5
+                    });
+                    engine.start();
                 }""")
                 pc_page.wait_for_function(
                     "() => window.__scheduledClickBeats && window.__scheduledClickBeats.length > 0",

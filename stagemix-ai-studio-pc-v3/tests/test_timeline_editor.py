@@ -55,6 +55,27 @@ assert '"key":base_key' in pc_api and '"transposeSemitones":transpose_semitones'
 assert '"keyLabel": detected_key_label' in pc_analyzer and "major_profile" in pc_analyzer, "AI analysis estimates major/minor musical key"
 assert 'app.mount("/vendor"' in pc_api, "PC serves local SoundTouch worklet assets"
 print("PASS: AI key estimate and Song Pack key metadata")
+
+# Spoken Thai Counting clips must survive export with their exact pre-roll timing.
+require("async function createCountingSpeech(text,voice)", "PC generates spoken Counting clips through the TTS API")
+require('readyCueGapBeats=(tokens[0]==="เตรียมเข้า"&&tokens[1]==="หนึ่ง"&&i===0)?.5:0', "only the เตรียมเข้า clip is moved earlier by half a beat")
+require("undoCountingEdit()", "Counting timeline supports Undo")
+require("redoCountingEdit()", "Counting timeline supports Redo")
+require("countingClips:countingClips.filter", "PC includes Counting and optional START clip metadata in Song Pack export")
+require("async function ensureStartCueClip()", "PC generates a separate START cue for the Live IEM output")
+require("masterPlayPending||masterPlaying", "PC rejects duplicate playback starts while loading audio")
+require("masterPreRollMinTime", "PC playback clock tracks negative pre-roll positions")
+require("Speech does not need SoundTouch", "short spoken TTS clips bypass SoundTouch startup latency")
+require("countingPreRollReserveSeconds()", "PC timeline reserves space before Song Start for Count-in")
+require("countingSnapEnabled", "Counting clips can snap to the analyzed Beat Grid")
+require("nudgeSelectedCounting", "Counting clips can be nudged by half-beat, beat, or bar")
+require('role:"start"', "PC marks the generated START clip separately")
+require('voice:"en-US-GuyNeural"', "START cue uses the English neural voice")
+require('clip.volume=Math.max(0,Math.min(1.5,Number($("startVoiceVol").value)||0))', "START cue preserves the selected volume")
+assert 'async def create_counting_tts' in pc_api and 'async def upload_counting_clip' in pc_api, "PC API generates and uploads Counting audio"
+assert '"countingClips": counting_clips' in pc_api and 'written_counting_files' in pc_api, "PC Song Pack embeds Counting audio files and metadata"
+assert "start_clip_count > 1" in pc_api, "PC Song Pack rejects duplicate START cue clips"
+
 require("trackConnectPromises[id]", "PC prevents duplicate AudioWorklet source creation during simultaneous initialization")
 
 # Song Start is independently analyzed, visualized, and applied to all stems.
@@ -62,7 +83,7 @@ require("suggestedSongStartSeconds", "AI estimates first audible Song Start sepa
 require('id="songStartInput"', "Song Start has a precise numeric control")
 require('startMarker.id="songStartMarker"', "DAW timeline displays a draggable Song Start marker")
 require('className="timeline-waveform"', "each stem has a waveform display")
-require("a.currentTime=start", "PC seeks all four stems to the selected Song Start")
+require("audio.currentTime=start", "PC seeks all four stems to the selected Song Start")
 require('async function speakStartCue(token)', "PC can speak START before Count-in")
 require('await speakStartCue(token)', "spoken START is awaited before Count-in")
 assert '"songStartSeconds":song_start_seconds' in pc_api, "Song Pack preserves the selected Song Start"
