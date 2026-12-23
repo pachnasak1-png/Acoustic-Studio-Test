@@ -46,7 +46,23 @@ async function importPack(file,save=true,fromSetlist=false,loadToken=null){const
 function clearPreload(){preloadToken++;preloaded=null}
 async function schedulePreloadNext(){if(!playing||setIndex<0||setIndex>=setlist.length-1)return;const item=setlist[setIndex+1];if(preloaded&&preloaded.id===item.id)return;const token=++preloadToken;preloaded=null;const current=decodedBytes(),budget=Math.max(0,Math.min(PRELOAD_RAM_LIMIT,TOTAL_RAM_LIMIT-current));if(!budget){status('libraryStatus','ข้าม Preload: เพลงปัจจุบันใช้ Audio RAM เต็มงบ '+(current/1048576).toFixed(0)+' MB');return}try{const p=await decodePack(item.blob,budget);if(token!==preloadToken||!playing)return;preloaded={id:item.id,prepared:p};status('libraryStatus','เตรียมเพลงถัดไปแล้ว · เพลงปัจจุบัน '+(current/1048576).toFixed(0)+' MB · เพลงถัดไป '+(p.bytes/1048576).toFixed(0)+' MB · รวมไม่เกินงบ '+(TOTAL_RAM_LIMIT/1048576)+' MB')}catch(e){if(token===preloadToken)status('libraryStatus','ข้าม Preload เพื่อป้องกัน RAM เกินงบ: '+e.message)}}
 async function loadSetlistItem(i,autoPlay=false){if(i<0||i>=setlist.length)return;const token=++setlistLoadToken;stop();const playbackToken=playGeneration;const item=setlist[i];try{let p;if(preloaded&&preloaded.id===item.id){p=preloaded.prepared;clearPreload()}else{clearPreload();clearDecodedPack();p=await decodePack(item.blob,ACTIVE_RAM_LIMIT)}if(token!==setlistLoadToken||playbackToken!==playGeneration)return false;applyPreparedPack(p);setIndex=i;renderSetlist();status('playStatus','โหลดเพลง '+item.title+' แล้ว'+(autoPlay?' · กำลังเริ่มเพลงถัดไป':' · กดเล่นเพื่อเริ่ม'));if(autoPlay)await begin(0);return true}catch(e){if(token===setlistLoadToken){setIndex=-1;renderSetlist();status('playStatus','โหลดเพลง '+item.title+' ไม่สำเร็จ · ยกเลิกตำแหน่งเพลงเพื่อป้องกันการเล่นเสียงผิดรายการ: '+e.message)}throw e}}
-$('openPack').onchange=async e=>{try{if(e.target.files[0])await importPack(e.target.files[0])}catch(err){status('fileStatus','เปิด Pack ไม่สำเร็จ: '+err.message)}};
+let packImportTask=null,lastPackSelection=null;
+async function handlePackSelection(e){
+ const file=e.target.files&&e.target.files[0];
+ if(!file)return;
+ if(packImportTask)return;
+ if(lastPackSelection===file)return;
+ lastPackSelection=file;
+ status('fileStatus','เลือกไฟล์แล้ว: '+file.name+' · กำลังอ่านไฟล์ '+(file.size/1048576).toFixed(1)+' MB…');
+ packImportTask=(async()=>{
+  try{await importPack(file);status('fileStatus','นำเข้า '+file.name+' สำเร็จและบันทึกในคลังแล้ว')}
+  catch(err){status('fileStatus','เปิด Pack ไม่สำเร็จ: '+(err&&err.message?err.message:String(err)))}
+  finally{packImportTask=null;e.target.value=''}
+ })();
+ await packImportTask;
+}
+$('openPack').addEventListener('change',handlePackSelection);
+$('openPack').addEventListener('input',handlePackSelection);
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('StageMixAI15',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('songs'))d.createObjectStore('songs',{keyPath:'id'});if(!d.objectStoreNames.contains('settings'))d.createObjectStore('settings',{keyPath:'id'})};r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error)})}
 function req(action,val){return new Promise((res,rej)=>{const tx=db.transaction('songs',action==='getAll'?'readonly':'readwrite'),s=tx.objectStore('songs'),r=action==='getAll'?s.getAll():action==='put'?s.put(val):s.delete(val);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function saveSetlist(){return new Promise((res,rej)=>{const tx=db.transaction('settings','readwrite'),r=tx.objectStore('settings').put({id:'setlist',items:setlist.map(x=>x.id)});r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
