@@ -47,7 +47,7 @@ def main():
             assert start_clip["name"]=="START" and start_clip["voice"]=="en-US-GuyNeural"
             assert start_clip["path"]==f"counting/{start_id}.mp3" and start_clip["volume"]==0.42
             assert m["countingClips"][0]["name"]=="เตรียมเข้า" and m["countingClips"][0]["preRoll"] is True
-            assert m["countingClips"][0]["startTime"]==-2.5 and m["countingClips"][0]["path"]==f"counting/{count_id}.mp3"
+            assert m["countingClips"][0]["startTime"]==-2.5 and m["countingClips"][0]["path"]==f"counting/{count_id}.mp3" and m["countingClips"][0]["volume"]==1
             assert z.read(f"counting/{count_id}.mp3").startswith(b"ID3")
             assert set(m["stems"])=={"vocals","drums","bass","other"}
             assert m["baseBpm"]==120 and m["playBpm"]==96 and m["meter"]==4 and m["bars"]==2
