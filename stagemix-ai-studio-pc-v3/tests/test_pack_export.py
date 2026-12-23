@@ -29,7 +29,7 @@ def main():
         ]
         response=studio.export_pack(job, {
             "title":"Integration Test","artist":"StageMix QA","key":"C","keyMode":"major","transposeSemitones":2,"baseBpm":120,"playBpm":96,
-            "meter":4,"bars":2,"clickOn":True,"countOn":True,"sectionCountOn":True,
+            "meter":4,"bars":2,"clickOn":True,"countOn":True,"sectionCountOn":True,"startVoiceOn":True,"startVoiceVol":0.7,
             "clickVol":0.65,"countVol":0.7,"analysis":analysis,"sections":sections,
             "gains":{"vocals":1.0,"drums":0.9,"bass":0.8,"other":0.7},
             "countingClips":[{"id":count_id,"name":"เตรียมเข้า","label":"เตรียมเข้า","filename":count_file.name,
@@ -53,6 +53,7 @@ def main():
             assert m["baseBpm"]==120 and m["playBpm"]==96 and m["meter"]==4 and m["bars"]==2
             assert m["key"]=="C" and m["keyMode"]=="major" and m["transposeSemitones"]==2
             assert m["sectionCountOn"] is True
+            assert m["startVoiceOn"] is True and m["startVoiceVol"]==0.7
             assert m["analysis"]["bpm"]==120 and len(m["analysis"]["beatTimes"])==10
             assert m["sections"][1]["label"]=="After Solo"
             assert m["sections"][1]["startBeat"]==8 and m["sections"][1]["countInBars"]==1
