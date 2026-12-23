@@ -684,7 +684,7 @@ async function ensureStartCueClip(){
  const countDuration=$("countOn").checked?bars*meter*60/bpm:0;
  const voiceLead=Math.max(0,...countingClips.filter(c=>c.role!=="start").map(c=>(songStartSeconds-Number(c.startTime||0))/rate));
  const startDuration=Number(clip.duration)/(rate*(Number(clip.stretchRate)||1));
- const total=startDuration+Math.max(countDuration,voiceLead)+.05;
+ const total=startDuration+Math.max(countDuration,voiceLead+.05);
  clip.startTime=Number((songStartSeconds-total*rate).toFixed(4));clip.sourceStart=0;clip.preRoll=true;clip.role="start";clip.label="START";
  renderTimeline();
  return clip;
