@@ -223,9 +223,13 @@ jobs:
             stagemix-ai-studio-pc-v3/app.py \
             stagemix-ai-studio-pc-v3/analyzer.py \
             stagemix-ai-studio-pc-v3/index.html \
+            stagemix-ai-studio-pc-v3/metronome-engine.js \
             stagemix-ai-studio-pc-v3/requirements.txt \
             stagemix-ai-studio-pc-v3/vendor/soundtouch
           unzip -t release/StageMix-AI-Studio-PC-V3.zip
+          unzip -Z1 release/StageMix-AI-Studio-PC-V3.zip | grep -Fx 'stagemix-ai-studio-pc-v3/metronome-engine.js'
+          unzip -Z1 release/StageMix-AI-Studio-PC-V3.zip | grep -Fx 'stagemix-ai-studio-pc-v3/vendor/soundtouch/SoundTouchNode.js'
+          unzip -Z1 release/StageMix-AI-Studio-PC-V3.zip | grep -Fx 'stagemix-ai-studio-pc-v3/vendor/soundtouch/soundtouch-processor.js'
       - uses: actions/upload-artifact@v4
         with:
           name: StageMix-AI-Studio-PC-V3
