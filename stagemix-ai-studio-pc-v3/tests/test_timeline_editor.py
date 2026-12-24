@@ -18,8 +18,12 @@ require('analysis.beatTimes=Array.from({length:count}', "manual BPM rebuilds the
 require("let timelineZoom=34", "DAW timeline has a controllable zoom state")
 require("zoom.min=\"1\";zoom.max=\"120\"", "timeline zoom supports detailed editing and overview")
 require("fit.textContent=\"Fit\"", "timeline provides a fit-to-song overview")
-require("width=Math.max(320,Math.ceil(dur*timelineZoom))", "timeline Fit can shrink to the visible viewport")
-require("timelineZoom=Math.max(1,Math.min(120,Math.floor((scroll.clientWidth-24)/dur)))", "Fit supports long songs without forcing an over-zoomed timeline")
+require("preRoll=Math.max(countingPreRollReserveSeconds()", "timeline reserves a persistent visible area before song time zero")
+require("width=Math.max(320,Math.ceil((dur+preRoll)*timelineZoom))", "timeline width includes the pre-roll area")
+require("timeAt=x=>(x/timelineZoom)-preRoll", "timeline converts screen coordinates back to negative pre-roll time")
+require("Math.max(-preRoll,Math.min(dur-initialVisual,initial+delta))", "Counting clips can be dragged into the pre-roll area")
+require("el.style.left=xAt(clip.startTime)+\"px\"", "Counting clips render at their signed timeline time")
+require("timelineZoom=Math.max(1,Math.min(120,Math.floor((scroll.clientWidth-24)/dur)))", "Fit includes reserved pre-roll without forcing an over-zoomed timeline")
 require("marker.onpointerdown=e=>{if(i===0)return", "section markers can be dragged on the DAW timeline")
 require("const bar=Math.max(minBar,Math.min(maxBar,Math.round(nearest/meter)))", "dragged section markers snap to a valid bar between neighbors")
 require("cue.onpointerdown=e=>{e.preventDefault()", "Count-in region can be dragged on the DAW timeline")
@@ -68,6 +72,10 @@ require('voice:"en-US-GuyNeural"', "START cue uses the English neural voice")
 assert 'async def create_counting_tts' in pc_api and 'async def upload_counting_clip' in pc_api, "PC API generates and uploads Counting audio"
 assert '"countingClips": counting_clips' in pc_api and 'written_counting_files' in pc_api, "PC Song Pack embeds Counting audio files and metadata"
 
+require("window.StageMixSoundTouchReady=(async()=>", "SoundTouch module import is awaited and observable")
+require("window.StageMixSoundTouchLoadError=error", "SoundTouch import failures preserve the actual browser error")
+require("soundtouch-processor.js", "SoundTouch processor registration uses the local bundled worklet")
+require("soundTouchRegistration=null", "failed SoundTouch registration can be retried without a page reload")
 require("trackConnectPromises[id]", "PC prevents duplicate AudioWorklet source creation during simultaneous initialization")
 
 # Song Start is independently analyzed, visualized, and applied to all stems.
