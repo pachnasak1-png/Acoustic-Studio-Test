@@ -705,6 +705,37 @@ def get_stem(job_id: str, stem: str):
     if not j or j.get("state") != "done" or stem not in j.get("stems",{}): raise HTTPException(404,"ไม่พบ Stem")
     return FileResponse(j["stems"][stem], media_type="audio/wav", filename=f"{stem}.wav")
 
+@app.get("/api/jobs/{job_id}/stems-wav.zip")
+def download_stems_wav(job_id: str):
+    """Export the four already-prepared stems as a GarageBand-friendly WAV ZIP."""
+    with LOCK:
+        j = JOBS.get(job_id)
+    if not j or j.get("state") != "done":
+        raise HTTPException(404, "ไม่พบ Stem ที่พร้อมส่งออก")
+    stems = j.get("stems", {})
+    ordered = (("vocals", "01-Vocals.wav"), ("drums", "02-Drums.wav"),
+               ("bass", "03-Bass.wav"), ("other", "04-Other.wav"))
+    paths = []
+    for key, filename in ordered:
+        raw_path = stems.get(key)
+        path = Path(raw_path) if raw_path else None
+        if path is None or not path.is_file():
+            raise HTTPException(404, f"ไม่พบไฟล์ Stem: {key}")
+        try:
+            wav_info(path)
+        except Exception as exc:
+            raise HTTPException(422, f"ไฟล์ Stem {key} ไม่ใช่ WAV ที่สมบูรณ์") from exc
+        paths.append((path, filename))
+    out = Path(j["folder"]) / "garageband-stems.zip"
+    try:
+        with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path, filename in paths:
+                archive.write(path, arcname=filename)
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise HTTPException(500, "สร้างไฟล์ WAV สำหรับ GarageBand ไม่สำเร็จ") from exc
+    return FileResponse(out, media_type="application/zip", filename="StageMix-GarageBand-Stems.zip")
+
+
 @app.get("/api/jobs/{job_id}/waveform/{stem}")
 def get_waveform(job_id: str, stem: str):
     with LOCK: j = JOBS.get(job_id)
