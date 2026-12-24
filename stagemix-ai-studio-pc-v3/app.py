@@ -150,6 +150,8 @@ async def export_stems_wav(file: UploadFile = File(...)):
                 size += len(chunk)
                 if size > 1500 * 1024 * 1024:
                     raise HTTPException(413, "ไฟล์ .stagemix ใหญ่เกิน 1.5 GB")
+                if size + MIN_FREE_DISK_BYTES > shutil.disk_usage(WORK).free:
+                    raise HTTPException(507, "พื้นที่ไดรฟ์ไม่พอสำหรับรับไฟล์ .stagemix อย่างปลอดภัย")
                 target.write(chunk)
         if size < 100:
             raise HTTPException(400, "ไฟล์ .stagemix ว่างหรือไม่สมบูรณ์")
@@ -190,27 +192,31 @@ async def export_stems_wav(file: UploadFile = File(...)):
                 stem_infos[key] = member
             if expected_total > 1500 * 1024 * 1024:
                 raise HTTPException(413, "ขนาดรวมของ Stem เกิน 1.5 GB")
-            extracted = {}
-            for key, member in stem_infos.items():
-                destination = folder / f"{key}.wav"
-                with pack.open(member, "r") as source, destination.open("wb") as target:
-                    shutil.copyfileobj(source, target, length=1024 * 1024)
-                try:
-                    info = wav_info(destination)
-                except (wave.Error, EOFError, OSError) as exc:
-                    raise HTTPException(422, f"ไฟล์ Stem {key} ไม่ใช่ WAV ที่สมบูรณ์: {exc}")
-                with destination.open("rb") as wav_file:
-                    header = wav_file.read(12)
-                if len(header) < 12 or header[:4] != b"RIFF" or header[8:12] != b"WAVE":
-                    raise HTTPException(422, f"ไฟล์ Stem {key} ไม่มีส่วนหัว WAV ที่ถูกต้อง")
-                extracted[key] = (destination, info)
-            durations = [item[1]["duration"] for item in extracted.values()]
-            rates = [item[1]["sampleRate"] for item in extracted.values()]
-            if max(durations) - min(durations) > 0.10 or len(set(rates)) != 1:
-                raise HTTPException(422, "Stem ใน Song Pack มีความยาวหรือ Sample Rate ไม่ตรงกัน")
+            free_bytes = shutil.disk_usage(WORK).free
+            largest_stem = max(stem_infos[key].file_size for key in stem_infos)
+            if expected_total + largest_stem + MIN_FREE_DISK_BYTES > free_bytes:
+                raise HTTPException(507, "พื้นที่ไดรฟ์ไม่พอสำหรับแตกและสร้าง ZIP ของ WAV อย่างปลอดภัย")
+            durations, rates = [], []
             with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_STORED) as output:
                 for key in ("vocals", "drums", "bass", "other"):
-                    output.write(extracted[key][0], arcname=f"{key.title()}.wav")
+                    member = stem_infos[key]
+                    destination = folder / f"{key}.wav"
+                    with pack.open(member, "r") as source, destination.open("wb") as target:
+                        shutil.copyfileobj(source, target, length=1024 * 1024)
+                    try:
+                        info = wav_info(destination)
+                    except (wave.Error, EOFError, OSError) as exc:
+                        raise HTTPException(422, f"ไฟล์ Stem {key} ไม่ใช่ WAV ที่สมบูรณ์: {exc}")
+                    with destination.open("rb") as wav_file:
+                        header = wav_file.read(12)
+                    if len(header) < 12 or header[:4] != b"RIFF" or header[8:12] != b"WAVE":
+                        raise HTTPException(422, f"ไฟล์ Stem {key} ไม่มีส่วนหัว WAV ที่ถูกต้อง")
+                    durations.append(info["duration"])
+                    rates.append(info["sampleRate"])
+                    output.write(destination, arcname=f"{key.title()}.wav")
+                    destination.unlink()
+            if max(durations) - min(durations) > 0.10 or len(set(rates)) != 1:
+                raise HTTPException(422, "Stem ใน Song Pack มีความยาวหรือ Sample Rate ไม่ตรงกัน")
         title = safe_name(str(manifest.get("title") or Path(file.filename).stem))
         with LOCK:
             JOBS[job_id] = {"state": "done", "progress": "ส่งออก WAV จาก Song Pack แล้ว",
