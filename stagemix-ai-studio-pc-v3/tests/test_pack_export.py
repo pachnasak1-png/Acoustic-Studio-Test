@@ -21,6 +21,12 @@ def main():
         job="packtest"
         studio.JOBS[job]={"state":"done","folder":str(root),"stems":stems,
             "infos":{k:studio.wav_info(Path(v)) for k,v in stems.items()}}
+        wav_zip=studio.download_stems_wav(job)
+        with zipfile.ZipFile(wav_zip.path) as z:
+            assert set(z.namelist())=={"01-Vocals.wav","02-Drums.wav","03-Bass.wav","04-Other.wav"}
+            for name in z.namelist():
+                assert z.read(name)[:4]==b"RIFF"
+        assert wav_zip.media_type=="application/zip"
         analysis={"bpm":120,"meter":4,"duration":5.0,"firstBeatTime":0.1,"downbeatOffset":0.1,
             "beatTimes":[round(0.1+i*0.5,4) for i in range(10)]}
         sections=[
