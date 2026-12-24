@@ -453,24 +453,32 @@ def main() -> None:
                     setSongStartSeconds(0, false); getMasterAudio().forEach(audio => { audio.currentTime = 0; });
                 }""")
 
-                # The first beat at t=0 must not be skipped just because media.currentTime
-                # has advanced a few milliseconds by the time the scheduler starts.
+                # The first grid beat at song time zero must still be scheduled when
+                # transport starts from a media position a few milliseconds after zero.
+                # Exercise the current Metronome Engine API, not the removed legacy scheduler.
                 pc_page.evaluate("""() => {
                     masterPause();
-                    analysis = {duration: 12, bpm: 120, beatTimes: [0, .5, 1, 1.5, 2, 2.5]};
-                    document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = .02; });
                     window.__scheduledClickBeats = [];
                     window.__originalFireMasterClick = fireMasterClick;
-                    fireMasterClick = (when, beat) => window.__scheduledClickBeats.push({when, beat});
-                    masterPlaying = true;
-                    scheduleMasterClick();
+                    fireMasterClick = (when, beat, volume, beatIndex, kind) =>
+                        window.__scheduledClickBeats.push({when, beat, beatIndex, kind});
+                    const engine = ensureMetronomeEngine();
+                    engine.configure({
+                        bpm: 120, meter: 4, rate: 1,
+                        anchorSongTime: .02, gridAnchorSongTime: 0,
+                        anchorContextTime: previewContext.currentTime,
+                        sections: [], clickEnabled: true,
+                        clickVolume: .5, countVolume: .5
+                    });
+                    engine.start();
                 }""")
                 pc_page.wait_for_function(
                     "() => window.__scheduledClickBeats && window.__scheduledClickBeats.length > 0",
                     timeout=3000,
                 )
                 first_click = pc_page.evaluate("() => window.__scheduledClickBeats[0]")
-                assert first_click["beat"] == 0, first_click
+                assert first_click["beat"] == 0 and first_click["beatIndex"] == 0, first_click
+                assert first_click["kind"] == "click", first_click
                 pc_page.evaluate("""() => {
                     masterPause();
                     fireMasterClick = window.__originalFireMasterClick;
