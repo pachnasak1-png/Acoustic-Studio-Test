@@ -61,7 +61,7 @@ require("async function createCountingSpeech(text,voice)", "PC generates spoken 
 require('readyCueGapBeats=(tokens[0]==="เตรียมเข้า"&&tokens[1]==="หนึ่ง"&&i===0)?.5:0', "only the เตรียมเข้า clip is moved earlier by half a beat")
 require("undoCountingEdit()", "Counting timeline supports Undo")
 require("redoCountingEdit()", "Counting timeline supports Redo")
-require("countingClips:countingClips.map", "PC includes Counting clip metadata in Song Pack export")
+require("countingClips:countingClips.filter", "PC includes Counting clip metadata in Song Pack export")
 require("async function ensureStartCueClip()", "PC generates a separate START cue for the Live IEM output")
 require('role:"start"', "PC marks the generated START clip separately")
 require('voice:"en-US-GuyNeural"', "START cue uses the English neural voice")
