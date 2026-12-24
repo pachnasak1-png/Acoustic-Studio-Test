@@ -41,6 +41,12 @@ The exporter writes:
 
 This matches the Live V2.34 pack validator and decoder. The exporter checks that stem durations differ by no more than 0.10 seconds and that sample rates match. The iPad decoder also validates WAV decoding, channels, duration, sample rate and RAM budget.
 
+## Export WAV from an existing Song Pack
+- In the PC Studio, use **ส่งออก WAV จาก Song Pack เดิม** and choose an existing `.stagemix` file.
+- The API validates the StageMixAI v1 manifest and the four original WAV payloads, then packages `Vocals.wav`, `Drums.wav`, `Bass.wav`, and `Other.wav` into a downloadable ZIP.
+- This is extraction only: no Demucs run, decoding, resampling, gain change, or audio re-encoding. The source `.stagemix` file is not modified.
+- Extract the downloaded ZIP before importing the four WAV files into another iPad audio app. The feature does not add Click or Count-in audio to the four stems.
+
 ## AI arrangement analysis limits
 - BPM/beat estimates can be ambiguous for half-time/double-time grooves, pickups, swing, tempo drift and songs with weak percussion.
 - Chroma novelty only suggests arrangement changes. It does not reliably classify Verse, Chorus, Bridge or Solo. Review and edit each marker before export.
