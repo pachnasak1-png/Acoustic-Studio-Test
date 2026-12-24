@@ -108,13 +108,16 @@ section,section:nth-of-type(n){grid-column:1/-1}
 <script type="module">
 window.StageMixSoundTouchReady=(async()=>{
  try{
+  const appBase=new URL("./",import.meta.url);
+  const processorUrl=new URL("vendor/soundtouch/soundtouch-processor.js",appBase);
   const [{SoundTouchNode},{StageMixMetronomeEngine}]=await Promise.all([
-   import(new URL("/vendor/soundtouch/SoundTouchNode.js",location.origin).href),
-   import(new URL("/metronome-engine.js",location.origin).href)
+   import(new URL("vendor/soundtouch/SoundTouchNode.js",appBase).href),
+   import(new URL("metronome-engine.js",appBase).href)
   ]);
   if(typeof SoundTouchNode!=="function")throw new Error("SoundTouchNode export is missing");
   window.StageMixSoundTouchNode=SoundTouchNode;
   window.StageMixMetronomeEngine=StageMixMetronomeEngine;
+  window.StageMixSoundTouchProcessorUrl=processorUrl.href;
   return true;
  }catch(error){
   window.StageMixSoundTouchLoadError=error;
@@ -138,7 +141,7 @@ async function ensurePCSoundTouch(){
  }
  if(!window.StageMixSoundTouchNode)throw new Error("โหลด SoundTouchNode.js แล้วแต่ไม่พบคลาส SoundTouchNode");
  if(!soundTouchRegistration){
-  const processorUrl=new URL("/vendor/soundtouch/soundtouch-processor.js",location.origin).href;
+  const processorUrl=window.StageMixSoundTouchProcessorUrl||new URL("vendor/soundtouch/soundtouch-processor.js",new URL("./",location.href)).href;
   soundTouchRegistration=window.StageMixSoundTouchNode.register(previewContext,processorUrl).catch(error=>{soundTouchRegistration=null;throw new Error("ลงทะเบียน SoundTouch AudioWorklet ไม่สำเร็จ ("+processorUrl+"): "+(error?.message||String(error)))});
  }
  await soundTouchRegistration;
@@ -146,7 +149,7 @@ async function ensurePCSoundTouch(){
 async function measureSoundTouchLatency(){
  if(typeof OfflineAudioContext!=="function")return .12;
  const rate=previewContext.sampleRate,length=Math.ceil(rate*.9),offline=new OfflineAudioContext(2,length,rate);
- await offline.audioWorklet.addModule("/vendor/soundtouch/soundtouch-processor.js");
+ await offline.audioWorklet.addModule(window.StageMixSoundTouchProcessorUrl||"/vendor/soundtouch/soundtouch-processor.js");
  const buffer=offline.createBuffer(2,length,rate),begin=Math.floor(rate*.002),end=Math.floor(rate*.302);
  for(let ch=0;ch<2;ch++){const data=buffer.getChannelData(ch);for(let i=begin;i<end;i++)data[i]=.2*Math.sin(2*Math.PI*440*(i-begin)/rate)}
  const source=offline.createBufferSource(),node=new window.StageMixSoundTouchNode({context:offline,stretchParameters:{sequenceMs:80,seekWindowMs:20,overlapMs:8}});source.buffer=buffer;source.connect(node);node.connect(offline.destination);source.start(0);
