@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, StreamingResponse
+from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 from analyzer import analyze_song
 
@@ -120,6 +121,118 @@ def health():
                 "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"}
     except Exception as e:
         return {"ok": False, "error": str(e)}
+
+
+def cleanup_pack_export(folder: Path, job_id: str):
+    shutil.rmtree(folder, ignore_errors=True)
+    with LOCK:
+        JOBS.pop(job_id, None)
+
+@app.post("/api/export-stems-wav")
+async def export_stems_wav(file: UploadFile = File(...)):
+    """Extract the four original WAV payloads from an existing StageMix Song Pack; no decoding or re-encoding."""
+    if not file.filename or Path(file.filename).suffix.lower() != ".stagemix":
+        raise HTTPException(400, "กรุณาเลือกไฟล์ Song Pack นามสกุล .stagemix")
+    if shutil.disk_usage(WORK).free < MIN_FREE_DISK_BYTES:
+        raise HTTPException(507, "พื้นที่ไดรฟ์เหลือน้อยกว่า 1 GB กรุณาเพิ่มพื้นที่ก่อนส่งออก WAV")
+    job_id = uuid.uuid4().hex[:12]
+    folder = WORK / job_id
+    folder.mkdir(parents=True, exist_ok=False)
+    pack_path = folder / "source.stagemix"
+    output_path = folder / "stems-wav.zip"
+    size = 0
+    try:
+        with pack_path.open("wb") as target:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > 1500 * 1024 * 1024:
+                    raise HTTPException(413, "ไฟล์ .stagemix ใหญ่เกิน 1.5 GB")
+                target.write(chunk)
+        if size < 100:
+            raise HTTPException(400, "ไฟล์ .stagemix ว่างหรือไม่สมบูรณ์")
+        with zipfile.ZipFile(pack_path, "r") as pack:
+            infos = pack.infolist()
+            names = [item.filename for item in infos]
+            if len(names) != len(set(names)):
+                raise HTTPException(422, "Song Pack มีชื่อไฟล์ซ้ำกัน ไม่สามารถส่งออกได้")
+            try:
+                manifest_info = pack.getinfo("manifest.json")
+            except KeyError:
+                raise HTTPException(422, "ไม่พบ manifest.json ใน Song Pack นี้")
+            if manifest_info.file_size > 2 * 1024 * 1024:
+                raise HTTPException(422, "manifest.json มีขนาดผิดปกติ")
+            try:
+                manifest = json.loads(pack.read(manifest_info).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                raise HTTPException(422, "อ่าน manifest.json ไม่ได้")
+            if not isinstance(manifest, dict) or manifest.get("format") != "StageMixAI" or manifest.get("version") != 1:
+                raise HTTPException(422, "ไฟล์นี้ไม่ใช่ StageMix Song Pack เวอร์ชันที่รองรับ")
+            stems_meta = manifest.get("stems")
+            if not isinstance(stems_meta, dict):
+                raise HTTPException(422, "ไม่พบข้อมูล Stem ใน Song Pack")
+            stem_infos = {}
+            expected_total = 0
+            for key in ("vocals", "drums", "bass", "other"):
+                meta = stems_meta.get(key)
+                expected_path = f"stems/{key}.audio"
+                if not isinstance(meta, dict) or meta.get("path") != expected_path:
+                    raise HTTPException(422, f"ข้อมูลตำแหน่งไฟล์ {key} ใน manifest ไม่ถูกต้อง")
+                try:
+                    member = pack.getinfo(expected_path)
+                except KeyError:
+                    raise HTTPException(422, f"ไม่พบไฟล์ Stem {key} ใน Song Pack")
+                if member.is_dir() or member.file_size < 44 or member.file_size > 600 * 1024 * 1024:
+                    raise HTTPException(422, f"ขนาดไฟล์ Stem {key} ไม่ถูกต้อง")
+                expected_total += member.file_size
+                stem_infos[key] = member
+            if expected_total > 1500 * 1024 * 1024:
+                raise HTTPException(413, "ขนาดรวมของ Stem เกิน 1.5 GB")
+            extracted = {}
+            for key, member in stem_infos.items():
+                destination = folder / f"{key}.wav"
+                with pack.open(member, "r") as source, destination.open("wb") as target:
+                    shutil.copyfileobj(source, target, length=1024 * 1024)
+                try:
+                    info = wav_info(destination)
+                except (wave.Error, EOFError, OSError) as exc:
+                    raise HTTPException(422, f"ไฟล์ Stem {key} ไม่ใช่ WAV ที่สมบูรณ์: {exc}")
+                with destination.open("rb") as wav_file:
+                    header = wav_file.read(12)
+                if len(header) < 12 or header[:4] != b"RIFF" or header[8:12] != b"WAVE":
+                    raise HTTPException(422, f"ไฟล์ Stem {key} ไม่มีส่วนหัว WAV ที่ถูกต้อง")
+                extracted[key] = (destination, info)
+            durations = [item[1]["duration"] for item in extracted.values()]
+            rates = [item[1]["sampleRate"] for item in extracted.values()]
+            if max(durations) - min(durations) > 0.10 or len(set(rates)) != 1:
+                raise HTTPException(422, "Stem ใน Song Pack มีความยาวหรือ Sample Rate ไม่ตรงกัน")
+            with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_STORED) as output:
+                for key in ("vocals", "drums", "bass", "other"):
+                    output.write(extracted[key][0], arcname=f"{key.title()}.wav")
+        title = safe_name(str(manifest.get("title") or Path(file.filename).stem))
+        with LOCK:
+            JOBS[job_id] = {"state": "done", "progress": "ส่งออก WAV จาก Song Pack แล้ว",
+                            "folder": str(folder), "filename": file.filename}
+        return FileResponse(
+            output_path,
+            media_type="application/zip",
+            filename=f"{title}-Stems-WAV.zip",
+            background=BackgroundTask(cleanup_pack_export, folder, job_id),
+        )
+    except zipfile.BadZipFile:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise HTTPException(422, "ไฟล์ .stagemix ไม่ใช่ ZIP ที่สมบูรณ์")
+    except HTTPException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    except Exception as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise HTTPException(422, "ส่งออก WAV ไม่สำเร็จ: " + str(exc))
+    finally:
+        await file.close()
+
 
 @app.post("/api/separate")
 async def separate(file: UploadFile = File(...)):
