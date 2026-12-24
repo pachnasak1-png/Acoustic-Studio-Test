@@ -412,6 +412,9 @@ def main() -> None:
                 # and normalize the four stems to the same true song start.
                 pc_page.locator("#masterPause").click()
                 pc_page.evaluate("""() => {
+                    // Clear the pause snapshot so masterPlay reads the deliberately
+                    // assigned media clock below instead of the previous master position.
+                    masterPausedSongTime = null;
                     document.querySelectorAll("#stems audio").forEach(audio => { audio.currentTime = 0.02; });
                 }""")
                 pc_page.locator("#masterPlay").click()
