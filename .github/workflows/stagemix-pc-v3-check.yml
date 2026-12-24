@@ -26,6 +26,9 @@ jobs:
       - name: Verify Moises four-stem WAV import and Song Pack export
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_moises_import.py
+      - name: Verify extraction of original WAV stems from existing Song Packs
+        working-directory: stagemix-ai-studio-pc-v3
+        run: python tests/test_existing_pack_wav_export.py
       - name: Verify PC timeline Count-in and BPM metadata
         working-directory: stagemix-ai-studio-pc-v3
         run: python tests/test_timeline_editor.py
