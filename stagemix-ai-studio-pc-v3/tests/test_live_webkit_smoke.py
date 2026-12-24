@@ -321,7 +321,7 @@ def main() -> None:
                 )
                 try:
                     pc_page.wait_for_function(
-                        "() => pitchNodes.vocals && pitchNodes.vocals.metrics && pitchNodes.vocals.metrics.outputRms > 0.01",
+                        "() => masterPitchNodes[0] && masterPitchNodes[0].metrics && masterPitchNodes[0].metrics.outputRms > 0.01",
                         timeout=10000,
                     )
                 except Exception:
@@ -333,13 +333,13 @@ def main() -> None:
                             currentTime: a.currentTime, paused: a.paused, readyState: a.readyState,
                             playbackRate: a.playbackRate, error: a.error && a.error.message
                         })),
-                        pitchKeys: Object.keys(pitchNodes),
-                        metrics: pitchNodes.vocals && pitchNodes.vocals.metrics
+                        masterPitchNodeCount: masterPitchNodes.length,
+                        metrics: masterPitchNodes[0] && masterPitchNodes[0].metrics
                     })"""))
                     print("PC PAGE ERRORS:", errors)
                     raise
                 # Change PC key while all four real stem processors are connected.
-                pc_page.wait_for_function("() => Object.keys(pitchNodes).length === 4", timeout=10000)
+                pc_page.wait_for_function("() => masterPitchNodes.length === 4", timeout=10000)
                 pc_page.evaluate("""() => {
                     window.__pcPitchParamWrites = [];
                     window.__pcOriginalSetTargetAtTime = AudioParam.prototype.setTargetAtTime;
