@@ -1,4 +1,4 @@
-name: StageMix PC V3 checks
+name: StageMix PC V3 checks # Includes SoundTouch import and persistent timeline pre-roll regression coverage
 on:
   push:
     paths:
