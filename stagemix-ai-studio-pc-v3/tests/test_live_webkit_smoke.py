@@ -305,11 +305,25 @@ def main() -> None:
                     $("countOn").checked = true;
                     $("bars").value = "1";
                 }""")
-                pc_page.wait_for_function(
-                    "() => [...document.querySelectorAll('#stems audio')].length === 4 "
-                    "&& [...document.querySelectorAll('#stems audio')].every(a => a.readyState >= 1 && a.duration === 12)",
-                    timeout=15000,
-                )
+                try:
+                    pc_page.wait_for_function(
+                        "() => [...document.querySelectorAll('#stems audio')].length === 4 "
+                        "&& [...document.querySelectorAll('#stems audio')].every(a => a.readyState >= 1 && a.duration === 12)",
+                        timeout=15000,
+                    )
+                except Exception:
+                    print("PC STEM LOAD DEBUG:", pc_page.evaluate("""() => ({
+                        errors: window.StageMixSoundTouchLoadError?.message || null,
+                        moduleReady: !!window.StageMixSoundTouchNode,
+                        audio: [...document.querySelectorAll('#stems audio')].map(a => ({
+                            src: a.currentSrc, readyState: a.readyState, duration: a.duration,
+                            networkState: a.networkState, error: a.error?.message || a.error?.code || null
+                        })),
+                        status: $("transportStatus").textContent,
+                        job: $("job").textContent
+                    })"""))
+                    print("PC PAGE ERRORS:", errors)
+                    raise
                 pc_page.locator("#masterPlay").click()
                 pc_page.wait_for_function(
                     "() => document.querySelector('#transportStatus').textContent.includes('Count-in 1 ห้อง')",
