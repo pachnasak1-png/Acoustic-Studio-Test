@@ -74,6 +74,8 @@ assert 'async def create_counting_tts' in pc_api and 'async def upload_counting_
 assert '"countingClips": counting_clips' in pc_api and 'written_counting_files' in pc_api, "PC Song Pack embeds Counting audio files and metadata"
 
 require("window.StageMixSoundTouchReady=(async()=>", "SoundTouch module import is awaited and observable")
+require('const appBase=new URL("./",import.meta.url)', "SoundTouch assets resolve correctly from the actual Studio URL")
+require("window.StageMixSoundTouchProcessorUrl=processorUrl.href", "AudioWorklet uses the matching local processor asset URL")
 require("window.StageMixSoundTouchLoadError=error", "SoundTouch import failures preserve the actual browser error")
 require("soundtouch-processor.js", "SoundTouch processor registration uses the local bundled worklet")
 require("soundTouchRegistration=null", "failed SoundTouch registration can be retried without a page reload")
