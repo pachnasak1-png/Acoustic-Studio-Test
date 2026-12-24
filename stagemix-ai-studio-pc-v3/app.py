@@ -680,14 +680,9 @@ def analyze_job(job_id: str, data: dict):
     source = Path(j["folder"]) / "source_normalized.wav"
     if not source.exists(): raise HTTPException(404, "ไม่พบไฟล์ต้นฉบับที่เตรียมไว้")
     try:
-        available_stems = j.get("stems", {})
-        rhythm_paths = {
-            name: str(Path(path))
-            for name, path in available_stems.items()
-            if name in {"drums", "bass", "other", "vocals"} and Path(path).is_file()
-        }
-        # Stem files improve rhythm evidence when present, but are optional.
-        result = analyze_song(str(source), meter, rhythm_paths=rhythm_paths)
+        # Keep the analyzer call aligned with its supported public signature.
+        # The current analyzer derives rhythm from the normalized source mix.
+        result = analyze_song(str(source), meter)
         with LOCK: JOBS[job_id]["analysis"] = result
         return result
     except Exception as e:
